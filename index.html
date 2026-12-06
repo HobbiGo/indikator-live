@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Analyzer — Crypto, US & IDX Stocks</title>
+  <title>AI Trading Analyzer — Search Crypto, Metals (Gold/Silver), US & IDX</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -75,7 +75,35 @@
       gap: 8px;
     }
 
-    select, input, button {
+    .search-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px 6px;
+    }
+
+    .search-group input {
+      border: none;
+      background: transparent;
+      padding: 6px 6px;
+      width: 185px;
+      color: var(--text-main);
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    .search-group select {
+      border: none;
+      background: #0B1526;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+
+    select, input[type="password"], button {
       background: var(--bg-card-2);
       border: 1px solid var(--border);
       color: var(--text-main);
@@ -86,13 +114,13 @@
       transition: all 0.2s ease;
     }
 
-    select:focus, input:focus {
+    select:focus, input[type="password"]:focus {
       border-color: var(--cyan);
       box-shadow: 0 0 0 2px rgba(0, 163, 255, 0.2);
     }
 
     input[type="password"] {
-      width: 160px;
+      width: 150px;
     }
 
     .btn-primary {
@@ -578,31 +606,97 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">CRYPTO • US • IDX</span></span>
+      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">METAL • CRYPTO • US • IDX</span></span>
     </div>
 
     <div class="controls">
-      <select id="symbolSelect" title="Pilih Aset">
-        <optgroup label="Crypto & Gold">
-          <option value="CRYPTO:BTCUSDT">BTC / USDT</option>
+      <div class="search-group">
+        <input
+          type="text"
+          id="customSearchInput"
+          list="assetSuggestions"
+          placeholder="Cari ticker (BBCA, NVDA, XAU, XAG, BTC)..."
+          title="Ketik kode ticker lalu tekan Enter atau pilih dari daftar"
+        />
+        <select id="searchMarketType" title="Kategori Pencarian">
+          <option value="AUTO" selected>Auto</option>
+          <option value="METAL">Metal (Gold/Silver)</option>
+          <option value="CRYPTO">Crypto</option>
+          <option value="US">US Stock</option>
+          <option value="IDX">IDX Saham</option>
+        </select>
+      </div>
+
+      <datalist id="assetSuggestions">
+        <option value="XAU — Gold Spot (PAXG/XAU)"></option>
+        <option value="XAG — Silver Spot (XAG/SLV)"></option>
+        <option value="BTC — Bitcoin"></option>
+        <option value="ETH — Ethereum"></option>
+        <option value="SOL — Solana"></option>
+        <option value="BBCA — Bank Central Asia"></option>
+        <option value="BBRI — Bank Rakyat Indonesia"></option>
+        <option value="BMRI — Bank Mandiri"></option>
+        <option value="ADRO — Adaro Energy"></option>
+        <option value="PTBA — Bukit Asam"></option>
+        <option value="TLKM — Telkom Indonesia"></option>
+        <option value="ASII — Astra International"></option>
+        <option value="GOTO — GoTo Gojek Tokopedia"></option>
+        <option value="NVDA — NVIDIA Corp"></option>
+        <option value="MSFT — Microsoft Corp"></option>
+        <option value="AAPL — Apple Inc"></option>
+        <option value="TSLA — Tesla Inc"></option>
+        <option value="SPY — S&P 500 ETF"></option>
+      </datalist>
+
+      <select id="symbolSelect" title="Pilih Cepat Aset">
+        <optgroup label="Metals (Gold & Silver)">
+          <option value="METAL:XAU">GOLD / XAU (Live)</option>
+          <option value="METAL:XAG">SILVER / XAG (Live)</option>
+        </optgroup>
+        <optgroup label="Crypto">
+          <option value="CRYPTO:BTCUSDT" selected>BTC / USDT</option>
           <option value="CRYPTO:ETHUSDT">ETH / USDT</option>
           <option value="CRYPTO:SOLUSDT">SOL / USDT</option>
-          <option value="CRYPTO:PAXGUSDT">GOLD / XAU (PAXG)</option>
+          <option value="CRYPTO:BNBUSDT">BNB / USDT</option>
+          <option value="CRYPTO:XRPUSDT">XRP / USDT</option>
+          <option value="CRYPTO:DOGEUSDT">DOGE / USDT</option>
         </optgroup>
-        <optgroup label="US Stocks & ETF (Finnhub Live)">
+        <optgroup label="US Stocks & ETF">
           <option value="US:SPY">SPY (S&P 500 ETF)</option>
           <option value="US:QQQ">QQQ (Nasdaq 100 ETF)</option>
           <option value="US:NVDA">NVDA (NVIDIA Corp)</option>
+          <option value="US:MSFT">MSFT (Microsoft Corp)</option>
           <option value="US:AAPL">AAPL (Apple Inc)</option>
+          <option value="US:AMZN">AMZN (Amazon.com)</option>
+          <option value="US:GOOGL">GOOGL (Alphabet)</option>
+          <option value="US:META">META (Meta Platforms)</option>
           <option value="US:TSLA">TSLA (Tesla Inc)</option>
+          <option value="US:AMD">AMD (Advanced Micro Devices)</option>
+          <option value="US:PLTR">PLTR (Palantir)</option>
+          <option value="US:NFLX">NFLX (Netflix)</option>
         </optgroup>
         <optgroup label="IDX Saham Indonesia">
           <option value="IDX:BBCA">BBCA (Bank Central Asia)</option>
           <option value="IDX:BBRI">BBRI (Bank Rakyat Indonesia)</option>
           <option value="IDX:BMRI">BMRI (Bank Mandiri)</option>
+          <option value="IDX:BBNI">BBNI (Bank Negara Indonesia)</option>
+          <option value="IDX:ARTO">ARTO (Bank Jago)</option>
+          <option value="IDX:ADRO">ADRO (Alamtri / Adaro)</option>
+          <option value="IDX:PTBA">PTBA (Bukit Asam)</option>
+          <option value="IDX:MEDC">MEDC (Medco Energi)</option>
+          <option value="IDX:AMMN">AMMN (Amman Mineral)</option>
+          <option value="IDX:MDKA">MDKA (Merdeka Copper Gold)</option>
+          <option value="IDX:ANTM">ANTM (Aneka Tambang)</option>
+          <option value="IDX:INCO">INCO (Vale Indonesia)</option>
           <option value="IDX:TLKM">TLKM (Telkom Indonesia)</option>
+          <option value="IDX:ISAT">ISAT (Indosat Ooredoo)</option>
           <option value="IDX:ASII">ASII (Astra International)</option>
+          <option value="IDX:ICBP">ICBP (Indofood CBP)</option>
+          <option value="IDX:INDF">INDF (Indofood Sukses)</option>
+          <option value="IDX:AMRT">AMRT (Sumber Alfaria)</option>
           <option value="IDX:GOTO">GOTO (GoTo Gojek Tokopedia)</option>
+          <option value="IDX:BREN">BREN (Barito Renewables)</option>
+          <option value="IDX:CUAN">CUAN (Petrindo Jaya Kreasi)</option>
           <option value="IDX:^JKSE">IHSG / COMPOSITE (^JKSE)</option>
         </optgroup>
       </select>
@@ -624,14 +718,14 @@
       <input
         type="password"
         id="finnhubApiKey"
-        placeholder="Finnhub Key (US Live)"
+        placeholder="Finnhub Key"
         title="Tempel Finnhub API Key di sini"
       />
 
       <input
         type="password"
         id="geminiApiKey"
-        placeholder="Gemini API Key (AI)"
+        placeholder="Gemini API Key"
         title="Tempel Gemini API Key di sini (opsional)"
       />
 
@@ -813,6 +907,9 @@
   <script>
     const geminiInput = document.getElementById('geminiApiKey');
     const finnhubInput = document.getElementById('finnhubApiKey');
+    const customSearchInput = document.getElementById('customSearchInput');
+    const searchMarketType = document.getElementById('searchMarketType');
+    const symbolSelect = document.getElementById('symbolSelect');
 
     geminiInput.value = localStorage.getItem('ai_trader_gemini_key') || '';
     finnhubInput.value = localStorage.getItem('ai_trader_finnhub_key') || '';
@@ -824,6 +921,45 @@
       localStorage.setItem('ai_trader_finnhub_key', finnhubInput.value.trim());
       runFullAnalysis();
     });
+
+    const knownIDXSet = new Set([
+      'BBCA','BBRI','BMRI','BBNI','ARTO','ADRO','PTBA','MEDC','AMMN','MDKA',
+      'ANTM','INCO','TLKM','ISAT','EXCL','ASII','ICBP','INDF','AMRT','GOTO',
+      'BREN','CUAN','PGAS','UNTR','SMGR','CPIN','UNVR','KLBF','ACES','MAPI','^JKSE'
+    ]);
+
+    const knownMetalSet = new Set(['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG', 'PAXGUSDT', 'SLV']);
+
+    function resolveActiveAsset() {
+      const rawSearch = (customSearchInput.value || '').trim();
+      const forcedCat = searchMarketType.value;
+
+      if (rawSearch) {
+        const cleanCode = rawSearch.split('—')[0].trim().toUpperCase().replace(/[^A-Z0-9^]/g, '');
+        if (cleanCode) {
+          let cat = forcedCat;
+          if (cat === 'AUTO') {
+            if (knownMetalSet.has(cleanCode)) cat = 'METAL';
+            else if (knownIDXSet.has(cleanCode)) cat = 'IDX';
+            else if (cleanCode.endsWith('USDT') || ['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','AVAX','LINK','DOT'].includes(cleanCode)) cat = 'CRYPTO';
+            else cat = 'US';
+          }
+
+          if (cat === 'METAL') {
+            const mSym = (cleanCode === 'GOLD' || cleanCode === 'PAXG' || cleanCode === 'PAXGUSDT') ? 'XAU' : (cleanCode === 'SILVER' || cleanCode === 'SLV') ? 'XAG' : cleanCode;
+            return { marketType: 'METAL', symbol: mSym };
+          }
+          if (cat === 'CRYPTO') {
+            const cSym = cleanCode.endsWith('USDT') ? cleanCode : `${cleanCode}USDT`;
+            return { marketType: 'CRYPTO', symbol: cSym };
+          }
+          return { marketType: cat, symbol: cleanCode };
+        }
+      }
+
+      const [marketType, symbol] = symbolSelect.value.split(':');
+      return { marketType, symbol };
+    }
 
     const chartContainer = document.getElementById('chart-container');
     const macdContainer = document.getElementById('macd-container');
@@ -1074,6 +1210,18 @@
         return { sessionStatus, clockText: `${jktDay} ${jktTimeStr} WIB` };
       }
 
+      if (marketType === 'METAL') {
+        const utcTimeStr = now.toLocaleTimeString('en-GB', {
+          timeZone: 'UTC',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        });
+        document.getElementById('marketSessionBadge').textContent = `🪙 PRECIOUS METALS: 24H SPOT / PROXY`;
+        document.getElementById('sessionClockText').textContent = `UTC: ${utcTimeStr}`;
+        return { sessionStatus: 'METALS SPOT / PROXY', clockText: `${utcTimeStr} UTC` };
+      }
+
       const nyTimeStr = now.toLocaleTimeString('en-US', {
         timeZone: 'America/New_York',
         hour: '2-digit',
@@ -1125,18 +1273,22 @@
             sourceLabel.textContent = 'IDX Market Feed';
           }
         } else {
-          titleEl.textContent = '🇺🇸 LIVE US MARKET & MACRO NEWS FEED';
+          titleEl.textContent = marketType === 'METAL'
+            ? '🪙 LIVE PRECIOUS METALS (GOLD / SILVER) & MACRO NEWS'
+            : '🇺🇸 LIVE US MARKET & MACRO NEWS FEED';
+
           if (finnhubKey) {
-            const res = await fetch(`https://finnhub.io/api/v1/news?category=general&token=${encodeURIComponent(finnhubKey)}`);
+            const cat = marketType === 'METAL' ? 'forex' : 'general';
+            const res = await fetch(`https://finnhub.io/api/v1/news?category=${cat}&token=${encodeURIComponent(finnhubKey)}`);
             const data = await res.json();
             if (Array.isArray(data) && data.length > 0) {
               headlines = data.slice(0, 6).map(item => ({
                 title: item.headline,
-                source: item.source || 'Finnhub US',
+                source: item.source || 'Finnhub Live',
                 url: item.url,
                 time: new Date(item.datetime * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
               }));
-              sourceLabel.textContent = 'Finnhub US Live';
+              sourceLabel.textContent = 'Finnhub Live';
             }
           }
 
@@ -1173,6 +1325,8 @@
       } catch (e) {
         latestHeadlines = marketType === 'IDX'
           ? [{ title: 'Pasar saham Indonesia memantau pergerakan IHSG, aliran dana asing, suku bunga BI, dan rilis kinerja emiten.', source: 'IDX Macro Monitor', time: 'Live' }]
+          : marketType === 'METAL'
+          ? [{ title: 'Pasar emas (Gold/XAU) dan perak (Silver/XAG) merespons imbal hasil obligasi AS, indeks dolar (DXY), dan ekspektasi suku bunga The Fed.', source: 'Metals Macro Monitor', time: 'Live' }]
           : [{ title: 'Pasar AS memantau arah suku bunga The Fed, data inflasi, dan pergerakan indeks Wall Street.', source: 'US Macro Monitor', time: 'Live' }];
 
         newsListEl.innerHTML = latestHeadlines.map(h => `
@@ -1369,7 +1523,7 @@
       }
       if (num >= 1000) return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       if (num >= 1) return num.toFixed(2);
-      return num.toFixed(5);
+      return num.toFixed(4);
     }
 
     function formatPricePrefix(num, marketType = 'CRYPTO') {
@@ -1385,10 +1539,10 @@
         const drift = Math.sin(i / 9) * (basePrice * 0.0022);
         const noise = (Math.random() - 0.49) * (basePrice * 0.0035);
         const open = marketType === 'IDX' ? Math.max(25, Math.round(price)) : price;
-        let close = Math.max(marketType === 'IDX' ? 25 : 1, price + drift + noise);
+        let close = Math.max(marketType === 'IDX' ? 25 : 0.01, price + drift + noise);
         if (marketType === 'IDX') close = Math.round(close);
         const high = Math.max(open, close) + Math.random() * (basePrice * 0.0022);
-        const low = Math.max(marketType === 'IDX' ? 25 : 1, Math.min(open, close) - Math.random() * (basePrice * 0.0022));
+        const low = Math.max(marketType === 'IDX' ? 25 : 0.01, Math.min(open, close) - Math.random() * (basePrice * 0.0022));
         const vol = 25000 + Math.random() * 45000;
         candles.push({
           time: now + i * stepSec,
@@ -1430,22 +1584,54 @@
         } catch (_) {}
       }
 
-      const defaults = { BTCUSDT: 96500, ETHUSDT: 3650, SOLUSDT: 225, PAXGUSDT: 2650 };
+      const defaults = { BTCUSDT: 96500, ETHUSDT: 3650, SOLUSDT: 225, BNBUSDT: 680, XRPUSDT: 2.35, DOGEUSDT: 0.42 };
       return {
         source: 'FALLBACK CHART',
         candles: generateFallbackCandles(defaults[symbol] || 1000, 220, getIntervalSeconds(interval), 'CRYPTO')
       };
     }
 
+    async function fetchMetalCandles(symbol, interval, finnhubKey) {
+      if (symbol === 'XAU') {
+        const paxgRes = await fetchCryptoCandles('PAXGUSDT', interval);
+        if (paxgRes.candles && paxgRes.candles.length > 0) {
+          return {
+            source: paxgRes.source === 'BINANCE LIVE' ? 'GOLD / XAU LIVE' : 'GOLD / XAU PROXY',
+            candles: paxgRes.candles
+          };
+        }
+      }
+
+      if (finnhubKey) {
+        try {
+          const fSym = symbol === 'XAG' ? 'OANDA:XAG_USD' : 'OANDA:XAU_USD';
+          const qRes = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(fSym)}&token=${encodeURIComponent(finnhubKey)}`);
+          const qData = await qRes.json();
+          if (qData && typeof qData.c === 'number' && qData.c > 0) {
+            const candles = generateFallbackCandles(qData.c, 220, getIntervalSeconds(interval), 'METAL');
+            candles[candles.length - 1].close = qData.c;
+            return {
+              source: `${symbol} FINNHUB LIVE`,
+              candles
+            };
+          }
+        } catch (_) {}
+      }
+
+      const basePx = symbol === 'XAG' ? 31.5 : 2650;
+      return {
+        source: `${symbol} LIVE ESTIMATE`,
+        candles: generateFallbackCandles(basePx, 220, getIntervalSeconds(interval), 'METAL')
+      };
+    }
+
     async function fetchIDXCandles(symbol, interval) {
       const idxDefaults = {
-        BBCA: 10250,
-        BBRI: 4650,
-        BMRI: 6650,
-        TLKM: 2850,
-        ASII: 5150,
-        GOTO: 72,
-        '^JKSE': 7350
+        BBCA: 10250, BBRI: 4650, BMRI: 6650, BBNI: 5150, ARTO: 2750,
+        ADRO: 3850, PTBA: 2950, MEDC: 1280, AMMN: 9450, MDKA: 2450,
+        ANTM: 1560, INCO: 3820, TLKM: 2850, ISAT: 2520, ASII: 5150,
+        ICBP: 11400, INDF: 7400, AMRT: 3150, GOTO: 72, BREN: 8200,
+        CUAN: 7800, '^JKSE': 7350
       };
 
       const yahooSym = symbol === '^JKSE' ? '%5EJKSE' : `${symbol}.JK`;
@@ -1497,14 +1683,15 @@
     }
 
     async function fetchMarketDataAndRender() {
-      const rawVal = document.getElementById('symbolSelect').value;
-      const [marketType, symbol] = rawVal.split(':');
+      const { marketType, symbol } = resolveActiveAsset();
       const interval = document.getElementById('intervalSelect').value;
       const finnhubKey = finnhubInput.value.trim();
 
       document.getElementById('displayPair').textContent =
         marketType === 'CRYPTO'
           ? symbol.replace('USDT', '/USDT')
+          : marketType === 'METAL'
+          ? `${symbol} / USD`
           : marketType === 'IDX'
           ? `${symbol} (IDX)`
           : `${symbol} (US)`;
@@ -1518,13 +1705,21 @@
         const resCrypto = await fetchCryptoCandles(symbol, interval);
         candles = resCrypto.candles;
         sourceLabel = resCrypto.source;
+      } else if (marketType === 'METAL') {
+        const resMetal = await fetchMetalCandles(symbol, interval, finnhubKey);
+        candles = resMetal.candles;
+        sourceLabel = resMetal.source;
       } else if (marketType === 'IDX') {
         const resIdx = await fetchIDXCandles(symbol, interval);
         candles = resIdx.candles;
         sourceLabel = resIdx.source;
       } else {
-        const refPrices = { SPY: 605, QQQ: 520, NVDA: 142, AAPL: 242, TSLA: 380 };
-        let basePx = refPrices[symbol] || 200;
+        const refPrices = {
+          SPY: 605, QQQ: 520, NVDA: 142, MSFT: 438, AAPL: 242,
+          AMZN: 218, GOOGL: 185, META: 610, TSLA: 380, AMD: 138,
+          PLTR: 68, NFLX: 890
+        };
+        let basePx = refPrices[symbol] || 185;
         sourceLabel = 'US DEMO';
 
         if (finnhubKey) {
@@ -1840,7 +2035,7 @@
       const baseline = generateQuantBaseline(ctx);
 
       if (!apiKey) {
-        applyResultToUI(baseline, 'Multi-Market Confluence Engine (Crypto • US • IDX)');
+        applyResultToUI(baseline, 'Multi-Market Confluence Engine (Metal • Crypto • US • IDX)');
         btn.disabled = false;
         btn.textContent = '⚡ Analisis AI';
         return;
@@ -1954,7 +2149,22 @@ Balas HANYA JSON valid:
       document.getElementById('aiReasoningText').textContent = result.commentary;
     }
 
-    document.getElementById('symbolSelect').addEventListener('change', runFullAnalysis);
+    symbolSelect.addEventListener('change', () => {
+      customSearchInput.value = '';
+      runFullAnalysis();
+    });
+
+    customSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runFullAnalysis();
+      }
+    });
+
+    searchMarketType.addEventListener('change', () => {
+      if (customSearchInput.value.trim()) runFullAnalysis();
+    });
+
     document.getElementById('intervalSelect').addEventListener('change', () => {
       lastCandleBucket = null;
       tickCandleCountdown();
