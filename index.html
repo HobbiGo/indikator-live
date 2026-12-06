@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Analyzer — Strength Signal Engine</title>
+  <title>AI Trading Analyzer — 5M / 15M Precision Engine</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -16,6 +16,7 @@
       --green: #10B981;
       --red: #EF4444;
       --amber: #F59E0B;
+      --purple: #A855F7;
       --text-main: #F1F5F9;
       --text-muted: #94A3B8;
     }
@@ -146,7 +147,7 @@
 
     .main-grid {
       display: grid;
-      grid-template-columns: 1fr 400px;
+      grid-template-columns: 1fr 410px;
       gap: 16px;
       padding: 16px 18px;
       flex: 1;
@@ -301,7 +302,7 @@
     }
 
     .signal-direction {
-      font-size: 1.32rem;
+      font-size: 1.28rem;
       font-weight: 800;
     }
 
@@ -402,14 +403,14 @@
     .ind-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .ind-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       padding: 7px 10px;
       background: var(--bg-card-2);
       border-radius: 8px;
@@ -420,7 +421,7 @@
     .sig-pill {
       padding: 2px 7px;
       border-radius: 999px;
-      font-size: 0.69rem;
+      font-size: 0.68rem;
       font-weight: 700;
       margin-left: 6px;
       white-space: nowrap;
@@ -452,7 +453,7 @@
       font-size: 0.83rem;
       line-height: 1.55;
       color: #CBD5E1;
-      max-height: 190px;
+      max-height: 185px;
       overflow-y: auto;
     }
 
@@ -469,7 +470,7 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">+ STRENGTH</span></span>
+      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">5M / 15M PRO</span></span>
     </div>
 
     <div class="controls">
@@ -491,16 +492,16 @@
 
       <select id="intervalSelect" title="Timeframe">
         <option value="1m">1M</option>
-        <option value="5m">5M</option>
-        <option value="15m">15M</option>
-        <option value="1h" selected>1H</option>
+        <option value="5m" selected>5M (Scalp/Intraday)</option>
+        <option value="15m">15M (Intraday Detail)</option>
+        <option value="1h">1H</option>
         <option value="4h">4H</option>
         <option value="1d">1D</option>
       </select>
 
-      <select id="modeSelect" title="Mode Sinyal">
-        <option value="STRENGTH" selected>Mode: BUY / SELL STRENGTH</option>
-        <option value="BALANCED">Mode: Balanced (+ Wait)</option>
+      <select id="modeSelect" title="Filter Sinyal">
+        <option value="STRICT_5M_15M" selected>Filter: High-Confluence (5M/15M)</option>
+        <option value="STRENGTH">Filter: Agresif BUY / SELL Strength</option>
       </select>
 
       <input
@@ -546,6 +547,7 @@
           <div class="legend">
             <span><i class="dot" style="background:#00A3FF"></i> EMA 20</span>
             <span><i class="dot" style="background:#F59E0B"></i> EMA 50</span>
+            <span><i class="dot" style="background:#A855F7"></i> EMA 200</span>
             <span><i class="dot" style="background:#EF4444"></i> Resistance</span>
             <span><i class="dot" style="background:#10B981"></i> Support</span>
           </div>
@@ -568,14 +570,14 @@
 
     <div class="sidebar">
       <div class="card">
-        <div class="section-title">Strength Signal Direction</div>
+        <div class="section-title">Precision Signal Direction</div>
         <div class="signal-box">
           <div>
             <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:2px;">SINYAL AKTIF</div>
             <div class="signal-direction neutral" id="signalText">MENGANALISIS...</div>
           </div>
           <div class="confidence-box">
-            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:2px;">STRENGTH</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:2px;">CONFLUENCE</div>
             <div class="confidence-val" id="confidenceText">--%</div>
           </div>
         </div>
@@ -605,10 +607,18 @@
       </div>
 
       <div class="card">
-        <div class="section-title">Technical & US Macro Indicators</div>
+        <div class="section-title">Multi-Indicator Confluence (5M / 15M)</div>
         <div class="ind-list">
           <div class="ind-row">
-            <span>RSI (14)</span>
+            <span>ADX (14) Trend Strength</span>
+            <strong id="adxVal">--</strong>
+          </div>
+          <div class="ind-row">
+            <span>EMA 20 / 50 / 200 Bias</span>
+            <strong id="emaVal">--</strong>
+          </div>
+          <div class="ind-row">
+            <span>RSI (14) Momentum</span>
             <strong id="rsiVal">--</strong>
           </div>
           <div class="ind-row">
@@ -616,8 +626,8 @@
             <strong id="macdVal">--</strong>
           </div>
           <div class="ind-row">
-            <span>Trend EMA (20 vs 50)</span>
-            <strong id="emaVal">--</strong>
+            <span>Volume Relatif (20)</span>
+            <strong id="volVal">--</strong>
           </div>
           <div class="ind-row">
             <span>Support / Resistance</span>
@@ -633,14 +643,14 @@
       <div class="card" style="flex:1;">
         <div class="section-title" id="reasoningTitle">AI Market Commentary</div>
         <div class="ai-reasoning" id="aiReasoningText">
-          Mengambil data candlestick, indikator teknikal, dan berita pasar AS...
+          Mengambil data candlestick, ADX, EMA 200, volume, dan berita pasar AS...
         </div>
       </div>
     </div>
   </div>
 
   <div class="disclaimer">
-    Disclaimer: Sinyal berbasis kalkulasi teknikal & AI untuk referensi probabilitas. Selalu atur manajemen risiko & Stop Loss.
+    Disclaimer: Konfluensi indikator & AI meningkatkan penyaringan setup, namun tidak menjamin akurasi mutlak. Selalu gunakan Stop Loss.
   </div>
 
   <script>
@@ -690,6 +700,7 @@
 
     const ema20Series = chart.addLineSeries({ color: '#00A3FF', lineWidth: 2, title: 'EMA 20' });
     const ema50Series = chart.addLineSeries({ color: '#F59E0B', lineWidth: 2, title: 'EMA 50' });
+    const ema200Series = chart.addLineSeries({ color: '#A855F7', lineWidth: 2, title: 'EMA 200' });
 
     let resistanceLine = null;
     let supportLine = null;
@@ -819,6 +830,7 @@
     }
 
     function calculateEMA(closes, period) {
+      if (!closes.length) return [];
       const k = 2 / (period + 1);
       let emaArray = [closes[0]];
       for (let i = 1; i < closes.length; i++) {
@@ -868,7 +880,73 @@
         trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
       }
       const recent = trs.slice(-period);
-      return recent.reduce((a, b) => a + b, 0) / recent.length;
+      return recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 1;
+    }
+
+    function calculateADX(candles, period = 14) {
+      if (candles.length < period * 2) {
+        return { adx: 20, plusDI: 20, minusDI: 20 };
+      }
+
+      let plusDM = [];
+      let minusDM = [];
+      let trList = [];
+
+      for (let i = 1; i < candles.length; i++) {
+        const upMove = candles[i].high - candles[i - 1].high;
+        const downMove = candles[i - 1].low - candles[i].low;
+        plusDM.push((upMove > downMove && upMove > 0) ? upMove : 0);
+        minusDM.push((downMove > upMove && downMove > 0) ? downMove : 0);
+
+        const h = candles[i].high;
+        const l = candles[i].low;
+        const pc = candles[i - 1].close;
+        trList.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+      }
+
+      function smooth(arr, len) {
+        let sum = arr.slice(0, len).reduce((a, b) => a + b, 0);
+        let out = [sum];
+        for (let i = len; i < arr.length; i++) {
+          sum = sum - sum / len + arr[i];
+          out.push(sum);
+        }
+        return out;
+      }
+
+      const smTR = smooth(trList, period);
+      const smPlus = smooth(plusDM, period);
+      const smMinus = smooth(minusDM, period);
+
+      let dxList = [];
+      let lastPlusDI = 0;
+      let lastMinusDI = 0;
+
+      for (let i = 0; i < smTR.length; i++) {
+        const trVal = smTR[i] || 1e-9;
+        const pDI = (smPlus[i] / trVal) * 100;
+        const mDI = (smMinus[i] / trVal) * 100;
+        lastPlusDI = pDI;
+        lastMinusDI = mDI;
+        const sumDI = pDI + mDI;
+        const dx = sumDI > 0 ? (Math.abs(pDI - mDI) / sumDI) * 100 : 0;
+        dxList.push(dx);
+      }
+
+      const recentDX = dxList.slice(-period);
+      const adx = recentDX.length ? recentDX.reduce((a, b) => a + b, 0) / recentDX.length : 20;
+
+      return { adx, plusDI: lastPlusDI, minusDI: lastMinusDI };
+    }
+
+    function calculateVolumeRatio(candles, period = 20) {
+      if (candles.length < 2) return 1;
+      const lastVol = candles[candles.length - 1].volume || 1;
+      const prevSlice = candles.slice(-1 - period, -1);
+      const avgVol = prevSlice.length
+        ? prevSlice.reduce((sum, c) => sum + (c.volume || 1), 0) / prevSlice.length
+        : lastVol;
+      return avgVol > 0 ? lastVol / avgVol : 1;
     }
 
     function formatPrice(num) {
@@ -887,21 +965,22 @@
         '4h': 14400,
         '1d': 86400
       };
-      return map[interval] || 3600;
+      return map[interval] || 300;
     }
 
-    function generateFallbackCandles(basePrice, count = 100, stepSec = 3600) {
+    function generateFallbackCandles(basePrice, count = 220, stepSec = 300) {
       const candles = [];
       let now = Math.floor(Date.now() / 1000) - count * stepSec;
       let price = basePrice * 0.985;
       for (let i = 0; i < count; i++) {
-        const drift = Math.sin(i / 8) * (basePrice * 0.0025);
-        const noise = (Math.random() - 0.49) * (basePrice * 0.004);
+        const drift = Math.sin(i / 9) * (basePrice * 0.0022);
+        const noise = (Math.random() - 0.49) * (basePrice * 0.0035);
         const open = price;
         const close = Math.max(1, price + drift + noise);
-        const high = Math.max(open, close) + Math.random() * (basePrice * 0.0025);
-        const low = Math.max(1, Math.min(open, close) - Math.random() * (basePrice * 0.0025));
-        candles.push({ time: now + i * stepSec, open, high, low, close, volume: 50000 });
+        const high = Math.max(open, close) + Math.random() * (basePrice * 0.0022);
+        const low = Math.max(1, Math.min(open, close) - Math.random() * (basePrice * 0.0022));
+        const vol = 25000 + Math.random() * 45000;
+        candles.push({ time: now + i * stepSec, open, high, low, close, volume: vol });
         price = close;
       }
       return candles;
@@ -909,8 +988,8 @@
 
     async function fetchCryptoCandles(symbol, interval) {
       const endpoints = [
-        `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=120`,
-        `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=120`
+        `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=240`,
+        `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=240`
       ];
 
       for (const ep of endpoints) {
@@ -937,7 +1016,7 @@
       const defaults = { BTCUSDT: 96500, ETHUSDT: 3650, SOLUSDT: 225, PAXGUSDT: 2650 };
       return {
         source: 'FALLBACK CHART',
-        candles: generateFallbackCandles(defaults[symbol] || 1000, 100, getIntervalSeconds(interval))
+        candles: generateFallbackCandles(defaults[symbol] || 1000, 220, getIntervalSeconds(interval))
       };
     }
 
@@ -973,7 +1052,7 @@
           } catch (_) {}
         }
 
-        candles = generateFallbackCandles(basePx, 100, getIntervalSeconds(interval));
+        candles = generateFallbackCandles(basePx, 220, getIntervalSeconds(interval));
         candles[candles.length - 1].close = basePx;
         candles[candles.length - 1].high = Math.max(candles[candles.length - 1].open, basePx) * 1.001;
         candles[candles.length - 1].low = Math.min(candles[candles.length - 1].open, basePx) * 0.999;
@@ -986,9 +1065,12 @@
 
       const ema20Arr = calculateEMA(closes, 20);
       const ema50Arr = calculateEMA(closes, 50);
+      const ema200Arr = calculateEMA(closes, 200);
       const rsi = calculateRSI(closes, 14);
       const macd = calculateMACD(closes);
       const atr = calculateATR(candles, 14);
+      const adxInfo = calculateADX(candles, 14);
+      const volRatio = calculateVolumeRatio(candles, 20);
 
       const recentCandles = candles.slice(-30);
       const resistance = Math.max(...recentCandles.map(c => c.high));
@@ -998,6 +1080,7 @@
       candleSeries.setData(candles);
       ema20Series.setData(candles.map((c, i) => ({ time: c.time, value: ema20Arr[i] })));
       ema50Series.setData(candles.map((c, i) => ({ time: c.time, value: ema50Arr[i] })));
+      ema200Series.setData(candles.map((c, i) => ({ time: c.time, value: ema200Arr[i] })));
       chart.timeScale().fitContent();
 
       if (resistanceLine) candleSeries.removePriceLine(resistanceLine);
@@ -1026,21 +1109,43 @@
 
       const lastEma20 = ema20Arr[ema20Arr.length - 1];
       const lastEma50 = ema50Arr[ema50Arr.length - 1];
-      const emaBull = lastEma20 > lastEma50;
+      const lastEma200 = ema200Arr[ema200Arr.length - 1];
+
+      const adxStrong = adxInfo.adx >= 22;
+      const adxBull = adxInfo.plusDI >= adxInfo.minusDI;
+      const adxPill = !adxStrong
+        ? '<span class="sig-pill sig-wait">WEAK/CHOP</span>'
+        : adxBull
+        ? '<span class="sig-pill sig-buy">STRONG BUY</span>'
+        : '<span class="sig-pill sig-sell">STRONG SELL</span>';
+
+      const emaStackBull = lastEma20 > lastEma50 && currentPrice >= lastEma200;
+      const emaStackBear = lastEma20 < lastEma50 && currentPrice <= lastEma200;
+      const emaPill = emaStackBull
+        ? '<span class="sig-pill sig-buy">BULL STACK</span>'
+        : emaStackBear
+        ? '<span class="sig-pill sig-sell">BEAR STACK</span>'
+        : '<span class="sig-pill sig-wait">MIXED</span>';
 
       const rsiSignal = rsi < 30
-        ? '<span class="sig-pill sig-buy">BUY</span>'
+        ? '<span class="sig-pill sig-buy">OVERSOLD</span>'
         : rsi > 70
-        ? '<span class="sig-pill sig-sell">SELL</span>'
+        ? '<span class="sig-pill sig-sell">OVERBOUGHT</span>'
+        : rsi >= 52
+        ? '<span class="sig-pill sig-buy">BULL MOM</span>'
+        : rsi <= 48
+        ? '<span class="sig-pill sig-sell">BEAR MOM</span>'
         : '<span class="sig-pill sig-wait">NEUTRAL</span>';
 
       const macdSignal = macd.histogram >= 0
         ? '<span class="sig-pill sig-buy">BUY</span>'
         : '<span class="sig-pill sig-sell">SELL</span>';
 
-      const emaSignal = emaBull
-        ? '<span class="sig-pill sig-buy">BUY</span>'
-        : '<span class="sig-pill sig-sell">SELL</span>';
+      const volSignal = volRatio >= 1.2
+        ? '<span class="sig-pill sig-buy">HIGH VOL</span>'
+        : volRatio >= 0.85
+        ? '<span class="sig-pill sig-wait">NORMAL</span>'
+        : '<span class="sig-pill sig-sell">LOW VOL</span>';
 
       const distToRes = Math.abs(resistance - currentPrice);
       const distToSup = Math.abs(currentPrice - support);
@@ -1048,9 +1153,11 @@
         ? '<span class="sig-pill sig-buy">NEAR SUP</span>'
         : '<span class="sig-pill sig-sell">NEAR RES</span>';
 
-      document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} (${rsi > 70 ? 'Overbought' : rsi < 30 ? 'Oversold' : 'Netral'}) ${rsiSignal}`;
+      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}`;
+      document.getElementById('emaVal').innerHTML = `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} ${emaPill}`;
+      document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
       document.getElementById('macdVal').innerHTML = `${macd.histogram.toFixed(2)} ${macdSignal}`;
-      document.getElementById('emaVal').innerHTML = `${emaBull ? 'Golden / Bullish' : 'Death / Bearish'} ${emaSignal}`;
+      document.getElementById('volVal').innerHTML = `${volRatio.toFixed(2)}x ${volSignal}`;
       document.getElementById('srVal').innerHTML = `$${formatPrice(support)} / $${formatPrice(resistance)} ${srSignal}`;
 
       const usSession = updateUSSessionStatus();
@@ -1063,9 +1170,14 @@
         currentPrice,
         ema20: lastEma20,
         ema50: lastEma50,
+        ema200: lastEma200,
         rsi,
         macd,
         atr,
+        adx: adxInfo.adx,
+        plusDI: adxInfo.plusDI,
+        minusDI: adxInfo.minusDI,
+        volRatio,
         support,
         resistance,
         usSession,
@@ -1075,76 +1187,109 @@
 
     function generateQuantBaseline(ctx) {
       const mode = document.getElementById('modeSelect').value;
-      let score = 0;
+      let bullScore = 0;
+      let bearScore = 0;
       let reasons = [];
 
-      if (ctx.currentPrice >= ctx.ema20) score += 1.5;
-      else score -= 1.5;
+      if (ctx.currentPrice > ctx.ema200) {
+        bullScore += 1.5;
+        reasons.push('Harga di atas EMA 200.');
+      } else {
+        bearScore += 1.5;
+        reasons.push('Harga di bawah EMA 200.');
+      }
 
       if (ctx.ema20 > ctx.ema50) {
-        score += 1.5;
-        reasons.push('EMA 20 di atas EMA 50.');
+        bullScore += 1.5;
+        reasons.push('EMA 20 > EMA 50.');
       } else {
-        score -= 1.5;
-        reasons.push('EMA 20 di bawah EMA 50.');
+        bearScore += 1.5;
+        reasons.push('EMA 20 < EMA 50.');
       }
 
       if (ctx.macd.histogram >= 0) {
-        score += 1;
-        reasons.push('MACD histogram positif.');
+        bullScore += 1;
+        reasons.push('MACD positif.');
       } else {
-        score -= 1;
-        reasons.push('MACD histogram negatif.');
+        bearScore += 1;
+        reasons.push('MACD negatif.');
       }
 
-      if (ctx.rsi >= 50) score += 1;
-      else score -= 1;
+      if (ctx.rsi >= 53 && ctx.rsi <= 75) bullScore += 1;
+      else if (ctx.rsi < 30) bullScore += 1;
+      if (ctx.rsi <= 47 && ctx.rsi >= 25) bearScore += 1;
+      else if (ctx.rsi > 70) bearScore += 1;
 
-      if (ctx.usNews.sentLabel.includes('Positif')) score += 0.5;
-      if (ctx.usNews.sentLabel.includes('Negatif')) score -= 0.5;
+      if (ctx.plusDI > ctx.minusDI && ctx.adx >= 20) bullScore += 1;
+      if (ctx.minusDI > ctx.plusDI && ctx.adx >= 20) bearScore += 1;
 
-      let direction = 'SIDEWAYS / WAIT';
-      if (mode === 'STRENGTH') {
-        direction = score >= 0 ? 'BUY STRENGTH' : 'SELL STRENGTH';
+      if (ctx.volRatio >= 1.15) {
+        if (bullScore > bearScore) bullScore += 0.5;
+        else if (bearScore > bullScore) bearScore += 0.5;
+        reasons.push(`Volume ${ctx.volRatio.toFixed(2)}x mendukung.`);
+      }
+
+      if (ctx.usNews.sentLabel.includes('Positif')) bullScore += 0.5;
+      if (ctx.usNews.sentLabel.includes('Negatif')) bearScore += 0.5;
+
+      const netScore = bullScore - bearScore;
+      const maxAligned = Math.max(bullScore, bearScore);
+      let direction = 'WAIT / NO-TRADE';
+
+      if (mode === 'STRICT_5M_15M') {
+        if (ctx.adx < 20 || maxAligned < 3.5) {
+          direction = 'WAIT / CHOPPY';
+          reasons.push(`ADX ${ctx.adx.toFixed(1)} belum cukup kuat untuk entry presisi.`);
+        } else if (netScore >= 2.0) {
+          direction = 'BUY STRENGTH';
+        } else if (netScore <= -2.0) {
+          direction = 'SELL STRENGTH';
+        } else {
+          direction = 'WAIT / CHOPPY';
+        }
       } else {
-        if (score >= 2) direction = 'BUY STRENGTH';
-        else if (score <= -2) direction = 'SELL STRENGTH';
+        direction = netScore >= 0 ? 'BUY STRENGTH' : 'SELL STRENGTH';
       }
 
       const isBuy = direction.includes('BUY');
       const isSell = direction.includes('SELL');
-      const strengthPct = Math.min(95, Math.max(58, Math.round(58 + Math.abs(score) * 7)));
+      const confluencePct = isBuy || isSell
+        ? Math.min(92, Math.max(62, Math.round(56 + maxAligned * 5.2)))
+        : Math.max(45, Math.min(60, Math.round(45 + ctx.adx * 0.5)));
 
-      const step = Math.max(ctx.atr * 0.85, ctx.currentPrice * 0.0025);
-      let entry = ctx.currentPrice;
-      let triggerPrice = isBuy ? Math.min(ctx.currentPrice, ctx.ema20) : Math.max(ctx.currentPrice, ctx.ema20);
-      let sl = isBuy ? ctx.currentPrice - step * 1.2 : ctx.currentPrice + step * 1.2;
+      const step = Math.max(ctx.atr * 0.9, ctx.currentPrice * 0.002);
+      const entry = ctx.currentPrice;
+      const triggerPrice = isBuy
+        ? Math.min(ctx.currentPrice, ctx.ema20)
+        : isSell
+        ? Math.max(ctx.currentPrice, ctx.ema20)
+        : ctx.ema20;
 
-      let t1 = isBuy ? entry + step * 1.0 : entry - step * 1.0;
-      let t2 = isBuy ? entry + step * 2.0 : entry - step * 2.0;
-      let t3 = isBuy ? entry + step * 3.0 : entry - step * 3.0;
+      const sl = isBuy
+        ? ctx.currentPrice - step * 1.25
+        : isSell
+        ? ctx.currentPrice + step * 1.25
+        : ctx.currentPrice - step;
 
-      if (!isBuy && !isSell) {
-        t1 = entry + step;
-        t2 = entry + step * 2;
-        t3 = entry + step * 3;
-      }
+      const t1 = isBuy ? entry + step * 1.0 : isSell ? entry - step * 1.0 : entry + step;
+      const t2 = isBuy ? entry + step * 2.0 : isSell ? entry - step * 2.0 : entry + step * 2;
+      const t3 = isBuy ? entry + step * 3.0 : isSell ? entry - step * 3.0 : entry + step * 3;
 
       const t1Booked = isBuy ? ctx.currentPrice >= t1 : isSell ? ctx.currentPrice <= t1 : false;
       const t2Booked = isBuy ? ctx.currentPrice >= t2 : isSell ? ctx.currentPrice <= t2 : false;
       const t3Booked = isBuy ? ctx.currentPrice >= t3 : isSell ? ctx.currentPrice <= t3 : false;
 
       const triggerLabel = isBuy
-        ? `Strength Above ${formatPrice(triggerPrice)} Triggered`
+        ? `Strength Above ${formatPrice(triggerPrice)} (${ctx.interval.toUpperCase()})`
         : isSell
-        ? `Weakness Below ${formatPrice(triggerPrice)} Triggered`
-        : 'Menunggu konfirmasi arah';
+        ? `Weakness Below ${formatPrice(triggerPrice)} (${ctx.interval.toUpperCase()})`
+        : `Menunggu ADX >= 20 / Konfluensi (${ctx.interval.toUpperCase()})`;
 
-      reasons.push(`Sentimen AS: ${ctx.usNews.sentLabel} (${ctx.usSession.sessionStatus}).`);
+      reasons.push(`Sentimen AS: ${ctx.usNews.sentLabel}.`);
 
       return {
         direction,
-        confidence: strengthPct,
+        confidence: confluencePct,
         triggerLabel,
         triggerPrice: formatPrice(triggerPrice),
         entry: formatPrice(entry),
@@ -1174,7 +1319,7 @@
       const baseline = generateQuantBaseline(ctx);
 
       if (!apiKey) {
-        applyResultToUI(baseline, 'Strength Quant Engine (Chart + US News)');
+        applyResultToUI(baseline, '5M/15M Confluence Engine (ADX + EMA200 + Vol)');
         btn.disabled = false;
         btn.textContent = '⚡ Analisis AI';
         return;
@@ -1182,20 +1327,23 @@
 
       try {
         const newsSummary = ctx.usNews.headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
-        const prompt = `Kamu adalah analis kuantitatif & makroekonomi AS. Berikan sinyal tegas untuk ${ctx.symbol} (${ctx.marketType}) timeframe ${ctx.interval}:
+        const prompt = `Kamu adalah analis scalping & intraday kuantitatif AS. Evaluasi setup ${ctx.symbol} (${ctx.marketType}) pada timeframe ${ctx.interval}:
 - Harga: $${ctx.currentPrice}
-- EMA 20: $${ctx.ema20.toFixed(2)} | EMA 50: $${ctx.ema50.toFixed(2)}
+- EMA 20: $${ctx.ema20.toFixed(2)} | EMA 50: $${ctx.ema50.toFixed(2)} | EMA 200: $${ctx.ema200.toFixed(2)}
+- ADX (14): ${ctx.adx.toFixed(1)} (+DI: ${ctx.plusDI.toFixed(1)}, -DI: ${ctx.minusDI.toFixed(1)})
 - RSI (14): ${ctx.rsi.toFixed(2)}
 - MACD Histogram: ${ctx.macd.histogram.toFixed(4)}
+- Volume Ratio (20): ${ctx.volRatio.toFixed(2)}x
 - Support: $${ctx.support} | Resistance: $${ctx.resistance}
 - Sesi AS: ${ctx.usSession.sessionStatus}
 - Berita AS:
 ${newsSummary}
 
+Jika ADX < 20 atau sinyal bertentangan, gunakan "WAIT / CHOPPY". Jika kuat searah, gunakan "BUY STRENGTH" atau "SELL STRENGTH".
 Balas HANYA JSON valid:
 {
-  "direction": "BUY STRENGTH" atau "SELL STRENGTH",
-  "confidence": angka 60-95,
+  "direction": "BUY STRENGTH" atau "SELL STRENGTH" atau "WAIT / CHOPPY",
+  "confidence": angka 50-92,
   "entry": "harga entry",
   "sl": "harga stop loss",
   "t1": "target 1",
@@ -1219,6 +1367,7 @@ Balas HANYA JSON valid:
           const parsed = JSON.parse(rawText);
           const dir = parsed.direction || baseline.direction;
           const isBuy = dir.includes('BUY');
+          const isSell = dir.includes('SELL');
           const cur = ctx.currentPrice;
           const n1 = parseFloat(String(parsed.t1).replace(/[^0-9.]/g, ''));
           const n2 = parseFloat(String(parsed.t2).replace(/[^0-9.]/g, ''));
@@ -1227,22 +1376,26 @@ Balas HANYA JSON valid:
           applyResultToUI({
             direction: dir,
             confidence: parsed.confidence || baseline.confidence,
-            triggerLabel: isBuy ? `Strength Above ${formatPrice(ctx.ema20)} Active` : `Weakness Below ${formatPrice(ctx.ema20)} Active`,
+            triggerLabel: isBuy
+              ? `Strength Above ${formatPrice(ctx.ema20)} (${ctx.interval.toUpperCase()})`
+              : isSell
+              ? `Weakness Below ${formatPrice(ctx.ema20)} (${ctx.interval.toUpperCase()})`
+              : `Filter Aktif (${ctx.interval.toUpperCase()})`,
             triggerPrice: formatPrice(ctx.ema20),
             entry: parsed.entry || baseline.entry,
             sl: parsed.sl || baseline.sl,
             targets: [
-              { label: 'T1', price: parsed.t1 || baseline.targets[0].price, booked: isFinite(n1) ? (isBuy ? cur >= n1 : cur <= n1) : false },
-              { label: 'T2', price: parsed.t2 || baseline.targets[1].price, booked: isFinite(n2) ? (isBuy ? cur >= n2 : cur <= n2) : false },
-              { label: 'T3', price: parsed.t3 || baseline.targets[2].price, booked: isFinite(n3) ? (isBuy ? cur >= n3 : cur <= n3) : false }
+              { label: 'T1', price: parsed.t1 || baseline.targets[0].price, booked: isFinite(n1) ? (isBuy ? cur >= n1 : isSell ? cur <= n1 : false) : false },
+              { label: 'T2', price: parsed.t2 || baseline.targets[1].price, booked: isFinite(n2) ? (isBuy ? cur >= n2 : isSell ? cur <= n2 : false) : false },
+              { label: 'T3', price: parsed.t3 || baseline.targets[2].price, booked: isFinite(n3) ? (isBuy ? cur >= n3 : isSell ? cur <= n3 : false) : false }
             ],
             commentary: parsed.commentary || baseline.commentary
-          }, 'Gemini AI Strength Analysis');
+          }, 'Gemini AI 5M/15M Confluence Analysis');
         } else {
           throw new Error('Kosong');
         }
       } catch (_) {
-        applyResultToUI(baseline, 'Strength Quant Engine (Fallback)');
+        applyResultToUI(baseline, '5M/15M Confluence Engine (Fallback)');
       }
 
       btn.disabled = false;
