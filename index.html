@@ -359,6 +359,34 @@
       background: var(--bg-card-2);
       border-radius: 8px;
       border: 1px solid rgba(26, 40, 68, 0.7);
+      gap: 8px;
+    }
+
+    .sig-pill {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      margin-left: 6px;
+      white-space: nowrap;
+    }
+
+    .sig-buy {
+      background: rgba(16, 185, 129, 0.16);
+      color: #10B981;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .sig-sell {
+      background: rgba(239, 68, 68, 0.16);
+      color: #EF4444;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .sig-wait {
+      background: rgba(245, 158, 11, 0.16);
+      color: #F59E0B;
+      border: 1px solid rgba(245, 158, 11, 0.35);
     }
 
     .ai-reasoning {
@@ -717,7 +745,13 @@
       bearWords.forEach(w => { if (joined.includes(w)) bScore--; });
 
       const sentLabel = bScore > 0 ? 'Positif / Risk-On' : bScore < 0 ? 'Negatif / Risk-Off' : 'Netral / Mixed';
-      document.getElementById('newsSentimentVal').textContent = sentLabel;
+      const newsPill = bScore > 0
+        ? '<span class="sig-pill sig-buy">BULLISH</span>'
+        : bScore < 0
+        ? '<span class="sig-pill sig-sell">BEARISH</span>'
+        : '<span class="sig-pill sig-wait">NEUTRAL</span>';
+
+      document.getElementById('newsSentimentVal').innerHTML = `${sentLabel} ${newsPill}`;
       return { headlines: latestUSHeadlines, sentLabel };
     }
 
@@ -917,11 +951,32 @@
 
       const lastEma20 = ema20Arr[ema20Arr.length - 1];
       const lastEma50 = ema50Arr[ema50Arr.length - 1];
+      const emaBull = lastEma20 > lastEma50;
 
-      document.getElementById('rsiVal').textContent = `${rsi.toFixed(1)} (${rsi > 70 ? 'Overbought' : rsi < 30 ? 'Oversold' : 'Netral'})`;
-      document.getElementById('macdVal').textContent = `${macd.histogram >= 0 ? 'Bullish' : 'Bearish'} (${macd.histogram.toFixed(2)})`;
-      document.getElementById('emaVal').textContent = lastEma20 > lastEma50 ? 'Golden / Bullish' : 'Death / Bearish';
-      document.getElementById('srVal').textContent = `$${formatPrice(support)} / $${formatPrice(resistance)}`;
+      const rsiSignal = rsi < 30
+        ? '<span class="sig-pill sig-buy">BUY</span>'
+        : rsi > 70
+        ? '<span class="sig-pill sig-sell">SELL</span>'
+        : '<span class="sig-pill sig-wait">NEUTRAL</span>';
+
+      const macdSignal = macd.histogram >= 0
+        ? '<span class="sig-pill sig-buy">BUY</span>'
+        : '<span class="sig-pill sig-sell">SELL</span>';
+
+      const emaSignal = emaBull
+        ? '<span class="sig-pill sig-buy">BUY</span>'
+        : '<span class="sig-pill sig-sell">SELL</span>';
+
+      const distToRes = Math.abs(resistance - currentPrice);
+      const distToSup = Math.abs(currentPrice - support);
+      const srSignal = distToSup < distToRes
+        ? '<span class="sig-pill sig-buy">NEAR SUP</span>'
+        : '<span class="sig-pill sig-sell">NEAR RES</span>';
+
+      document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} (${rsi > 70 ? 'Overbought' : rsi < 30 ? 'Oversold' : 'Netral'}) ${rsiSignal}`;
+      document.getElementById('macdVal').innerHTML = `${macd.histogram.toFixed(2)} ${macdSignal}`;
+      document.getElementById('emaVal').innerHTML = `${emaBull ? 'Golden / Bullish' : 'Death / Bearish'} ${emaSignal}`;
+      document.getElementById('srVal').innerHTML = `$${formatPrice(support)} / $${formatPrice(resistance)} ${srSignal}`;
 
       const usSession = updateUSSessionStatus();
       const usNews = await fetchLiveUSNews();
