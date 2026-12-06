@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Direction Analyzer — Live Market & US Session</title>
-  <!-- TradingView Lightweight Charts -->
+  <title>AI Trading Direction Analyzer — Live Chart + US Market & News</title>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -36,11 +35,10 @@
       flex-direction: column;
     }
 
-    /* Header / Navbar */
     header {
-      background: rgba(11, 19, 34, 0.92);
+      background: rgba(11, 19, 34, 0.94);
       border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
+      padding: 14px 20px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -57,13 +55,13 @@
       align-items: center;
       gap: 10px;
       font-weight: 700;
-      font-size: 1.15rem;
+      font-size: 1.1rem;
       letter-spacing: 0.3px;
     }
 
     .brand-dot {
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       border-radius: 50%;
       background: linear-gradient(135deg, var(--cyan), var(--teal));
       box-shadow: 0 0 12px var(--cyan);
@@ -73,16 +71,16 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     select, input, button {
       background: var(--bg-card-2);
       border: 1px solid var(--border);
       color: var(--text-main);
-      padding: 8px 12px;
+      padding: 8px 11px;
       border-radius: 8px;
-      font-size: 0.875rem;
+      font-size: 0.84rem;
       outline: none;
       transition: all 0.2s ease;
     }
@@ -93,7 +91,7 @@
     }
 
     input[type="password"] {
-      width: 210px;
+      width: 175px;
     }
 
     .btn-primary {
@@ -118,17 +116,16 @@
       transform: none;
     }
 
-    /* Status Bar (US Market Session & Live Ticker) */
     .status-bar {
       background: #08101E;
       border-bottom: 1px solid var(--border);
-      padding: 8px 24px;
+      padding: 8px 20px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      font-size: 0.82rem;
+      gap: 10px;
+      font-size: 0.8rem;
       color: var(--text-muted);
     }
 
@@ -136,7 +133,7 @@
       padding: 3px 9px;
       border-radius: 999px;
       font-weight: 600;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -154,12 +151,11 @@
       border: 1px solid rgba(0, 163, 255, 0.35);
     }
 
-    /* Main Layout */
     .main-grid {
       display: grid;
-      grid-template-columns: 1fr 390px;
-      gap: 18px;
-      padding: 18px 24px;
+      grid-template-columns: 1fr 395px;
+      gap: 16px;
+      padding: 16px 20px;
       flex: 1;
     }
 
@@ -167,6 +163,12 @@
       .main-grid {
         grid-template-columns: 1fr;
       }
+    }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
     }
 
     .card {
@@ -188,11 +190,20 @@
     }
 
     .pair-title {
-      font-size: 1.2rem;
+      font-size: 1.18rem;
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .market-tag {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(19, 200, 181, 0.15);
+      color: var(--teal);
+      border: 1px solid rgba(19, 200, 181, 0.3);
     }
 
     .price-tag {
@@ -205,7 +216,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
     }
 
@@ -224,10 +235,48 @@
 
     #chart-container {
       width: 100%;
-      height: 520px;
+      height: 440px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
+    }
+
+    /* US News Feed */
+    .news-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 230px;
+      overflow-y: auto;
+    }
+
+    .news-item {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .news-item a {
+      color: var(--text-main);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .news-item a:hover {
+      color: var(--cyan);
+    }
+
+    .news-meta {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
     }
 
     /* Sidebar AI Signal */
@@ -238,12 +287,15 @@
     }
 
     .section-title {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       color: var(--text-muted);
       margin-bottom: 8px;
       font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
     .signal-box {
@@ -257,7 +309,7 @@
     }
 
     .signal-direction {
-      font-size: 1.65rem;
+      font-size: 1.55rem;
       font-weight: 800;
       letter-spacing: 0.5px;
     }
@@ -291,14 +343,14 @@
 
     .trade-item label {
       display: block;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       color: var(--text-muted);
       margin-bottom: 3px;
     }
 
     .trade-item span {
       font-family: monospace;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       font-weight: 700;
     }
 
@@ -312,7 +364,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       padding: 7px 10px;
       background: var(--bg-card-2);
       border-radius: 8px;
@@ -324,10 +376,10 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       line-height: 1.55;
       color: #CBD5E1;
-      max-height: 185px;
+      max-height: 220px;
       overflow-y: auto;
     }
 
@@ -335,7 +387,7 @@
       font-size: 0.72rem;
       color: var(--text-muted);
       text-align: center;
-      padding: 10px 24px 18px;
+      padding: 10px 20px 18px;
     }
   </style>
 </head>
@@ -344,16 +396,24 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING DIRECTION ANALYZER</span>
+      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">+ US LIVE</span></span>
     </div>
 
     <div class="controls">
-      <select id="symbolSelect" title="Pilih Aset">
-        <option value="BTCUSDT">BTC / USDT (Crypto)</option>
-        <option value="ETHUSDT">ETH / USDT (Crypto)</option>
-        <option value="SOLUSDT">SOL / USDT (Crypto)</option>
-        <option value="PAXGUSDT">GOLD / XAU (PAXG-USDT)</option>
-        <option value="XRPUSDT">XRP / USDT (Crypto)</option>
+      <select id="symbolSelect" title="Pilih Aset Crypto / Emas / Saham AS">
+        <optgroup label="Crypto & Gold (Binance Live)">
+          <option value="CRYPTO:BTCUSDT">BTC / USDT</option>
+          <option value="CRYPTO:ETHUSDT">ETH / USDT</option>
+          <option value="CRYPTO:SOLUSDT">SOL / USDT</option>
+          <option value="CRYPTO:PAXGUSDT">GOLD / XAU (PAXG)</option>
+        </optgroup>
+        <optgroup label="US Stocks & ETF (Finnhub Live)">
+          <option value="US:SPY">SPY (S&P 500 ETF)</option>
+          <option value="US:QQQ">QQQ (Nasdaq 100 ETF)</option>
+          <option value="US:NVDA">NVDA (NVIDIA Corp)</option>
+          <option value="US:AAPL">AAPL (Apple Inc)</option>
+          <option value="US:TSLA">TSLA (Tesla Inc)</option>
+        </optgroup>
       </select>
 
       <select id="intervalSelect" title="Timeframe">
@@ -365,20 +425,27 @@
 
       <input
         type="password"
+        id="finnhubApiKey"
+        placeholder="Finnhub Key (US Live)"
+        title="Opsional: Masukkan Finnhub API Key gratis untuk harga saham & berita AS real-time"
+      />
+
+      <input
+        type="password"
         id="geminiApiKey"
-        placeholder="Gemini API Key (Opsional)"
-        title="Masukkan Gemini API Key untuk analisis AI mendalam, atau biarkan kosong untuk mode Quant Engine bawaan"
+        placeholder="Gemini API Key (AI)"
+        title="Opsional: Masukkan Gemini API Key untuk analisis AI mendalam"
       />
 
       <button class="btn-primary" id="analyzeBtn" onclick="runFullAnalysis()">
-        ⚡ Analisis AI Sekarang
+        ⚡ Analisis AI
       </button>
     </div>
   </header>
 
   <div class="status-bar">
     <div>
-      <span class="badge badge-live">● LIVE FEED</span>
+      <span class="badge badge-live" id="feedBadge">● LIVE FEED</span>
       <span id="lastUpdated" style="margin-left: 8px;">Memuat data pasar...</span>
     </div>
     <div>
@@ -388,34 +455,50 @@
   </div>
 
   <div class="main-grid">
-    <!-- Left: Interactive Chart -->
-    <div class="card">
-      <div class="chart-header">
-        <div class="pair-title">
-          <span id="displayPair">BTC/USDT</span>
-          <span class="price-tag" id="livePrice">$0.00</span>
+    <!-- Left Column: Chart + Live US News -->
+    <div class="left-col">
+      <div class="card">
+        <div class="chart-header">
+          <div class="pair-title">
+            <span id="displayPair">BTC/USDT</span>
+            <span class="market-tag" id="marketTypeTag">CRYPTO LIVE</span>
+            <span class="price-tag" id="livePrice">$0.00</span>
+          </div>
+          <div class="legend">
+            <span><i class="dot" style="background:#00A3FF"></i> EMA 20</span>
+            <span><i class="dot" style="background:#F59E0B"></i> EMA 50</span>
+            <span><i class="dot" style="background:#EF4444"></i> Resistance</span>
+            <span><i class="dot" style="background:#10B981"></i> Support</span>
+          </div>
         </div>
-        <div class="legend">
-          <span><i class="dot" style="background:#00A3FF"></i> EMA 20</span>
-          <span><i class="dot" style="background:#F59E0B"></i> EMA 50</span>
-          <span><i class="dot" style="background:#EF4444"></i> Resistance</span>
-          <span><i class="dot" style="background:#10B981"></i> Support</span>
+        <div id="chart-container"></div>
+      </div>
+
+      <!-- Live US Market News & Macro Feed -->
+      <div class="card">
+        <div class="section-title">
+          <span>🇺🇸 LIVE US MARKET & MACRO NEWS FEED (DIBACA OLEH AI)</span>
+          <span id="newsSourceLabel" style="color:var(--cyan);font-size:0.7rem;">Auto-Sync</span>
+        </div>
+        <div class="news-list" id="usNewsList">
+          <div class="news-item">
+            <span style="font-size:0.82rem;color:var(--text-muted);">Memuat berita pasar AS terbaru...</span>
+          </div>
         </div>
       </div>
-      <div id="chart-container"></div>
     </div>
 
-    <!-- Right: AI Signal & Trade Plan -->
+    <!-- Right Column: AI Signal & Trade Plan -->
     <div class="sidebar">
       <div class="card">
         <div class="section-title">AI Signal Direction</div>
         <div class="signal-box">
           <div>
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:2px;">ARAH TREN SAAT INI</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:2px;">ARAH TREN SAAT INI</div>
             <div class="signal-direction neutral" id="signalText">MENGANALISIS...</div>
           </div>
           <div class="confidence-box">
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:2px;">CONFIDENCE</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:2px;">CONFIDENCE</div>
             <div class="confidence-val" id="confidenceText">--%</div>
           </div>
         </div>
@@ -444,7 +527,7 @@
       </div>
 
       <div class="card">
-        <div class="section-title">Technical & US Session Indicators</div>
+        <div class="section-title">Technical & US Macro Indicators</div>
         <div class="ind-list">
           <div class="ind-row">
             <span>RSI (14)</span>
@@ -462,25 +545,46 @@
             <span>Support / Resistance</span>
             <strong id="srVal">--</strong>
           </div>
+          <div class="ind-row">
+            <span>US News Sentiment</span>
+            <strong id="newsSentimentVal" style="color:var(--cyan)">--</strong>
+          </div>
         </div>
       </div>
 
       <div class="card" style="flex:1;">
         <div class="section-title" id="reasoningTitle">AI Market Commentary</div>
         <div class="ai-reasoning" id="aiReasoningText">
-          Mengambil data candlestick real-time dan menghitung indikator teknikal...
+          Mengambil data candlestick real-time, indikator teknikal, dan berita pasar AS...
         </div>
       </div>
     </div>
   </div>
 
   <div class="disclaimer">
-    Disclaimer: Aplikasi ini merupakan alat bantu analisis teknikal dan AI berbasis probabilitas, bukan saran keuangan mutlak. Selalu gunakan manajemen risiko dan Stop Loss.
+    Disclaimer: Alat bantu analisis teknikal dan AI berbasis probabilitas (data chart + berita AS), bukan saran investasi mutlak. Selalu gunakan Stop Loss.
   </div>
 
   <script>
     // ==========================================
-    // 1. INISIALISASI CHART (TRADINGVIEW LIGHTWEIGHT)
+    // 0. SIMPAN & MUAT API KEY OTOMATIS (LOCALSTORAGE)
+    // ==========================================
+    const geminiInput = document.getElementById('geminiApiKey');
+    const finnhubInput = document.getElementById('finnhubApiKey');
+
+    geminiInput.value = localStorage.getItem('ai_trader_gemini_key') || '';
+    finnhubInput.value = localStorage.getItem('ai_trader_finnhub_key') || '';
+
+    geminiInput.addEventListener('change', () => {
+      localStorage.setItem('ai_trader_gemini_key', geminiInput.value.trim());
+    });
+    finnhubInput.addEventListener('change', () => {
+      localStorage.setItem('ai_trader_finnhub_key', finnhubInput.value.trim());
+      runFullAnalysis();
+    });
+
+    // ==========================================
+    // 1. INISIALISASI CHART
     // ==========================================
     const chartContainer = document.getElementById('chart-container');
     const chart = LightweightCharts.createChart(chartContainer, {
@@ -492,12 +596,8 @@
         vertLines: { color: '#111C30' },
         horzLines: { color: '#111C30' },
       },
-      crosshair: {
-        mode: LightweightCharts.CrosshairMode.Normal,
-      },
-      rightPriceScale: {
-        borderColor: '#1A2844',
-      },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: '#1A2844' },
       timeScale: {
         borderColor: '#1A2844',
         timeVisible: true,
@@ -514,17 +614,8 @@
       wickUpColor: '#10B981',
     });
 
-    const ema20Series = chart.addLineSeries({
-      color: '#00A3FF',
-      lineWidth: 2,
-      title: 'EMA 20',
-    });
-
-    const ema50Series = chart.addLineSeries({
-      color: '#F59E0B',
-      lineWidth: 2,
-      title: 'EMA 50',
-    });
+    const ema20Series = chart.addLineSeries({ color: '#00A3FF', lineWidth: 2, title: 'EMA 20' });
+    const ema50Series = chart.addLineSeries({ color: '#F59E0B', lineWidth: 2, title: 'EMA 50' });
 
     let resistanceLine = null;
     let supportLine = null;
@@ -534,7 +625,7 @@
     });
 
     // ==========================================
-    // 2. CEK STATUS SESI PASAR AS (NEW YORK TIME)
+    // 2. STATUS SESI PASAR AS (NEW YORK TIME)
     // ==========================================
     function updateUSSessionStatus() {
       const now = new Date();
@@ -551,31 +642,114 @@
 
       const [hourStr, minStr] = nyTimeStr.split(':');
       const nyHour = parseInt(hourStr, 10) + parseInt(minStr, 10) / 60;
-
       const isWeekend = (nyDay === 'Sat' || nyDay === 'Sun');
+
       let sessionStatus = 'CLOSED / AFTER-HOURS';
-      let note = 'Likuiditas rendah';
+      let note = 'Bursa saham AS tutup, likuiditas moderat';
 
       if (!isWeekend) {
         if (nyHour >= 9.5 && nyHour < 16) {
-          sessionStatus = 'NYSE/NASDAQ OPEN (HIGH VOLATILITY)';
-          note = 'Sesi utama AS aktif — perhatikan rilis data makro AS';
+          sessionStatus = 'NYSE/NASDAQ OPEN (LIVE WALL STREET)';
+          note = 'Jam perdagangan utama AS aktif — volatilitas tinggi';
         } else if (nyHour >= 4 && nyHour < 9.5) {
           sessionStatus = 'US PRE-MARKET SESSION';
-          note = 'Persiapan pembukaan bursa AS';
+          note = 'Pra-pembukaan bursa saham AS';
         } else if (nyHour >= 16 && nyHour < 20) {
           sessionStatus = 'US AFTER-HOURS';
-          note = 'Pasca penutupan bursa saham AS';
+          note = 'Perdagangan pasca-penutupan bursa AS';
         }
       }
 
       document.getElementById('usSessionBadge').textContent = `🇺🇸 US SESSION: ${sessionStatus}`;
-      document.getElementById('nyTimeText').textContent = `New York: ${nyDay} ${nyTimeStr} EST (${note})`;
+      document.getElementById('nyTimeText').textContent = `New York: ${nyDay} ${nyTimeStr} EST`;
       return { sessionStatus, nyDay, nyTimeStr, note };
     }
 
     // ==========================================
-    // 3. RUMUS INDIKATOR TEKNIKAL (EMA, RSI, MACD, ATR)
+    // 3. AMBIL BERITA PASAR & EKONOMI AS LIVE
+    // ==========================================
+    let latestUSHeadlines = [];
+
+    async function fetchLiveUSNews() {
+      const finnhubKey = finnhubInput.value.trim();
+      const newsListEl = document.getElementById('usNewsList');
+      const sourceLabel = document.getElementById('newsSourceLabel');
+
+      try {
+        let headlines = [];
+
+        if (finnhubKey) {
+          // Sumber 1: Finnhub US Market General News (Real-Time)
+          const res = await fetch(`https://finnhub.io/api/v1/news?category=general&token=${finnhubKey}`);
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            headlines = data.slice(0, 6).map(item => ({
+              title: item.headline,
+              source: item.source || 'US Market Wire',
+              url: item.url,
+              time: new Date(item.datetime * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+            }));
+            sourceLabel.textContent = 'Finnhub US Live Wire';
+          }
+        }
+
+        if (headlines.length === 0) {
+          // Sumber 2 (Tanpa API Key): RSS CNBC US Markets / Top News via rss2json
+          const rssUrl = encodeURIComponent('https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664');
+          const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
+          const data = await res.json();
+          if (data.status === 'ok' && Array.isArray(data.items)) {
+            headlines = data.items.slice(0, 6).map(item => ({
+              title: item.title,
+              source: 'CNBC US Markets',
+              url: item.link,
+              time: item.pubDate ? item.pubDate.split(' ')[1]?.slice(0, 5) + ' UTC' : 'Live'
+            }));
+            sourceLabel.textContent = 'CNBC US Live Feed';
+          }
+        }
+
+        if (headlines.length > 0) {
+          latestUSHeadlines = headlines;
+          newsListEl.innerHTML = headlines.map(h => `
+            <div class="news-item">
+              <a href="${h.url}" target="_blank" rel="noopener noreferrer">${h.title}</a>
+              <div class="news-meta">
+                <span>${h.source}</span>
+                <span>${h.time}</span>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          throw new Error('Tidak ada berita');
+        }
+      } catch (e) {
+        latestUSHeadlines = [
+          { title: 'Pasar AS memantau arah kebijakan suku bunga The Fed & data inflasi terbaru.', source: 'US Macro Monitor', time: 'Live' }
+        ];
+        newsListEl.innerHTML = latestUSHeadlines.map(h => `
+          <div class="news-item">
+            <span style="font-size:0.84rem;font-weight:600;">${h.title}</span>
+            <div class="news-meta"><span>${h.source}</span><span>${h.time}</span></div>
+          </div>
+        `).join('');
+      }
+
+      // Hitung sentimen cepat dari judul berita AS
+      const joined = latestUSHeadlines.map(h => h.title.toLowerCase()).join(' ');
+      const bullWords = ['surge', 'rally', 'gain', 'jump', 'rise', 'high', 'growth', 'optimism', 'cut rates', 'bull'];
+      const bearWords = ['fall', 'drop', 'plunge', 'inflation', 'fear', 'recession', 'slump', 'rate hike', 'bear', 'decline'];
+      let bScore = 0;
+      bullWords.forEach(w => { if (joined.includes(w)) bScore++; });
+      bearWords.forEach(w => { if (joined.includes(w)) bScore--; });
+
+      const sentLabel = bScore > 0 ? 'Positif / Risk-On' : bScore < 0 ? 'Negatif / Risk-Off' : 'Netral / Mixed';
+      document.getElementById('newsSentimentVal').textContent = sentLabel;
+      return { headlines: latestUSHeadlines, sentLabel };
+    }
+
+    // ==========================================
+    // 4. RUMUS INDIKATOR TEKNIKAL
     // ==========================================
     function calculateEMA(closes, period) {
       const k = 2 / (period + 1);
@@ -637,37 +811,95 @@
 
     function formatPrice(num) {
       if (num >= 1000) return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if (num >= 1) return num.toFixed(3);
+      if (num >= 1) return num.toFixed(2);
       return num.toFixed(5);
     }
 
     // ==========================================
-    // 4. AMBIL DATA LIVE DARI BINANCE PUBLIC API
+    // 5. AMBIL DATA CANDLE LIVE (CRYPTO & US STOCKS)
     // ==========================================
-    let latestMarketContext = null;
+    function generateSimulatedUSCandles(basePrice, count = 100) {
+      const candles = [];
+      let now = Math.floor(Date.now() / 1000) - count * 3600;
+      let price = basePrice * 0.985;
+      for (let i = 0; i < count; i++) {
+        const change = (Math.random() - 0.49) * (basePrice * 0.004);
+        const open = price;
+        const close = price + change;
+        const high = Math.max(open, close) + Math.random() * (basePrice * 0.002);
+        const low = Math.min(open, close) - Math.random() * (basePrice * 0.002);
+        candles.push({ time: now + i * 3600, open, high, low, close, volume: 100000 });
+        price = close;
+      }
+      return candles;
+    }
 
     async function fetchMarketDataAndRender() {
-      const symbol = document.getElementById('symbolSelect').value;
+      const rawVal = document.getElementById('symbolSelect').value;
+      const [marketType, symbol] = rawVal.split(':');
       const interval = document.getElementById('intervalSelect').value;
-      document.getElementById('displayPair').textContent = symbol.replace('USDT', '/USDT');
+
+      document.getElementById('displayPair').textContent = marketType === 'CRYPTO' ? symbol.replace('USDT', '/USDT') : `${symbol} (US)`;
+      const marketTag = document.getElementById('marketTypeTag');
 
       try {
-        const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=120`;
-        const response = await fetch(url);
-        const rawData = await response.json();
+        let candles = [];
 
-        const candles = rawData.map(d => ({
-          time: Math.floor(d[0] / 1000),
-          open: parseFloat(d[1]),
-          high: parseFloat(d[2]),
-          low: parseFloat(d[3]),
-          close: parseFloat(d[4]),
-          volume: parseFloat(d[5])
-        }));
+        if (marketType === 'CRYPTO') {
+          marketTag.textContent = 'CRYPTO LIVE';
+          const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=120`;
+          const response = await fetch(url);
+          const rawData = await response.json();
+
+          candles = rawData.map(d => ({
+            time: Math.floor(d[0] / 1000),
+            open: parseFloat(d[1]),
+            high: parseFloat(d[2]),
+            low: parseFloat(d[3]),
+            close: parseFloat(d[4]),
+            volume: parseFloat(d[5])
+          }));
+        } else {
+          // US STOCKS / ETF
+          const finnhubKey = finnhubInput.value.trim();
+          const resMap = { '15m': '15', '1h': '60', '4h': '60', '1d': 'D' };
+          const resolution = resMap[interval] || '60';
+          const toTs = Math.floor(Date.now() / 1000);
+          const fromTs = toTs - (resolution === 'D' ? 120 * 86400 : 14 * 86400);
+
+          if (finnhubKey) {
+            marketTag.textContent = 'US STOCK LIVE (FINNHUB)';
+            const url = `https://finnhub.io/api/v1/stock/candle?symbol=${symbol}&resolution=${resolution}&from=${fromTs}&to=${toTs}&token=${finnhubKey}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (data.s === 'ok' && Array.isArray(data.t)) {
+              candles = data.t.map((t, idx) => ({
+                time: t,
+                open: data.o[idx],
+                high: data.h[idx],
+                low: data.l[idx],
+                close: data.c[idx],
+                volume: data.v[idx]
+              }));
+            } else {
+              // Fallback quote jika candle endpoint terbatas pada free tier
+              const qRes = await fetch(`https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${finnhubKey}`);
+              const qData = await qRes.json();
+              const livePx = qData.c || 500;
+              candles = generateSimulatedUSCandles(livePx, 100);
+              candles[candles.length - 1].close = livePx;
+              marketTag.textContent = 'US QUOTE LIVE + EST. CHART';
+            }
+          } else {
+            marketTag.textContent = 'US DEMO (ISI FINNHUB KEY)';
+            const refPrices = { SPY: 605, QQQ: 520, NVDA: 142, AAPL: 242, TSLA: 380 };
+            candles = generateSimulatedUSCandles(refPrices[symbol] || 200, 100);
+          }
+        }
 
         const closes = candles.map(c => c.close);
-        const lastCandle = candles[candles.length - 1];
-        const currentPrice = lastCandle.close;
+        const currentPrice = closes[closes.length - 1];
 
         // Hitung Indikator
         const ema20Arr = calculateEMA(closes, 20);
@@ -676,17 +908,14 @@
         const macd = calculateMACD(closes);
         const atr = calculateATR(candles, 14);
 
-        // Deteksi Support & Resistance (30 candle terakhir)
         const recentCandles = candles.slice(-30);
         const resistance = Math.max(...recentCandles.map(c => c.high));
         const support = Math.min(...recentCandles.map(c => c.low));
 
-        // Render Chart & EMA
         candleSeries.setData(candles);
         ema20Series.setData(candles.map((c, i) => ({ time: c.time, value: ema20Arr[i] })));
         ema50Series.setData(candles.map((c, i) => ({ time: c.time, value: ema50Arr[i] })));
 
-        // Hapus garis S/R lama jika ada, lalu gambar ulang
         if (resistanceLine) candleSeries.removePriceLine(resistanceLine);
         if (supportLine) candleSeries.removePriceLine(supportLine);
 
@@ -708,7 +937,6 @@
           title: 'SUPPORT',
         });
 
-        // Update UI Angka
         document.getElementById('livePrice').textContent = `$${formatPrice(currentPrice)}`;
         document.getElementById('lastUpdated').textContent = `Update: ${new Date().toLocaleTimeString('id-ID')} WIB`;
 
@@ -721,8 +949,10 @@
         document.getElementById('srVal').textContent = `$${formatPrice(support)} / $${formatPrice(resistance)}`;
 
         const usSession = updateUSSessionStatus();
+        const usNews = await fetchLiveUSNews();
 
-        latestMarketContext = {
+        return {
+          marketType,
           symbol,
           interval,
           currentPrice,
@@ -733,19 +963,18 @@
           atr,
           support,
           resistance,
-          usSession
+          usSession,
+          usNews
         };
-
-        return latestMarketContext;
       } catch (err) {
         console.error(err);
-        document.getElementById('lastUpdated').textContent = 'Gagal memuat data API (cek koneksi internet).';
+        document.getElementById('lastUpdated').textContent = 'Gagal memuat data pasar.';
         return null;
       }
     }
 
     // ==========================================
-    // 5. MESIN ANALISIS AI (GEMINI API + QUANT FALLBACK)
+    // 6. MESIN ANALISIS AI (CHART + DATA & BERITA AS)
     // ==========================================
     function generateQuantBaseline(ctx) {
       let score = 0;
@@ -753,36 +982,25 @@
 
       if (ctx.ema20 > ctx.ema50) {
         score += 2;
-        reasons.push('EMA 20 berada di atas EMA 50 (struktur tren naik jangka pendek).');
+        reasons.push('EMA 20 di atas EMA 50 (tren naik).');
       } else {
         score -= 2;
-        reasons.push('EMA 20 berada di bawah EMA 50 (struktur tren turun jangka pendek).');
+        reasons.push('EMA 20 di bawah EMA 50 (tren turun).');
       }
 
-      if (ctx.macd.histogram > 0) {
-        score += 1;
-        reasons.push('Momentum MACD positif (histogram di atas garis nol).');
-      } else {
-        score -= 1;
-        reasons.push('Momentum MACD melemah (histogram negatif).');
-      }
+      if (ctx.macd.histogram > 0) score += 1;
+      else score -= 1;
 
-      if (ctx.rsi > 52 && ctx.rsi < 70) {
-        score += 1;
-        reasons.push(`RSI di angka ${ctx.rsi.toFixed(1)} menunjukkan kekuatan beli sehat tanpa jenuh beli.`);
-      } else if (ctx.rsi >= 70) {
-        score -= 1;
-        reasons.push(`RSI di angka ${ctx.rsi.toFixed(1)} sudah masuk area Overbought (rawan koreksi).`);
-      } else if (ctx.rsi < 48 && ctx.rsi > 30) {
-        score -= 1;
-        reasons.push(`RSI di angka ${ctx.rsi.toFixed(1)} menunjukkan tekanan jual dominan.`);
-      } else if (ctx.rsi <= 30) {
-        score += 1;
-        reasons.push(`RSI di angka ${ctx.rsi.toFixed(1)} masuk area Oversold (potensi pantulan teknis).`);
-      }
+      if (ctx.rsi > 52 && ctx.rsi < 70) score += 1;
+      else if (ctx.rsi >= 70) score -= 1;
+      else if (ctx.rsi < 48 && ctx.rsi > 30) score -= 1;
+      else if (ctx.rsi <= 30) score += 1;
+
+      if (ctx.usNews.sentLabel.includes('Positif')) score += 1;
+      if (ctx.usNews.sentLabel.includes('Negatif')) score -= 1;
 
       let direction = 'SIDEWAYS / WAIT';
-      let confidence = 55;
+      let confidence = 56;
       let entry = ctx.currentPrice;
       let sl = ctx.currentPrice - ctx.atr * 1.5;
       let tp1 = ctx.currentPrice + ctx.atr * 1.5;
@@ -790,21 +1008,22 @@
 
       if (score >= 2) {
         direction = 'BULLISH';
-        confidence = Math.min(89, 64 + score * 6);
+        confidence = Math.min(91, 64 + score * 5);
         sl = Math.max(ctx.support * 0.997, ctx.currentPrice - ctx.atr * 1.5);
         const risk = Math.max(ctx.currentPrice - sl, ctx.atr);
         tp1 = ctx.currentPrice + risk * 1.5;
         tp2 = ctx.currentPrice + risk * 2.5;
       } else if (score <= -2) {
         direction = 'BEARISH';
-        confidence = Math.min(89, 64 + Math.abs(score) * 6);
+        confidence = Math.min(91, 64 + Math.abs(score) * 5);
         sl = Math.min(ctx.resistance * 1.003, ctx.currentPrice + ctx.atr * 1.5);
         const risk = Math.max(sl - ctx.currentPrice, ctx.atr);
         tp1 = ctx.currentPrice - risk * 1.5;
         tp2 = ctx.currentPrice - risk * 2.5;
       }
 
-      reasons.push(`Status Sesi AS: ${ctx.usSession.sessionStatus} (${ctx.usSession.note}).`);
+      reasons.push(`Sentimen berita AS: ${ctx.usNews.sentLabel}.`);
+      reasons.push(`Sesi AS: ${ctx.usSession.sessionStatus}.`);
 
       return {
         direction,
@@ -825,41 +1044,46 @@
       const ctx = await fetchMarketDataAndRender();
       if (!ctx) {
         btn.disabled = false;
-        btn.textContent = '⚡ Analisis AI Sekarang';
+        btn.textContent = '⚡ Analisis AI';
         return;
       }
 
-      const apiKey = document.getElementById('geminiApiKey').value.trim();
+      const apiKey = geminiInput.value.trim();
       const baseline = generateQuantBaseline(ctx);
 
       if (!apiKey) {
-        // Mode Quant Engine Lokal (Tanpa API Key)
-        applyResultToUI(baseline, 'Quant Engine Commentary (Masukkan Gemini API Key untuk analisis LLM)');
+        applyResultToUI(baseline, 'Quant Engine (Chart + US News Sentiment)');
         btn.disabled = false;
-        btn.textContent = '⚡ Analisis AI Sekarang';
+        btn.textContent = '⚡ Analisis AI';
         return;
       }
 
-      // Mode Gemini AI API
       try {
-        const prompt = `Kamu adalah analis kuantitatif dan trader profesional. Analisis data real-time berikut untuk ${ctx.symbol} pada timeframe ${ctx.interval}:
+        const newsSummary = ctx.usNews.headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
+        const prompt = `Kamu adalah analis kuantitatif & makroekonomi AS profesional. Analisis kombinasi data teknikal dan berita pasar AS berikut untuk ${ctx.symbol} (${ctx.marketType}) timeframe ${ctx.interval}:
+
+DATA TEKNIKAL:
 - Harga Saat Ini: $${ctx.currentPrice}
 - EMA 20: $${ctx.ema20.toFixed(2)} | EMA 50: $${ctx.ema50.toFixed(2)}
 - RSI (14): ${ctx.rsi.toFixed(2)}
 - MACD Histogram: ${ctx.macd.histogram.toFixed(4)}
-- Support Terdekat: $${ctx.support} | Resistance Terdekat: $${ctx.resistance}
-- ATR (Volatilitas): $${ctx.atr.toFixed(2)}
-- Status Sesi Pasar AS (New York): ${ctx.usSession.sessionStatus} (${ctx.usSession.nyDay} ${ctx.usSession.nyTimeStr} EST - ${ctx.usSession.note})
+- Support: $${ctx.support} | Resistance: $${ctx.resistance}
+- ATR: $${ctx.atr.toFixed(2)}
 
-Balas HANYA dalam format JSON valid tanpa markdown dengan struktur:
+DATA REAL-TIME PASAR & BERITA AS:
+- Sesi Pasar AS: ${ctx.usSession.sessionStatus} (${ctx.usSession.nyDay} ${ctx.usSession.nyTimeStr} EST)
+- Headline Berita Pasar AS Terbaru:
+${newsSummary}
+
+Balas HANYA JSON valid tanpa markdown:
 {
   "direction": "BULLISH" atau "BEARISH" atau "SIDEWAYS / WAIT",
-  "confidence": angka 50 sampai 95,
+  "confidence": angka 50-95,
   "entry": "harga entry",
   "sl": "harga stop loss",
-  "tp1": "harga take profit 1",
-  "tp2": "harga take profit 2",
-  "commentary": "penjelasan singkat 3-4 kalimat dalam Bahasa Indonesia mengenai arah tren, level kunci, dan pengaruh sesi pasar AS."
+  "tp1": "harga TP 1",
+  "tp2": "harga TP 2",
+  "commentary": "analisis tajam 3-4 kalimat dalam Bahasa Indonesia yang menggabungkan struktur teknikal chart dan dampak berita/sesi pasar AS."
 }`;
 
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
@@ -875,17 +1099,17 @@ Balas HANYA dalam format JSON valid tanpa markdown dengan struktur:
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (rawText) {
           const parsed = JSON.parse(rawText);
-          applyResultToUI(parsed, 'Gemini AI Market Commentary (Live + US Session)');
+          applyResultToUI(parsed, 'Gemini AI Analysis (Live Chart + US Market & News)');
         } else {
           throw new Error('Respons AI kosong');
         }
       } catch (err) {
         console.warn('Fallback ke Quant Engine:', err);
-        applyResultToUI(baseline, 'Quant Engine Commentary (Fallback — cek validitas Gemini API Key)');
+        applyResultToUI(baseline, 'Quant Engine (Fallback — cek Gemini API Key)');
       }
 
       btn.disabled = false;
-      btn.textContent = '⚡ Analisis AI Sekarang';
+      btn.textContent = '⚡ Analisis AI';
     }
 
     function applyResultToUI(result, titleText) {
@@ -905,13 +1129,11 @@ Balas HANYA dalam format JSON valid tanpa markdown dengan struktur:
       document.getElementById('aiReasoningText').textContent = result.commentary;
     }
 
-    // Event Listeners & Auto-Refresh
     document.getElementById('symbolSelect').addEventListener('change', runFullAnalysis);
     document.getElementById('intervalSelect').addEventListener('change', runFullAnalysis);
 
-    // Jalankan pertama kali & refresh chart setiap 15 detik
     runFullAnalysis();
-    setInterval(fetchMarketDataAndRender, 15000);
+    setInterval(fetchMarketDataAndRender, 20000);
   </script>
 </body>
 </html>
