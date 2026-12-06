@@ -435,6 +435,8 @@
       </select>
 
       <select id="intervalSelect" title="Timeframe">
+        <option value="1m">1M</option>
+        <option value="5m">5M</option>
         <option value="15m">15M</option>
         <option value="1h" selected>1H</option>
         <option value="4h">4H</option>
@@ -815,9 +817,21 @@
       return num.toFixed(5);
     }
 
-    function generateFallbackCandles(basePrice, count = 100) {
+    function getIntervalSeconds(interval) {
+      const map = {
+        '1m': 60,
+        '5m': 300,
+        '15m': 900,
+        '1h': 3600,
+        '4h': 14400,
+        '1d': 86400
+      };
+      return map[interval] || 3600;
+    }
+
+    function generateFallbackCandles(basePrice, count = 100, stepSec = 3600) {
       const candles = [];
-      let now = Math.floor(Date.now() / 1000) - count * 3600;
+      let now = Math.floor(Date.now() / 1000) - count * stepSec;
       let price = basePrice * 0.985;
       for (let i = 0; i < count; i++) {
         const drift = Math.sin(i / 8) * (basePrice * 0.0025);
@@ -826,7 +840,7 @@
         const close = Math.max(1, price + drift + noise);
         const high = Math.max(open, close) + Math.random() * (basePrice * 0.0025);
         const low = Math.max(1, Math.min(open, close) - Math.random() * (basePrice * 0.0025));
-        candles.push({ time: now + i * 3600, open, high, low, close, volume: 50000 });
+        candles.push({ time: now + i * stepSec, open, high, low, close, volume: 50000 });
         price = close;
       }
       return candles;
@@ -862,7 +876,7 @@
       const defaults = { BTCUSDT: 96500, ETHUSDT: 3650, SOLUSDT: 225, PAXGUSDT: 2650 };
       return {
         source: 'FALLBACK CHART',
-        candles: generateFallbackCandles(defaults[symbol] || 1000, 100)
+        candles: generateFallbackCandles(defaults[symbol] || 1000, 100, getIntervalSeconds(interval))
       };
     }
 
@@ -898,7 +912,7 @@
           } catch (_) {}
         }
 
-        candles = generateFallbackCandles(basePx, 100);
+        candles = generateFallbackCandles(basePx, 100, getIntervalSeconds(interval));
         candles[candles.length - 1].close = basePx;
         candles[candles.length - 1].high = Math.max(candles[candles.length - 1].open, basePx) * 1.001;
         candles[candles.length - 1].low = Math.min(candles[candles.length - 1].open, basePx) * 0.999;
