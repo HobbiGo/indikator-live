@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Analyzer — 5M / 15M Precision Engine</title>
+  <title>AI Trading Analyzer — Swing Buy/Sell + MACD Sub-Chart</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -229,7 +229,25 @@
 
     #chart-container {
       width: 100%;
-      height: 430px;
+      height: 360px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .macd-header {
+      margin-top: 10px;
+      margin-bottom: 6px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #macd-container {
+      width: 100%;
+      height: 145px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -470,7 +488,7 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">5M / 15M PRO</span></span>
+      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">SWING + MACD</span></span>
     </div>
 
     <div class="controls">
@@ -492,8 +510,8 @@
 
       <select id="intervalSelect" title="Timeframe">
         <option value="1m">1M</option>
-        <option value="5m" selected>5M (Scalp/Intraday)</option>
-        <option value="15m">15M (Intraday Detail)</option>
+        <option value="5m" selected>5M</option>
+        <option value="15m">15M</option>
         <option value="1h">1H</option>
         <option value="4h">4H</option>
         <option value="1d">1D</option>
@@ -552,7 +570,14 @@
             <span><i class="dot" style="background:#10B981"></i> Support</span>
           </div>
         </div>
+
         <div id="chart-container"></div>
+
+        <div class="macd-header">
+          <span>MACD (12, 26, 9) — Momentum & Histogram</span>
+          <span id="macdSubSummary" style="font-family:monospace;color:var(--cyan);">--</span>
+        </div>
+        <div id="macd-container"></div>
       </div>
 
       <div class="card">
@@ -643,14 +668,14 @@
       <div class="card" style="flex:1;">
         <div class="section-title" id="reasoningTitle">AI Market Commentary</div>
         <div class="ai-reasoning" id="aiReasoningText">
-          Mengambil data candlestick, ADX, EMA 200, volume, dan berita pasar AS...
+          Mengambil data candlestick, swing buy/sell, MACD, ADX, dan berita pasar AS...
         </div>
       </div>
     </div>
   </div>
 
   <div class="disclaimer">
-    Disclaimer: Konfluensi indikator & AI meningkatkan penyaringan setup, namun tidak menjamin akurasi mutlak. Selalu gunakan Stop Loss.
+    Disclaimer: Sinyal & marker swing berbasis logika teknikal dan AI untuk referensi probabilitas. Selalu gunakan Stop Loss.
   </div>
 
   <script>
@@ -669,9 +694,31 @@
     });
 
     const chartContainer = document.getElementById('chart-container');
+    const macdContainer = document.getElementById('macd-container');
+
     const chart = LightweightCharts.createChart(chartContainer, {
       width: chartContainer.clientWidth || 680,
-      height: 430,
+      height: 360,
+      layout: {
+        background: { type: 'solid', color: '#070E1A' },
+        textColor: '#94A3B8',
+      },
+      grid: {
+        vertLines: { color: '#111C30' },
+        horzLines: { color: '#111C30' },
+      },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: '#1A2844' },
+      timeScale: {
+        borderColor: '#1A2844',
+        timeVisible: true,
+        secondsVisible: false,
+      },
+    });
+
+    const macdChart = LightweightCharts.createChart(macdContainer, {
+      width: macdContainer.clientWidth || 680,
+      height: 145,
       layout: {
         background: { type: 'solid', color: '#070E1A' },
         textColor: '#94A3B8',
@@ -702,12 +749,17 @@
     const ema50Series = chart.addLineSeries({ color: '#F59E0B', lineWidth: 2, title: 'EMA 50' });
     const ema200Series = chart.addLineSeries({ color: '#A855F7', lineWidth: 2, title: 'EMA 200' });
 
+    const macdHistSeries = macdChart.addHistogramSeries({ priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
+    const macdLineSeries = macdChart.addLineSeries({ color: '#00A3FF', lineWidth: 1.8, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
+    const macdSignalSeries = macdChart.addLineSeries({ color: '#F59E0B', lineWidth: 1.8, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
+
     let resistanceLine = null;
     let supportLine = null;
     let latestUSHeadlines = [];
 
     window.addEventListener('resize', () => {
       chart.applyOptions({ width: chartContainer.clientWidth });
+      macdChart.applyOptions({ width: macdContainer.clientWidth });
     });
 
     function updateUSSessionStatus() {
@@ -839,6 +891,23 @@
       return emaArray;
     }
 
+    function calculateMACDSeries(closes) {
+      const ema12 = calculateEMA(closes, 12);
+      const ema26 = calculateEMA(closes, 26);
+      const macdLine = ema12.map((val, idx) => val - ema26[idx]);
+      const signalLine = calculateEMA(macdLine, 9);
+      const histogram = macdLine.map((val, idx) => val - signalLine[idx]);
+      const lastIdx = closes.length - 1;
+      return {
+        macdLine,
+        signalLine,
+        histogram,
+        lastMacd: macdLine[lastIdx] || 0,
+        lastSignal: signalLine[lastIdx] || 0,
+        lastHist: histogram[lastIdx] || 0
+      };
+    }
+
     function calculateRSI(closes, period = 14) {
       if (closes.length <= period) return 50;
       let gains = 0, losses = 0;
@@ -858,19 +927,6 @@
       }
       if (avgLoss === 0) return 100;
       return 100 - (100 / (1 + (avgGain / avgLoss)));
-    }
-
-    function calculateMACD(closes) {
-      const ema12 = calculateEMA(closes, 12);
-      const ema26 = calculateEMA(closes, 26);
-      const macdLine = ema12.map((val, idx) => val - ema26[idx]);
-      const signalLine = calculateEMA(macdLine, 9);
-      const lastIdx = closes.length - 1;
-      return {
-        macd: macdLine[lastIdx],
-        signal: signalLine[lastIdx],
-        histogram: macdLine[lastIdx] - signalLine[lastIdx]
-      };
     }
 
     function calculateATR(candles, period = 14) {
@@ -947,6 +1003,43 @@
         ? prevSlice.reduce((sum, c) => sum + (c.volume || 1), 0) / prevSlice.length
         : lastVol;
       return avgVol > 0 ? lastVol / avgVol : 1;
+    }
+
+    function buildSwingBuySellMarkers(candles, macdInfo, lookback = 4) {
+      const markers = [];
+      if (candles.length < lookback * 2 + 2) return markers;
+
+      for (let i = lookback; i < candles.length - lookback; i++) {
+        let isSwingLow = true;
+        let isSwingHigh = true;
+
+        for (let k = i - lookback; k <= i + lookback; k++) {
+          if (k === i) continue;
+          if (candles[k].low <= candles[i].low) isSwingLow = false;
+          if (candles[k].high >= candles[i].high) isSwingHigh = false;
+        }
+
+        const histVal = macdInfo.histogram[i] || 0;
+        if (isSwingLow && histVal >= -0.05) {
+          markers.push({
+            time: candles[i].time,
+            position: 'belowBar',
+            color: '#10B981',
+            shape: 'arrowUp',
+            text: 'Buy',
+          });
+        } else if (isSwingHigh && histVal <= 0.05) {
+          markers.push({
+            time: candles[i].time,
+            position: 'aboveBar',
+            color: '#EF4444',
+            shape: 'arrowDown',
+            text: 'Sell',
+          });
+        }
+      }
+
+      return markers.slice(-16);
     }
 
     function formatPrice(num) {
@@ -1067,7 +1160,7 @@
       const ema50Arr = calculateEMA(closes, 50);
       const ema200Arr = calculateEMA(closes, 200);
       const rsi = calculateRSI(closes, 14);
-      const macd = calculateMACD(closes);
+      const macdInfo = calculateMACDSeries(closes);
       const atr = calculateATR(candles, 14);
       const adxInfo = calculateADX(candles, 14);
       const volRatio = calculateVolumeRatio(candles, 20);
@@ -1077,11 +1170,29 @@
       const support = Math.min(...recentCandles.map(c => c.low));
 
       chart.applyOptions({ width: chartContainer.clientWidth || 680 });
+      macdChart.applyOptions({ width: macdContainer.clientWidth || 680 });
+
       candleSeries.setData(candles);
       ema20Series.setData(candles.map((c, i) => ({ time: c.time, value: ema20Arr[i] })));
       ema50Series.setData(candles.map((c, i) => ({ time: c.time, value: ema50Arr[i] })));
       ema200Series.setData(candles.map((c, i) => ({ time: c.time, value: ema200Arr[i] })));
+
+      const swingMarkers = buildSwingBuySellMarkers(candles, macdInfo, 4);
+      candleSeries.setMarkers(swingMarkers);
+
+      macdLineSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.macdLine[i] })));
+      macdSignalSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.signalLine[i] })));
+      macdHistSeries.setData(candles.map((c, i) => ({
+        time: c.time,
+        value: macdInfo.histogram[i],
+        color: (macdInfo.histogram[i] || 0) >= 0 ? 'rgba(16, 185, 129, 0.7)' : 'rgba(239, 68, 68, 0.7)'
+      })));
+
+      document.getElementById('macdSubSummary').textContent =
+        `MACD ${macdInfo.lastMacd.toFixed(2)} | Sig ${macdInfo.lastSignal.toFixed(2)} | Hist ${macdInfo.lastHist.toFixed(2)}`;
+
       chart.timeScale().fitContent();
+      macdChart.timeScale().fitContent();
 
       if (resistanceLine) candleSeries.removePriceLine(resistanceLine);
       if (supportLine) candleSeries.removePriceLine(supportLine);
@@ -1137,7 +1248,7 @@
         ? '<span class="sig-pill sig-sell">BEAR MOM</span>'
         : '<span class="sig-pill sig-wait">NEUTRAL</span>';
 
-      const macdSignal = macd.histogram >= 0
+      const macdSignal = macdInfo.lastHist >= 0
         ? '<span class="sig-pill sig-buy">BUY</span>'
         : '<span class="sig-pill sig-sell">SELL</span>';
 
@@ -1156,7 +1267,7 @@
       document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}`;
       document.getElementById('emaVal').innerHTML = `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} ${emaPill}`;
       document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
-      document.getElementById('macdVal').innerHTML = `${macd.histogram.toFixed(2)} ${macdSignal}`;
+      document.getElementById('macdVal').innerHTML = `${macdInfo.lastHist.toFixed(2)} ${macdSignal}`;
       document.getElementById('volVal').innerHTML = `${volRatio.toFixed(2)}x ${volSignal}`;
       document.getElementById('srVal').innerHTML = `$${formatPrice(support)} / $${formatPrice(resistance)} ${srSignal}`;
 
@@ -1172,7 +1283,7 @@
         ema50: lastEma50,
         ema200: lastEma200,
         rsi,
-        macd,
+        macd: { histogram: macdInfo.lastHist, macd: macdInfo.lastMacd, signal: macdInfo.lastSignal },
         atr,
         adx: adxInfo.adx,
         plusDI: adxInfo.plusDI,
@@ -1209,10 +1320,10 @@
 
       if (ctx.macd.histogram >= 0) {
         bullScore += 1;
-        reasons.push('MACD positif.');
+        reasons.push('MACD histogram positif.');
       } else {
         bearScore += 1;
-        reasons.push('MACD negatif.');
+        reasons.push('MACD histogram negatif.');
       }
 
       if (ctx.rsi >= 53 && ctx.rsi <= 75) bullScore += 1;
@@ -1319,7 +1430,7 @@
       const baseline = generateQuantBaseline(ctx);
 
       if (!apiKey) {
-        applyResultToUI(baseline, '5M/15M Confluence Engine (ADX + EMA200 + Vol)');
+        applyResultToUI(baseline, 'Swing + MACD Confluence Engine');
         btn.disabled = false;
         btn.textContent = '⚡ Analisis AI';
         return;
@@ -1390,12 +1501,12 @@ Balas HANYA JSON valid:
               { label: 'T3', price: parsed.t3 || baseline.targets[2].price, booked: isFinite(n3) ? (isBuy ? cur >= n3 : isSell ? cur <= n3 : false) : false }
             ],
             commentary: parsed.commentary || baseline.commentary
-          }, 'Gemini AI 5M/15M Confluence Analysis');
+          }, 'Gemini AI Swing + MACD Analysis');
         } else {
           throw new Error('Kosong');
         }
       } catch (_) {
-        applyResultToUI(baseline, '5M/15M Confluence Engine (Fallback)');
+        applyResultToUI(baseline, 'Swing + MACD Confluence Engine (Fallback)');
       }
 
       btn.disabled = false;
