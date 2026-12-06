@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Analyzer — Bright & Stable Zoom</title>
+  <title>AI Trading Analyzer Pro — Bright High-DPI & Anti-Bug</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -26,6 +26,8 @@
       margin: 0;
       padding: 0;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
 
     body {
@@ -89,7 +91,7 @@
       border: none;
       background: transparent;
       padding: 6px 6px;
-      width: 185px;
+      width: 190px;
       color: var(--text-main);
       font-size: 0.84rem;
       outline: none;
@@ -121,7 +123,7 @@
     }
 
     input[type="password"] {
-      width: 145px;
+      width: 138px;
     }
 
     .btn-primary {
@@ -135,8 +137,13 @@
       gap: 6px;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       opacity: 0.92;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
     }
 
     .status-bar {
@@ -350,7 +357,7 @@
 
     #chart-container {
       width: 100%;
-      height: 345px;
+      height: 365px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -364,11 +371,13 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     #macd-container {
       width: 100%;
-      height: 135px;
+      height: 145px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -609,7 +618,7 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">BRIGHT PRO</span></span>
+      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">HIGH-DPI BRIGHT</span></span>
     </div>
 
     <div class="controls">
@@ -914,14 +923,16 @@
     const searchMarketType = document.getElementById('searchMarketType');
     const symbolSelect = document.getElementById('symbolSelect');
 
-    geminiInput.value = localStorage.getItem('ai_trader_gemini_key') || '';
-    finnhubInput.value = localStorage.getItem('ai_trader_finnhub_key') || '';
+    try {
+      geminiInput.value = localStorage.getItem('ai_trader_gemini_key') || '';
+      finnhubInput.value = localStorage.getItem('ai_trader_finnhub_key') || '';
+    } catch (_) {}
 
     geminiInput.addEventListener('change', () => {
-      localStorage.setItem('ai_trader_gemini_key', geminiInput.value.trim());
+      try { localStorage.setItem('ai_trader_gemini_key', geminiInput.value.trim()); } catch (_) {}
     });
     finnhubInput.addEventListener('change', () => {
-      localStorage.setItem('ai_trader_finnhub_key', finnhubInput.value.trim());
+      try { localStorage.setItem('ai_trader_finnhub_key', finnhubInput.value.trim()); } catch (_) {}
       runFullAnalysis(false);
     });
 
@@ -949,7 +960,11 @@
           }
 
           if (cat === 'METAL') {
-            const mSym = (cleanCode === 'GOLD' || cleanCode === 'PAXG' || cleanCode === 'PAXGUSDT') ? 'XAU' : (cleanCode === 'SILVER' || cleanCode === 'SLV') ? 'XAG' : cleanCode;
+            const mSym = (cleanCode === 'GOLD' || cleanCode === 'PAXG' || cleanCode === 'PAXGUSDT')
+              ? 'XAU'
+              : (cleanCode === 'SILVER' || cleanCode === 'SLV')
+              ? 'XAG'
+              : cleanCode;
             return { marketType: 'METAL', symbol: mSym };
           }
           if (cat === 'CRYPTO') {
@@ -966,13 +981,16 @@
 
     const chartContainer = document.getElementById('chart-container');
     const macdContainer = document.getElementById('macd-container');
+    const dprScale = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
 
     const chart = LightweightCharts.createChart(chartContainer, {
-      width: chartContainer.clientWidth || 680,
-      height: 345,
+      width: Math.max(280, chartContainer.clientWidth || 720),
+      height: 365,
+      devicePixelRatio: dprScale,
       layout: {
         background: { type: 'solid', color: '#FFFFFF' },
-        textColor: '#334155',
+        textColor: '#1E293B',
+        fontSize: 12,
       },
       grid: {
         vertLines: { color: '#E2E8F0' },
@@ -988,11 +1006,13 @@
     });
 
     const macdChart = LightweightCharts.createChart(macdContainer, {
-      width: macdContainer.clientWidth || 680,
-      height: 135,
+      width: Math.max(280, macdContainer.clientWidth || 720),
+      height: 145,
+      devicePixelRatio: dprScale,
       layout: {
         background: { type: 'solid', color: '#FFFFFF' },
-        textColor: '#334155',
+        textColor: '#1E293B',
+        fontSize: 11,
       },
       grid: {
         vertLines: { color: '#E2E8F0' },
@@ -1021,19 +1041,30 @@
     const ema200Series = chart.addLineSeries({ color: '#7C3AED', lineWidth: 2, title: 'EMA 200' });
 
     const macdHistSeries = macdChart.addHistogramSeries({ priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
-    const macdLineSeries = macdChart.addLineSeries({ color: '#0284C7', lineWidth: 1.8, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
-    const macdSignalSeries = macdChart.addLineSeries({ color: '#D97706', lineWidth: 1.8, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
+    const macdLineSeries = macdChart.addLineSeries({ color: '#0284C7', lineWidth: 2, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
+    const macdSignalSeries = macdChart.addLineSeries({ color: '#D97706', lineWidth: 2, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
 
     let resistanceLine = null;
     let supportLine = null;
     let latestHeadlines = [];
     let latestContext = null;
     let shouldResetZoomNextRender = true;
+    let activeRenderToken = 0;
 
-    window.addEventListener('resize', () => {
-      chart.applyOptions({ width: chartContainer.clientWidth });
-      macdChart.applyOptions({ width: macdContainer.clientWidth });
-    });
+    function syncChartDimensions() {
+      const wMain = Math.max(280, chartContainer.clientWidth || 720);
+      const wMacd = Math.max(280, macdContainer.clientWidth || 720);
+      const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+      chart.applyOptions({ width: wMain, devicePixelRatio: pixelRatio });
+      macdChart.applyOptions({ width: wMacd, devicePixelRatio: pixelRatio });
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => syncChartDimensions());
+      ro.observe(chartContainer);
+      ro.observe(macdContainer);
+    }
+    window.addEventListener('resize', syncChartDimensions);
 
     function getIntervalSeconds(interval) {
       const map = {
@@ -1253,6 +1284,16 @@
       return { sessionStatus, clockText: `${nyDay} ${nyTimeStr} EST` };
     }
 
+    async function fetchWithTimeout(url, timeoutMs = 6500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function fetchLiveMarketNews(marketType) {
       const finnhubKey = finnhubInput.value.trim();
       const newsListEl = document.getElementById('marketNewsList');
@@ -1265,7 +1306,7 @@
         if (marketType === 'IDX') {
           titleEl.textContent = '🇮🇩 LIVE INDONESIA MARKET & IDX NEWS FEED';
           const idxRss = encodeURIComponent('https://www.cnbcindonesia.com/market/rss');
-          const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${idxRss}`);
+          const res = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${idxRss}`);
           const data = await res.json();
           if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
             headlines = data.items.slice(0, 6).map(item => ({
@@ -1283,7 +1324,7 @@
 
           if (finnhubKey) {
             const cat = marketType === 'METAL' ? 'forex' : 'general';
-            const res = await fetch(`https://finnhub.io/api/v1/news?category=${cat}&token=${encodeURIComponent(finnhubKey)}`);
+            const res = await fetchWithTimeout(`https://finnhub.io/api/v1/news?category=${cat}&token=${encodeURIComponent(finnhubKey)}`);
             const data = await res.json();
             if (Array.isArray(data) && data.length > 0) {
               headlines = data.slice(0, 6).map(item => ({
@@ -1298,7 +1339,7 @@
 
           if (headlines.length === 0) {
             const rssUrl = encodeURIComponent('https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664');
-            const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
+            const res = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
             const data = await res.json();
             if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
               headlines = data.items.slice(0, 6).map(item => ({
@@ -1326,7 +1367,7 @@
         } else {
           throw new Error('Kosong');
         }
-      } catch (e) {
+      } catch (_) {
         latestHeadlines = marketType === 'IDX'
           ? [{ title: 'Pasar saham Indonesia memantau pergerakan IHSG, aliran dana asing, suku bunga BI, dan rilis kinerja emiten.', source: 'IDX Macro Monitor', time: 'Live' }]
           : marketType === 'METAL'
@@ -1561,6 +1602,29 @@
       return candles;
     }
 
+    function sanitizeCandles(rawCandles) {
+      if (!Array.isArray(rawCandles) || !rawCandles.length) return [];
+      const byTime = new Map();
+      for (const c of rawCandles) {
+        const t = Number(c.time);
+        const o = Number(c.open);
+        const h = Number(c.high);
+        const l = Number(c.low);
+        const cl = Number(c.close);
+        if (!Number.isFinite(t) || t <= 0) continue;
+        if (![o, h, l, cl].every(v => Number.isFinite(v) && v > 0)) continue;
+        byTime.set(t, {
+          time: Math.floor(t),
+          open: o,
+          high: Math.max(o, h, l, cl),
+          low: Math.min(o, h, l, cl),
+          close: cl,
+          volume: Number.isFinite(Number(c.volume)) ? Number(c.volume) : 25000
+        });
+      }
+      return Array.from(byTime.values()).sort((a, b) => a.time - b.time);
+    }
+
     async function fetchCryptoCandles(symbol, interval) {
       const endpoints = [
         `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=240`,
@@ -1569,21 +1633,21 @@
 
       for (const ep of endpoints) {
         try {
-          const res = await fetch(ep);
+          const res = await fetchWithTimeout(ep);
           if (!res.ok) continue;
           const raw = await res.json();
           if (Array.isArray(raw) && raw.length > 0) {
-            return {
-              source: 'BINANCE LIVE',
-              candles: raw.map(d => ({
-                time: Math.floor(d[0] / 1000),
-                open: parseFloat(d[1]),
-                high: parseFloat(d[2]),
-                low: parseFloat(d[3]),
-                close: parseFloat(d[4]),
-                volume: parseFloat(d[5])
-              }))
-            };
+            const clean = sanitizeCandles(raw.map(d => ({
+              time: Math.floor(d[0] / 1000),
+              open: parseFloat(d[1]),
+              high: parseFloat(d[2]),
+              low: parseFloat(d[3]),
+              close: parseFloat(d[4]),
+              volume: parseFloat(d[5])
+            })));
+            if (clean.length > 0) {
+              return { source: 'BINANCE LIVE', candles: clean };
+            }
           }
         } catch (_) {}
       }
@@ -1609,15 +1673,12 @@
       if (finnhubKey) {
         try {
           const fSym = symbol === 'XAG' ? 'OANDA:XAG_USD' : 'OANDA:XAU_USD';
-          const qRes = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(fSym)}&token=${encodeURIComponent(finnhubKey)}`);
+          const qRes = await fetchWithTimeout(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(fSym)}&token=${encodeURIComponent(finnhubKey)}`);
           const qData = await qRes.json();
           if (qData && typeof qData.c === 'number' && qData.c > 0) {
             const candles = generateFallbackCandles(qData.c, 220, getIntervalSeconds(interval), 'METAL');
             candles[candles.length - 1].close = qData.c;
-            return {
-              source: `${symbol} FINNHUB LIVE`,
-              candles
-            };
+            return { source: `${symbol} FINNHUB LIVE`, candles };
           }
         } catch (_) {}
       }
@@ -1646,7 +1707,7 @@
         const yUrl = encodeURIComponent(
           `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSym}?interval=${yIntervalMap[interval] || '5m'}&range=${rangeMap[interval] || '5d'}`
         );
-        const res = await fetch(`https://api.allorigins.win/raw?url=${yUrl}`);
+        const res = await fetchWithTimeout(`https://api.allorigins.win/raw?url=${yUrl}`);
         if (res.ok) {
           const json = await res.json();
           const result = json?.chart?.result?.[0];
@@ -1671,11 +1732,9 @@
             }
           }
 
-          if (parsed.length >= 25) {
-            return {
-              source: 'IDX FEED LIVE',
-              candles: parsed.slice(-240)
-            };
+          const clean = sanitizeCandles(parsed).slice(-240);
+          if (clean.length >= 25) {
+            return { source: 'IDX FEED LIVE', candles: clean };
           }
         }
       } catch (_) {}
@@ -1687,20 +1746,10 @@
     }
 
     async function fetchMarketDataAndRender(resetZoom = false) {
+      const renderToken = ++activeRenderToken;
       const { marketType, symbol } = resolveActiveAsset();
       const interval = document.getElementById('intervalSelect').value;
       const finnhubKey = finnhubInput.value.trim();
-
-      document.getElementById('displayPair').textContent =
-        marketType === 'CRYPTO'
-          ? symbol.replace('USDT', '/USDT')
-          : marketType === 'METAL'
-          ? `${symbol} / USD`
-          : marketType === 'IDX'
-          ? `${symbol} (IDX)`
-          : `${symbol} (US)`;
-
-      const marketTag = document.getElementById('marketTypeTag');
 
       let candles = [];
       let sourceLabel = 'LIVE';
@@ -1728,7 +1777,7 @@
 
         if (finnhubKey) {
           try {
-            const qRes = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(finnhubKey)}`);
+            const qRes = await fetchWithTimeout(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(finnhubKey)}`);
             const qData = await qRes.json();
             if (qData && typeof qData.c === 'number' && qData.c > 0) {
               basePx = qData.c;
@@ -1743,7 +1792,18 @@
         candles[candles.length - 1].low = Math.min(candles[candles.length - 1].open, basePx) * 0.999;
       }
 
-      marketTag.textContent = sourceLabel;
+      if (renderToken !== activeRenderToken || !candles.length) return null;
+
+      document.getElementById('displayPair').textContent =
+        marketType === 'CRYPTO'
+          ? symbol.replace('USDT', '/USDT')
+          : marketType === 'METAL'
+          ? `${symbol} / USD`
+          : marketType === 'IDX'
+          ? `${symbol} (IDX)`
+          : `${symbol} (US)`;
+
+      document.getElementById('marketTypeTag').textContent = sourceLabel;
 
       const closes = candles.map(c => c.close);
       const currentPrice = closes[closes.length - 1];
@@ -1762,15 +1822,14 @@
       const resistance = Math.max(...recentCandles.map(c => c.high));
       const support = Math.min(...recentCandles.map(c => c.low));
 
+      syncChartDimensions();
       chart.applyOptions({
-        width: chartContainer.clientWidth || 680,
         priceFormat: {
           type: 'price',
           precision: marketType === 'IDX' ? 0 : 2,
           minMove: marketType === 'IDX' ? 1 : 0.01
         }
       });
-      macdChart.applyOptions({ width: macdContainer.clientWidth || 680 });
 
       candleSeries.setData(candles);
       ema20Series.setData(candles.map((c, i) => ({ time: c.time, value: ema20Arr[i] })));
@@ -1797,8 +1856,14 @@
         shouldResetZoomNextRender = false;
       }
 
-      if (resistanceLine) candleSeries.removePriceLine(resistanceLine);
-      if (supportLine) candleSeries.removePriceLine(supportLine);
+      if (resistanceLine) {
+        try { candleSeries.removePriceLine(resistanceLine); } catch (_) {}
+        resistanceLine = null;
+      }
+      if (supportLine) {
+        try { candleSeries.removePriceLine(supportLine); } catch (_) {}
+        supportLine = null;
+      }
 
       resistanceLine = candleSeries.createPriceLine({
         price: resistance,
@@ -1876,6 +1941,8 @@
 
       const marketSession = updateMarketSessionStatus(marketType);
       const marketNews = await fetchLiveMarketNews(marketType);
+
+      if (renderToken !== activeRenderToken) return null;
 
       latestContext = {
         marketType,
@@ -2031,29 +2098,24 @@
       btn.disabled = true;
       btn.textContent = '⏳ Menganalisis...';
 
-      const ctx = await fetchMarketDataAndRender(resetZoom);
-      if (!ctx) {
-        btn.disabled = false;
-        btn.textContent = '⚡ Analisis AI';
-        return;
-      }
-
-      const apiKey = geminiInput.value.trim();
-      const baseline = generateQuantBaseline(ctx);
-
-      if (!apiKey) {
-        applyResultToUI(baseline, 'Multi-Market Confluence Engine (Bright Pro)');
-        btn.disabled = false;
-        btn.textContent = '⚡ Analisis AI';
-        return;
-      }
-
       try {
-        const nextInfo = computeNextCandleDirection(ctx);
-        const pInfo = computeBuySellPressure(ctx);
-        const newsSummary = ctx.marketNews.headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
+        const ctx = await fetchMarketDataAndRender(resetZoom);
+        if (!ctx) return;
 
-        const prompt = `Kamu adalah analis kuantitatif & pasar modal (${ctx.marketType}). Evaluasi setup ${ctx.symbol} pada timeframe ${ctx.interval}:
+        const apiKey = geminiInput.value.trim();
+        const baseline = generateQuantBaseline(ctx);
+
+        if (!apiKey) {
+          applyResultToUI(baseline, 'Multi-Market Confluence Engine (High-DPI Bright)');
+          return;
+        }
+
+        try {
+          const nextInfo = computeNextCandleDirection(ctx);
+          const pInfo = computeBuySellPressure(ctx);
+          const newsSummary = ctx.marketNews.headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
+
+          const prompt = `Kamu adalah analis kuantitatif & pasar modal (${ctx.marketType}). Evaluasi setup ${ctx.symbol} pada timeframe ${ctx.interval}:
 - Harga: ${formatPricePrefix(ctx.currentPrice, ctx.marketType)}
 - Estimasi Tekanan: Buy ${pInfo.buyPct}% vs Sell ${pInfo.sellPct}%
 - Proyeksi Arah Candle Berikutnya: ${nextInfo.label}
@@ -2080,18 +2142,14 @@ Balas HANYA JSON valid:
   "commentary": "penjelasan singkat 3 kalimat dalam Bahasa Indonesia termasuk tekanan buy/sell, arah candle berikutnya, dan sentimen berita."
 }`;
 
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json' }
-          })
-        });
+          const res = await fetchWithTimeout(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            9000
+          );
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) throw new Error('Kosong');
 
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (rawText) {
           const parsed = JSON.parse(rawText);
           const dir = parsed.direction || baseline.direction;
           const isBuy = dir.includes('BUY');
@@ -2119,15 +2177,13 @@ Balas HANYA JSON valid:
             ],
             commentary: parsed.commentary || baseline.commentary
           }, `Gemini AI (${ctx.marketType} • ${ctx.symbol})`);
-        } else {
-          throw new Error('Kosong');
+        } catch (_) {
+          applyResultToUI(baseline, 'Multi-Market Confluence Engine (Fallback)');
         }
-      } catch (_) {
-        applyResultToUI(baseline, 'Multi-Market Confluence Engine (Fallback)');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚡ Analisis AI';
       }
-
-      btn.disabled = false;
-      btn.textContent = '⚡ Analisis AI';
     }
 
     function applyResultToUI(result, titleText) {
@@ -2179,10 +2235,16 @@ Balas HANYA JSON valid:
     });
     document.getElementById('modeSelect').addEventListener('change', () => runFullAnalysis(false));
 
+    syncChartDimensions();
     tickCandleCountdown();
-    setInterval(tickCandleCountdown, 1000);
+    const countdownTimerId = setInterval(tickCandleCountdown, 1000);
     runFullAnalysis(true);
-    setInterval(() => fetchMarketDataAndRender(false), 20000);
+    const refreshTimerId = setInterval(() => fetchMarketDataAndRender(false), 20000);
+
+    window.addEventListener('beforeunload', () => {
+      clearInterval(countdownTimerId);
+      clearInterval(refreshTimerId);
+    });
   </script>
 </body>
 </html>
