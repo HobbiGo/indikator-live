@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Analyzer — Candle Countdown & Next Direction</title>
+  <title>AI Trading Analyzer — Crypto, US & IDX Stocks</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -92,7 +92,7 @@
     }
 
     input[type="password"] {
-      width: 165px;
+      width: 160px;
     }
 
     .btn-primary {
@@ -139,7 +139,7 @@
       border: 1px solid rgba(16, 185, 129, 0.35);
     }
 
-    .badge-us {
+    .badge-market {
       background: rgba(0, 163, 255, 0.15);
       color: var(--cyan);
       border: 1px solid rgba(0, 163, 255, 0.35);
@@ -185,7 +185,7 @@
 
     .main-grid {
       display: grid;
-      grid-template-columns: 1fr 410px;
+      grid-template-columns: 1fr 415px;
       gap: 16px;
       padding: 16px 18px;
       flex: 1;
@@ -259,6 +259,43 @@
       font-size: 0.78rem;
     }
 
+    .pressure-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+    }
+
+    .pressure-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .pressure-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.35);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .pressure-buy-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal), var(--green));
+      transition: width 0.3s ease;
+    }
+
+    .pressure-note {
+      margin-top: 5px;
+      font-size: 0.69rem;
+      color: var(--text-muted);
+    }
+
     .legend {
       display: flex;
       flex-wrap: wrap;
@@ -282,7 +319,7 @@
 
     #chart-container {
       width: 100%;
-      height: 350px;
+      height: 345px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -300,7 +337,7 @@
 
     #macd-container {
       width: 100%;
-      height: 140px;
+      height: 135px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -541,7 +578,7 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">TIMER + NEXT</span></span>
+      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">CRYPTO • US • IDX</span></span>
     </div>
 
     <div class="controls">
@@ -558,6 +595,15 @@
           <option value="US:NVDA">NVDA (NVIDIA Corp)</option>
           <option value="US:AAPL">AAPL (Apple Inc)</option>
           <option value="US:TSLA">TSLA (Tesla Inc)</option>
+        </optgroup>
+        <optgroup label="IDX Saham Indonesia">
+          <option value="IDX:BBCA">BBCA (Bank Central Asia)</option>
+          <option value="IDX:BBRI">BBRI (Bank Rakyat Indonesia)</option>
+          <option value="IDX:BMRI">BMRI (Bank Mandiri)</option>
+          <option value="IDX:TLKM">TLKM (Telkom Indonesia)</option>
+          <option value="IDX:ASII">ASII (Astra International)</option>
+          <option value="IDX:GOTO">GOTO (GoTo Gojek Tokopedia)</option>
+          <option value="IDX:^JKSE">IHSG / COMPOSITE (^JKSE)</option>
         </optgroup>
       </select>
 
@@ -601,8 +647,8 @@
       <span id="lastUpdated" style="margin-left: 8px;">Memuat data pasar...</span>
     </div>
     <div>
-      <span class="badge badge-us" id="usSessionBadge">🇺🇸 US MARKET: Mengecek...</span>
-      <span id="nyTimeText" style="margin-left: 8px;"></span>
+      <span class="badge badge-market" id="marketSessionBadge">MARKET: Mengecek...</span>
+      <span id="sessionClockText" style="margin-left: 8px;"></span>
     </div>
   </div>
 
@@ -643,16 +689,29 @@
           <span id="macdSubSummary" style="font-family:monospace;color:var(--cyan);">--</span>
         </div>
         <div id="macd-container"></div>
+
+        <div class="pressure-box">
+          <div class="pressure-labels">
+            <span style="color:var(--green);" id="buyPressureLabel">BUY PRESSURE: 50%</span>
+            <span style="color:var(--red);" id="sellPressureLabel">SELL PRESSURE: 50%</span>
+          </div>
+          <div class="pressure-bar">
+            <div class="pressure-buy-fill" id="buyPressureBar" style="width:50%;"></div>
+          </div>
+          <div class="pressure-note" id="pressureNoteText">
+            Estimasi tekanan beli/jual dari struktur candle & momentum (bukan antrian orderbook lantai bursa).
+          </div>
+        </div>
       </div>
 
       <div class="card">
         <div class="section-title">
-          <span>🇺🇸 LIVE US MARKET & MACRO NEWS FEED</span>
+          <span id="newsSectionTitle">📰 LIVE MARKET & MACRO NEWS FEED</span>
           <span id="newsSourceLabel" style="color:var(--cyan);font-size:0.7rem;">Auto-Sync</span>
         </div>
-        <div class="news-list" id="usNewsList">
+        <div class="news-list" id="marketNewsList">
           <div class="news-item">
-            <span style="font-size:0.82rem;color:var(--text-muted);">Memuat berita pasar AS terbaru...</span>
+            <span style="font-size:0.82rem;color:var(--text-muted);">Memuat berita pasar terbaru...</span>
           </div>
         </div>
       </div>
@@ -704,6 +763,10 @@
             <strong id="nextIndVal">--</strong>
           </div>
           <div class="ind-row">
+            <span>Buy vs Sell Pressure</span>
+            <strong id="pressureIndVal">--</strong>
+          </div>
+          <div class="ind-row">
             <span>ADX (14) Trend Strength</span>
             <strong id="adxVal">--</strong>
           </div>
@@ -728,7 +791,7 @@
             <strong id="srVal">--</strong>
           </div>
           <div class="ind-row">
-            <span>US News Sentiment</span>
+            <span>Market News Sentiment</span>
             <strong id="newsSentimentVal" style="color:var(--cyan)">--</strong>
           </div>
         </div>
@@ -737,14 +800,14 @@
       <div class="card" style="flex:1;">
         <div class="section-title" id="reasoningTitle">AI Market Commentary</div>
         <div class="ai-reasoning" id="aiReasoningText">
-          Mengambil data candlestick, countdown candle, arah berikutnya, ADX, dan berita pasar AS...
+          Mengambil data candlestick, tekanan buy/sell, berita pasar, dan indikator teknikal...
         </div>
       </div>
     </div>
   </div>
 
   <div class="disclaimer">
-    Disclaimer: Proyeksi arah candle berikutnya & sinyal teknikal bersifat probabilitas real-time, bukan kepastian mutlak. Selalu gunakan Stop Loss.
+    Disclaimer: Data antrian bid/offer lantai bursa tidak tersedia langsung di browser publik; tekanan buy/sell merupakan estimasi teknikal & AI. Selalu gunakan Stop Loss.
   </div>
 
   <script>
@@ -767,7 +830,7 @@
 
     const chart = LightweightCharts.createChart(chartContainer, {
       width: chartContainer.clientWidth || 680,
-      height: 350,
+      height: 345,
       layout: {
         background: { type: 'solid', color: '#070E1A' },
         textColor: '#94A3B8',
@@ -787,7 +850,7 @@
 
     const macdChart = LightweightCharts.createChart(macdContainer, {
       width: macdContainer.clientWidth || 680,
-      height: 140,
+      height: 135,
       layout: {
         background: { type: 'solid', color: '#070E1A' },
         textColor: '#94A3B8',
@@ -824,7 +887,7 @@
 
     let resistanceLine = null;
     let supportLine = null;
-    let latestUSHeadlines = [];
+    let latestHeadlines = [];
     let latestContext = null;
 
     window.addEventListener('resize', () => {
@@ -853,6 +916,40 @@
         return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
       }
       return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function computeBuySellPressure(ctx) {
+      if (!ctx || !ctx.lastCandle) {
+        return { buyPct: 50, sellPct: 50, pill: '<span class="sig-pill sig-wait">BALANCED</span>' };
+      }
+
+      const c = ctx.lastCandle;
+      const range = Math.max(1e-9, c.high - c.low);
+      const closePos = (c.close - c.low) / range;
+      const bodyRatio = (c.close - c.open) / range;
+      const rsiBias = (ctx.rsi - 50) / 50;
+      const macdBias = ctx.macd.histogram >= 0 ? 0.15 : -0.15;
+
+      let rawBuy = 0.5 + (closePos - 0.5) * 0.45 + bodyRatio * 0.25 + rsiBias * 0.2 + macdBias;
+      rawBuy = Math.max(0.15, Math.min(0.85, rawBuy));
+
+      const buyPct = Math.round(rawBuy * 100);
+      const sellPct = 100 - buyPct;
+      const pill = buyPct >= 56
+        ? '<span class="sig-pill sig-buy">BUY FLOW</span>'
+        : sellPct >= 56
+        ? '<span class="sig-pill sig-sell">SELL FLOW</span>'
+        : '<span class="sig-pill sig-wait">BALANCED</span>';
+
+      return { buyPct, sellPct, pill };
+    }
+
+    function updatePressureUI(ctx) {
+      const p = computeBuySellPressure(ctx);
+      document.getElementById('buyPressureLabel').textContent = `BUY PRESSURE: ${p.buyPct}%`;
+      document.getElementById('sellPressureLabel').textContent = `SELL PRESSURE: ${p.sellPct}%`;
+      document.getElementById('buyPressureBar').style.width = `${p.buyPct}%`;
+      document.getElementById('pressureIndVal').innerHTML = `${p.buyPct}% / ${p.sellPct}% ${p.pill}`;
     }
 
     function computeNextCandleDirection(ctx) {
@@ -942,11 +1039,41 @@
 
       if (latestContext) {
         updateNextCandleUI(latestContext);
+        updatePressureUI(latestContext);
       }
     }
 
-    function updateUSSessionStatus() {
+    function updateMarketSessionStatus(marketType) {
       const now = new Date();
+
+      if (marketType === 'IDX') {
+        const jktTimeStr = now.toLocaleTimeString('en-GB', {
+          timeZone: 'Asia/Jakarta',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        });
+        const jktDay = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Jakarta',
+          weekday: 'short'
+        }).format(now);
+
+        const [hStr, mStr] = jktTimeStr.split(':');
+        const jktHour = parseInt(hStr, 10) + parseInt(mStr, 10) / 60;
+        const isWeekend = (jktDay === 'Sat' || jktDay === 'Sun');
+
+        let sessionStatus = 'IDX CLOSED';
+        if (!isWeekend) {
+          if (jktHour >= 9.0 && jktHour < 12.0) sessionStatus = 'IDX SESSION 1 OPEN';
+          else if (jktHour >= 12.0 && jktHour < 13.5) sessionStatus = 'IDX BREAK / ISHOMA';
+          else if (jktHour >= 13.5 && jktHour < 16.0) sessionStatus = 'IDX SESSION 2 OPEN';
+        }
+
+        document.getElementById('marketSessionBadge').textContent = `🇮🇩 IDX MARKET: ${sessionStatus}`;
+        document.getElementById('sessionClockText').textContent = `Jakarta: ${jktDay} ${jktTimeStr} WIB`;
+        return { sessionStatus, clockText: `${jktDay} ${jktTimeStr} WIB` };
+      }
+
       const nyTimeStr = now.toLocaleTimeString('en-US', {
         timeZone: 'America/New_York',
         hour: '2-digit',
@@ -963,65 +1090,74 @@
       const isWeekend = (nyDay === 'Sat' || nyDay === 'Sun');
 
       let sessionStatus = 'CLOSED / AFTER-HOURS';
-      let note = 'Bursa saham AS tutup';
-
       if (!isWeekend) {
-        if (nyHour >= 9.5 && nyHour < 16) {
-          sessionStatus = 'NYSE/NASDAQ OPEN';
-          note = 'Sesi utama AS aktif';
-        } else if (nyHour >= 4 && nyHour < 9.5) {
-          sessionStatus = 'US PRE-MARKET';
-          note = 'Pra-pembukaan bursa AS';
-        } else if (nyHour >= 16 && nyHour < 20) {
-          sessionStatus = 'US AFTER-HOURS';
-          note = 'Pasca penutupan bursa AS';
-        }
+        if (nyHour >= 9.5 && nyHour < 16) sessionStatus = 'NYSE/NASDAQ OPEN';
+        else if (nyHour >= 4 && nyHour < 9.5) sessionStatus = 'US PRE-MARKET';
+        else if (nyHour >= 16 && nyHour < 20) sessionStatus = 'US AFTER-HOURS';
       }
 
-      document.getElementById('usSessionBadge').textContent = `🇺🇸 US SESSION: ${sessionStatus}`;
-      document.getElementById('nyTimeText').textContent = `New York: ${nyDay} ${nyTimeStr} EST`;
-      return { sessionStatus, nyDay, nyTimeStr, note };
+      document.getElementById('marketSessionBadge').textContent = `🇺🇸 US MARKET: ${sessionStatus}`;
+      document.getElementById('sessionClockText').textContent = `New York: ${nyDay} ${nyTimeStr} EST`;
+      return { sessionStatus, clockText: `${nyDay} ${nyTimeStr} EST` };
     }
 
-    async function fetchLiveUSNews() {
+    async function fetchLiveMarketNews(marketType) {
       const finnhubKey = finnhubInput.value.trim();
-      const newsListEl = document.getElementById('usNewsList');
+      const newsListEl = document.getElementById('marketNewsList');
       const sourceLabel = document.getElementById('newsSourceLabel');
+      const titleEl = document.getElementById('newsSectionTitle');
 
       try {
         let headlines = [];
 
-        if (finnhubKey) {
-          const res = await fetch(`https://finnhub.io/api/v1/news?category=general&token=${encodeURIComponent(finnhubKey)}`);
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
-            headlines = data.slice(0, 6).map(item => ({
-              title: item.headline,
-              source: item.source || 'Finnhub US',
-              url: item.url,
-              time: new Date(item.datetime * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-            }));
-            sourceLabel.textContent = 'Finnhub US Live';
-          }
-        }
-
-        if (headlines.length === 0) {
-          const rssUrl = encodeURIComponent('https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664');
-          const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
+        if (marketType === 'IDX') {
+          titleEl.textContent = '🇮🇩 LIVE INDONESIA MARKET & IDX NEWS FEED';
+          const idxRss = encodeURIComponent('https://www.cnbcindonesia.com/market/rss');
+          const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${idxRss}`);
           const data = await res.json();
           if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
             headlines = data.items.slice(0, 6).map(item => ({
               title: item.title,
-              source: 'CNBC US Markets',
+              source: 'CNBC Indonesia Market',
               url: item.link,
-              time: item.pubDate ? item.pubDate.split(' ')[1]?.slice(0, 5) + ' UTC' : 'Live'
+              time: item.pubDate ? item.pubDate.split(' ')[1]?.slice(0, 5) + ' WIB' : 'Live'
             }));
-            sourceLabel.textContent = 'CNBC US Feed';
+            sourceLabel.textContent = 'IDX Market Feed';
+          }
+        } else {
+          titleEl.textContent = '🇺🇸 LIVE US MARKET & MACRO NEWS FEED';
+          if (finnhubKey) {
+            const res = await fetch(`https://finnhub.io/api/v1/news?category=general&token=${encodeURIComponent(finnhubKey)}`);
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              headlines = data.slice(0, 6).map(item => ({
+                title: item.headline,
+                source: item.source || 'Finnhub US',
+                url: item.url,
+                time: new Date(item.datetime * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+              }));
+              sourceLabel.textContent = 'Finnhub US Live';
+            }
+          }
+
+          if (headlines.length === 0) {
+            const rssUrl = encodeURIComponent('https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664');
+            const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
+            const data = await res.json();
+            if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
+              headlines = data.items.slice(0, 6).map(item => ({
+                title: item.title,
+                source: 'CNBC US Markets',
+                url: item.link,
+                time: item.pubDate ? item.pubDate.split(' ')[1]?.slice(0, 5) + ' UTC' : 'Live'
+              }));
+              sourceLabel.textContent = 'CNBC US Feed';
+            }
           }
         }
 
         if (headlines.length > 0) {
-          latestUSHeadlines = headlines;
+          latestHeadlines = headlines;
           newsListEl.innerHTML = headlines.map(h => `
             <div class="news-item">
               <a href="${h.url}" target="_blank" rel="noopener noreferrer">${h.title}</a>
@@ -1035,10 +1171,11 @@
           throw new Error('Kosong');
         }
       } catch (e) {
-        latestUSHeadlines = [
-          { title: 'Pasar AS memantau arah suku bunga The Fed, data inflasi, dan pergerakan indeks Wall Street.', source: 'US Macro Monitor', time: 'Live' }
-        ];
-        newsListEl.innerHTML = latestUSHeadlines.map(h => `
+        latestHeadlines = marketType === 'IDX'
+          ? [{ title: 'Pasar saham Indonesia memantau pergerakan IHSG, aliran dana asing, suku bunga BI, dan rilis kinerja emiten.', source: 'IDX Macro Monitor', time: 'Live' }]
+          : [{ title: 'Pasar AS memantau arah suku bunga The Fed, data inflasi, dan pergerakan indeks Wall Street.', source: 'US Macro Monitor', time: 'Live' }];
+
+        newsListEl.innerHTML = latestHeadlines.map(h => `
           <div class="news-item">
             <span style="font-size:0.84rem;font-weight:600;">${h.title}</span>
             <div class="news-meta"><span>${h.source}</span><span>${h.time}</span></div>
@@ -1046,14 +1183,14 @@
         `).join('');
       }
 
-      const joined = latestUSHeadlines.map(h => h.title.toLowerCase()).join(' ');
-      const bullWords = ['surge', 'rally', 'gain', 'jump', 'rise', 'high', 'growth', 'optimism', 'cut', 'bull'];
-      const bearWords = ['fall', 'drop', 'plunge', 'inflation', 'fear', 'recession', 'slump', 'hike', 'bear', 'decline'];
+      const joined = latestHeadlines.map(h => h.title.toLowerCase()).join(' ');
+      const bullWords = ['surge', 'rally', 'gain', 'jump', 'rise', 'high', 'growth', 'optimism', 'cut', 'bull', 'naik', 'menguat', 'positif', 'untung', 'akumulasi'];
+      const bearWords = ['fall', 'drop', 'plunge', 'inflation', 'fear', 'recession', 'slump', 'hike', 'bear', 'decline', 'turun', 'melemah', 'anjlok', 'tertekan', 'defisit'];
       let bScore = 0;
       bullWords.forEach(w => { if (joined.includes(w)) bScore++; });
       bearWords.forEach(w => { if (joined.includes(w)) bScore--; });
 
-      const sentLabel = bScore > 0 ? 'Positif / Risk-On' : bScore < 0 ? 'Negatif / Risk-Off' : 'Netral / Mixed';
+      const sentLabel = bScore > 0 ? 'Positif / Bullish' : bScore < 0 ? 'Negatif / Bearish' : 'Netral / Mixed';
       const newsPill = bScore > 0
         ? '<span class="sig-pill sig-buy">BULLISH</span>'
         : bScore < 0
@@ -1061,7 +1198,7 @@
         : '<span class="sig-pill sig-wait">NEUTRAL</span>';
 
       document.getElementById('newsSentimentVal').innerHTML = `${sentLabel} ${newsPill}`;
-      return { headlines: latestUSHeadlines, sentLabel };
+      return { headlines: latestHeadlines, sentLabel };
     }
 
     function calculateEMA(closes, period) {
@@ -1225,26 +1362,42 @@
       return markers.slice(-16);
     }
 
-    function formatPrice(num) {
+    function formatPrice(num, marketType = 'CRYPTO') {
       if (!isFinite(num)) return '0.00';
+      if (marketType === 'IDX') {
+        return Math.round(num).toLocaleString('id-ID');
+      }
       if (num >= 1000) return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       if (num >= 1) return num.toFixed(2);
       return num.toFixed(5);
     }
 
-    function generateFallbackCandles(basePrice, count = 220, stepSec = 300) {
+    function formatPricePrefix(num, marketType = 'CRYPTO') {
+      const val = formatPrice(num, marketType);
+      return marketType === 'IDX' ? `Rp ${val}` : `$${val}`;
+    }
+
+    function generateFallbackCandles(basePrice, count = 220, stepSec = 300, marketType = 'CRYPTO') {
       const candles = [];
       let now = Math.floor(Date.now() / 1000) - count * stepSec;
       let price = basePrice * 0.985;
       for (let i = 0; i < count; i++) {
         const drift = Math.sin(i / 9) * (basePrice * 0.0022);
         const noise = (Math.random() - 0.49) * (basePrice * 0.0035);
-        const open = price;
-        const close = Math.max(1, price + drift + noise);
+        const open = marketType === 'IDX' ? Math.max(25, Math.round(price)) : price;
+        let close = Math.max(marketType === 'IDX' ? 25 : 1, price + drift + noise);
+        if (marketType === 'IDX') close = Math.round(close);
         const high = Math.max(open, close) + Math.random() * (basePrice * 0.0022);
-        const low = Math.max(1, Math.min(open, close) - Math.random() * (basePrice * 0.0022));
+        const low = Math.max(marketType === 'IDX' ? 25 : 1, Math.min(open, close) - Math.random() * (basePrice * 0.0022));
         const vol = 25000 + Math.random() * 45000;
-        candles.push({ time: now + i * stepSec, open, high, low, close, volume: vol });
+        candles.push({
+          time: now + i * stepSec,
+          open,
+          high: marketType === 'IDX' ? Math.round(high) : high,
+          low: marketType === 'IDX' ? Math.round(low) : low,
+          close,
+          volume: vol
+        });
         price = close;
       }
       return candles;
@@ -1280,7 +1433,66 @@
       const defaults = { BTCUSDT: 96500, ETHUSDT: 3650, SOLUSDT: 225, PAXGUSDT: 2650 };
       return {
         source: 'FALLBACK CHART',
-        candles: generateFallbackCandles(defaults[symbol] || 1000, 220, getIntervalSeconds(interval))
+        candles: generateFallbackCandles(defaults[symbol] || 1000, 220, getIntervalSeconds(interval), 'CRYPTO')
+      };
+    }
+
+    async function fetchIDXCandles(symbol, interval) {
+      const idxDefaults = {
+        BBCA: 10250,
+        BBRI: 4650,
+        BMRI: 6650,
+        TLKM: 2850,
+        ASII: 5150,
+        GOTO: 72,
+        '^JKSE': 7350
+      };
+
+      const yahooSym = symbol === '^JKSE' ? '%5EJKSE' : `${symbol}.JK`;
+      const rangeMap = { '1m': '1d', '5m': '5d', '15m': '5d', '1h': '1mo', '4h': '3mo', '1d': '6mo' };
+      const yIntervalMap = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '60m', '4h': '60m', '1d': '1d' };
+
+      try {
+        const yUrl = encodeURIComponent(
+          `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSym}?interval=${yIntervalMap[interval] || '5m'}&range=${rangeMap[interval] || '5d'}`
+        );
+        const res = await fetch(`https://api.allorigins.win/raw?url=${yUrl}`);
+        if (res.ok) {
+          const json = await res.json();
+          const result = json?.chart?.result?.[0];
+          const ts = result?.timestamp || [];
+          const q = result?.indicators?.quote?.[0] || {};
+          const parsed = [];
+
+          for (let i = 0; i < ts.length; i++) {
+            const o = q.open?.[i];
+            const h = q.high?.[i];
+            const l = q.low?.[i];
+            const c = q.close?.[i];
+            if (typeof o === 'number' && typeof h === 'number' && typeof l === 'number' && typeof c === 'number' && c > 0) {
+              parsed.push({
+                time: Math.floor(ts[i]),
+                open: o,
+                high: h,
+                low: l,
+                close: c,
+                volume: typeof q.volume?.[i] === 'number' ? q.volume[i] : 25000
+              });
+            }
+          }
+
+          if (parsed.length >= 25) {
+            return {
+              source: 'IDX FEED LIVE',
+              candles: parsed.slice(-240)
+            };
+          }
+        }
+      } catch (_) {}
+
+      return {
+        source: 'IDX SIMULASI',
+        candles: generateFallbackCandles(idxDefaults[symbol] || 3000, 220, getIntervalSeconds(interval), 'IDX')
       };
     }
 
@@ -1290,7 +1502,13 @@
       const interval = document.getElementById('intervalSelect').value;
       const finnhubKey = finnhubInput.value.trim();
 
-      document.getElementById('displayPair').textContent = marketType === 'CRYPTO' ? symbol.replace('USDT', '/USDT') : `${symbol} (US)`;
+      document.getElementById('displayPair').textContent =
+        marketType === 'CRYPTO'
+          ? symbol.replace('USDT', '/USDT')
+          : marketType === 'IDX'
+          ? `${symbol} (IDX)`
+          : `${symbol} (US)`;
+
       const marketTag = document.getElementById('marketTypeTag');
 
       let candles = [];
@@ -1300,6 +1518,10 @@
         const resCrypto = await fetchCryptoCandles(symbol, interval);
         candles = resCrypto.candles;
         sourceLabel = resCrypto.source;
+      } else if (marketType === 'IDX') {
+        const resIdx = await fetchIDXCandles(symbol, interval);
+        candles = resIdx.candles;
+        sourceLabel = resIdx.source;
       } else {
         const refPrices = { SPY: 605, QQQ: 520, NVDA: 142, AAPL: 242, TSLA: 380 };
         let basePx = refPrices[symbol] || 200;
@@ -1316,7 +1538,7 @@
           } catch (_) {}
         }
 
-        candles = generateFallbackCandles(basePx, 220, getIntervalSeconds(interval));
+        candles = generateFallbackCandles(basePx, 220, getIntervalSeconds(interval), 'US');
         candles[candles.length - 1].close = basePx;
         candles[candles.length - 1].high = Math.max(candles[candles.length - 1].open, basePx) * 1.001;
         candles[candles.length - 1].low = Math.min(candles[candles.length - 1].open, basePx) * 0.999;
@@ -1341,7 +1563,14 @@
       const resistance = Math.max(...recentCandles.map(c => c.high));
       const support = Math.min(...recentCandles.map(c => c.low));
 
-      chart.applyOptions({ width: chartContainer.clientWidth || 680 });
+      chart.applyOptions({
+        width: chartContainer.clientWidth || 680,
+        priceFormat: {
+          type: 'price',
+          precision: marketType === 'IDX' ? 0 : 2,
+          minMove: marketType === 'IDX' ? 1 : 0.01
+        }
+      });
       macdChart.applyOptions({ width: macdContainer.clientWidth || 680 });
 
       candleSeries.setData(candles);
@@ -1387,7 +1616,7 @@
         title: 'SUPPORT',
       });
 
-      document.getElementById('livePrice').textContent = `$${formatPrice(currentPrice)}`;
+      document.getElementById('livePrice').textContent = formatPricePrefix(currentPrice, marketType);
       document.getElementById('lastUpdated').textContent = `Update: ${new Date().toLocaleTimeString('id-ID')} WIB (${sourceLabel})`;
 
       const lastEma20 = ema20Arr[ema20Arr.length - 1];
@@ -1441,10 +1670,10 @@
       document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
       document.getElementById('macdVal').innerHTML = `${macdInfo.lastHist.toFixed(2)} ${macdSignal}`;
       document.getElementById('volVal').innerHTML = `${volRatio.toFixed(2)}x ${volSignal}`;
-      document.getElementById('srVal').innerHTML = `$${formatPrice(support)} / $${formatPrice(resistance)} ${srSignal}`;
+      document.getElementById('srVal').innerHTML = `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)} ${srSignal}`;
 
-      const usSession = updateUSSessionStatus();
-      const usNews = await fetchLiveUSNews();
+      const marketSession = updateMarketSessionStatus(marketType);
+      const marketNews = await fetchLiveMarketNews(marketType);
 
       latestContext = {
         marketType,
@@ -1464,17 +1693,19 @@
         volRatio,
         support,
         resistance,
-        usSession,
-        usNews
+        marketSession,
+        marketNews
       };
 
       updateNextCandleUI(latestContext);
+      updatePressureUI(latestContext);
       return latestContext;
     }
 
     function generateQuantBaseline(ctx) {
       const mode = document.getElementById('modeSelect').value;
       const nextInfo = computeNextCandleDirection(ctx);
+      const pInfo = computeBuySellPressure(ctx);
       let bullScore = 0;
       let bearScore = 0;
       let reasons = [];
@@ -1497,10 +1728,10 @@
 
       if (ctx.macd.histogram >= 0) {
         bullScore += 1;
-        reasons.push('MACD histogram positif.');
+        reasons.push('MACD positif.');
       } else {
         bearScore += 1;
-        reasons.push('MACD histogram negatif.');
+        reasons.push('MACD negatif.');
       }
 
       if (ctx.rsi >= 53 && ctx.rsi <= 75) bullScore += 1;
@@ -1517,8 +1748,8 @@
         reasons.push(`Volume ${ctx.volRatio.toFixed(2)}x mendukung.`);
       }
 
-      if (ctx.usNews.sentLabel.includes('Positif')) bullScore += 0.5;
-      if (ctx.usNews.sentLabel.includes('Negatif')) bearScore += 0.5;
+      if (ctx.marketNews.sentLabel.includes('Positif')) bullScore += 0.5;
+      if (ctx.marketNews.sentLabel.includes('Negatif')) bearScore += 0.5;
 
       const netScore = bullScore - bearScore;
       const maxAligned = Math.max(bullScore, bearScore);
@@ -1568,25 +1799,26 @@
       const t3Booked = isBuy ? ctx.currentPrice >= t3 : isSell ? ctx.currentPrice <= t3 : false;
 
       const triggerLabel = isBuy
-        ? `Strength Above ${formatPrice(triggerPrice)} (${ctx.interval.toUpperCase()})`
+        ? `Strength Above ${formatPrice(triggerPrice, ctx.marketType)} (${ctx.interval.toUpperCase()})`
         : isSell
-        ? `Weakness Below ${formatPrice(triggerPrice)} (${ctx.interval.toUpperCase()})`
+        ? `Weakness Below ${formatPrice(triggerPrice, ctx.marketType)} (${ctx.interval.toUpperCase()})`
         : `Menunggu ADX >= 20 / Konfluensi (${ctx.interval.toUpperCase()})`;
 
+      reasons.push(`Tekanan Buy ${pInfo.buyPct}% vs Sell ${pInfo.sellPct}%.`);
       reasons.push(`${nextInfo.label}.`);
-      reasons.push(`Sentimen AS: ${ctx.usNews.sentLabel}.`);
+      reasons.push(`Sentimen berita: ${ctx.marketNews.sentLabel}.`);
 
       return {
         direction,
         confidence: confluencePct,
         triggerLabel,
-        triggerPrice: formatPrice(triggerPrice),
-        entry: formatPrice(entry),
-        sl: formatPrice(sl),
+        triggerPrice: formatPricePrefix(triggerPrice, ctx.marketType),
+        entry: formatPricePrefix(entry, ctx.marketType),
+        sl: formatPricePrefix(sl, ctx.marketType),
         targets: [
-          { label: 'T1', price: formatPrice(t1), booked: t1Booked },
-          { label: 'T2', price: formatPrice(t2), booked: t2Booked },
-          { label: 'T3', price: formatPrice(t3), booked: t3Booked }
+          { label: 'T1', price: formatPricePrefix(t1, ctx.marketType), booked: t1Booked },
+          { label: 'T2', price: formatPricePrefix(t2, ctx.marketType), booked: t2Booked },
+          { label: 'T3', price: formatPricePrefix(t3, ctx.marketType), booked: t3Booked }
         ],
         commentary: reasons.join(' ')
       };
@@ -1608,7 +1840,7 @@
       const baseline = generateQuantBaseline(ctx);
 
       if (!apiKey) {
-        applyResultToUI(baseline, 'Timer + Next-Candle Confluence Engine');
+        applyResultToUI(baseline, 'Multi-Market Confluence Engine (Crypto • US • IDX)');
         btn.disabled = false;
         btn.textContent = '⚡ Analisis AI';
         return;
@@ -1616,18 +1848,21 @@
 
       try {
         const nextInfo = computeNextCandleDirection(ctx);
-        const newsSummary = ctx.usNews.headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
-        const prompt = `Kamu adalah analis scalping & intraday kuantitatif AS. Evaluasi setup ${ctx.symbol} (${ctx.marketType}) pada timeframe ${ctx.interval}:
-- Harga: $${ctx.currentPrice}
-- Proyeksi Arah Candle Berikutnya (Real-Time): ${nextInfo.label}
-- EMA 20: $${ctx.ema20.toFixed(2)} | EMA 50: $${ctx.ema50.toFixed(2)} | EMA 200: $${ctx.ema200.toFixed(2)}
+        const pInfo = computeBuySellPressure(ctx);
+        const newsSummary = ctx.marketNews.headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
+
+        const prompt = `Kamu adalah analis kuantitatif & pasar modal (${ctx.marketType}). Evaluasi setup ${ctx.symbol} pada timeframe ${ctx.interval}:
+- Harga: ${formatPricePrefix(ctx.currentPrice, ctx.marketType)}
+- Estimasi Tekanan: Buy ${pInfo.buyPct}% vs Sell ${pInfo.sellPct}%
+- Proyeksi Arah Candle Berikutnya: ${nextInfo.label}
+- EMA 20: ${formatPricePrefix(ctx.ema20, ctx.marketType)} | EMA 50: ${formatPricePrefix(ctx.ema50, ctx.marketType)} | EMA 200: ${formatPricePrefix(ctx.ema200, ctx.marketType)}
 - ADX (14): ${ctx.adx.toFixed(1)} (+DI: ${ctx.plusDI.toFixed(1)}, -DI: ${ctx.minusDI.toFixed(1)})
 - RSI (14): ${ctx.rsi.toFixed(2)}
 - MACD Histogram: ${ctx.macd.histogram.toFixed(4)}
 - Volume Ratio (20): ${ctx.volRatio.toFixed(2)}x
-- Support: $${ctx.support} | Resistance: $${ctx.resistance}
-- Sesi AS: ${ctx.usSession.sessionStatus}
-- Berita AS:
+- Support: ${formatPricePrefix(ctx.support, ctx.marketType)} | Resistance: ${formatPricePrefix(ctx.resistance, ctx.marketType)}
+- Status Sesi: ${ctx.marketSession.sessionStatus} (${ctx.marketSession.clockText})
+- Berita Market Terbaru:
 ${newsSummary}
 
 Jika ADX < 20 atau sinyal bertentangan, gunakan "WAIT / CHOPPY". Jika kuat searah, gunakan "BUY STRENGTH" atau "SELL STRENGTH".
@@ -1640,7 +1875,7 @@ Balas HANYA JSON valid:
   "t1": "target 1",
   "t2": "target 2",
   "t3": "target 3",
-  "commentary": "penjelasan singkat 3 kalimat dalam Bahasa Indonesia termasuk kecenderungan candle berikutnya."
+  "commentary": "penjelasan singkat 3 kalimat dalam Bahasa Indonesia termasuk tekanan buy/sell, arah candle berikutnya, dan sentimen berita."
 }`;
 
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -1660,19 +1895,19 @@ Balas HANYA JSON valid:
           const isBuy = dir.includes('BUY');
           const isSell = dir.includes('SELL');
           const cur = ctx.currentPrice;
-          const n1 = parseFloat(String(parsed.t1).replace(/[^0-9.]/g, ''));
-          const n2 = parseFloat(String(parsed.t2).replace(/[^0-9.]/g, ''));
-          const n3 = parseFloat(String(parsed.t3).replace(/[^0-9.]/g, ''));
+          const n1 = parseFloat(String(parsed.t1 || '').replace(/[^0-9.]/g, ''));
+          const n2 = parseFloat(String(parsed.t2 || '').replace(/[^0-9.]/g, ''));
+          const n3 = parseFloat(String(parsed.t3 || '').replace(/[^0-9.]/g, ''));
 
           applyResultToUI({
             direction: dir,
             confidence: parsed.confidence || baseline.confidence,
             triggerLabel: isBuy
-              ? `Strength Above ${formatPrice(ctx.ema20)} (${ctx.interval.toUpperCase()})`
+              ? `Strength Above ${formatPrice(ctx.ema20, ctx.marketType)} (${ctx.interval.toUpperCase()})`
               : isSell
-              ? `Weakness Below ${formatPrice(ctx.ema20)} (${ctx.interval.toUpperCase()})`
+              ? `Weakness Below ${formatPrice(ctx.ema20, ctx.marketType)} (${ctx.interval.toUpperCase()})`
               : `Filter Aktif (${ctx.interval.toUpperCase()})`,
-            triggerPrice: formatPrice(ctx.ema20),
+            triggerPrice: formatPricePrefix(ctx.ema20, ctx.marketType),
             entry: parsed.entry || baseline.entry,
             sl: parsed.sl || baseline.sl,
             targets: [
@@ -1681,12 +1916,12 @@ Balas HANYA JSON valid:
               { label: 'T3', price: parsed.t3 || baseline.targets[2].price, booked: isFinite(n3) ? (isBuy ? cur >= n3 : isSell ? cur <= n3 : false) : false }
             ],
             commentary: parsed.commentary || baseline.commentary
-          }, 'Gemini AI Timer + Next-Candle Analysis');
+          }, `Gemini AI (${ctx.marketType} • ${ctx.symbol})`);
         } else {
           throw new Error('Kosong');
         }
       } catch (_) {
-        applyResultToUI(baseline, 'Timer + Next-Candle Confluence Engine (Fallback)');
+        applyResultToUI(baseline, 'Multi-Market Confluence Engine (Fallback)');
       }
 
       btn.disabled = false;
@@ -1703,14 +1938,14 @@ Balas HANYA JSON valid:
 
       document.getElementById('confidenceText').textContent = `${result.confidence}%`;
       document.getElementById('triggerStatusText').textContent = result.triggerLabel;
-      document.getElementById('triggerPriceText').textContent = `$${result.triggerPrice}`;
-      document.getElementById('entryVal').textContent = `$${result.entry}`;
-      document.getElementById('slVal').textContent = `$${result.sl}`;
+      document.getElementById('triggerPriceText').textContent = result.triggerPrice;
+      document.getElementById('entryVal').textContent = result.entry;
+      document.getElementById('slVal').textContent = result.sl;
 
       document.getElementById('targetsList').innerHTML = result.targets.map(t => `
         <div class="target-row">
           <span>${t.label}</span>
-          <span>$${t.price}</span>
+          <span>${t.price}</span>
           ${t.booked ? '<span class="booked-tag">✓ Booked</span>' : '<span class="pending-tag">Target</span>'}
         </div>
       `).join('');
