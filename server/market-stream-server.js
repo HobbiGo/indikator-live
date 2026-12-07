@@ -40,7 +40,6 @@ let reconnectTimer = null;
 let heartbeatTimer = null;
 let staleTimer = null;
 let reconnectDelayMs = 1000;
-let lastTickAt = 0;
 let lastProviderTimestamp = 0;
 let stopped = false;
 
@@ -106,7 +105,6 @@ function connectProvider() {
     }
     const receivedAtMs = Date.now();
     lastProviderTimestamp = providerTimestampMs;
-    lastTickAt = receivedAtMs;
     const tick = {
       type: "tick",
       provider: "Twelve Data WebSocket",
@@ -158,7 +156,7 @@ wss.on("connection", client => {
   if (lastTickAt) send(client, {
     type: "feed-health",
     lastProviderTimestamp,
-    lastTickAgeMs: Date.now() - lastTickAt,
+    lastTickAgeMs: Date.now() - lastProviderTimestamp,
     staleAfterMs: STALE_AFTER_MS
   });
   client.on("close", () => clients.delete(client));
