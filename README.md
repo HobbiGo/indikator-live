@@ -42,3 +42,26 @@ Setelah mengubah Environment Variables, buat deployment baru agar function mener
 - Refresh market data berjalan dengan polling 30 detik; ini bukan jaminan tick 1 detik atau streaming exchange.
 - Indikator dihitung dari candle OHLC yang dikembalikan provider. Quote terpisah dapat digunakan untuk menampilkan harga terakhir, tetapi tidak mengubah candle historis.
 - Untuk IDX, exchange Twelve Data memakai kode `XIDX`; listing exchange menyatakan data EOD dan minimum paket individual Pro. Periksa juga ketersediaan simbol, batas kredit, dan hak akses akun.
+
+
+## Unified XAU/USD multi-timeframe engine
+
+- Browser tick ingestion is handled by `lib/multi-timeframe-engine.js`.
+- Every accepted provider tick is applied to M1, M5, M10, M15, M30, H1, and D1 buckets using UTC epoch boundaries.
+- Empty time buckets are not synthesized. Out-of-order and duplicate ticks are rejected.
+- Provider OHLC history seeds the selected timeframe; incoming ticks update the forming candle from the same tick stream.
+- M10 and M30 are exposed through the history endpoint as Twelve Data `10min` and `30min` intervals. Provider entitlement and symbol support still apply.
+
+## Persistent shared stream server (VPS)
+
+The Vercel API route is retained for compatibility, but it opens one provider connection per browser and is not the recommended shared production relay. A separate always-on Node service is provided at `server/market-stream-server.js`.
+
+Required VPS environment:
+- `TWELVEDATA_API_KEY`
+- `PORT` (optional; defaults to 8080)
+- `HANZ_ALLOWED_ORIGINS` (comma-separated exact HTTPS origins; configure before exposing the service)
+- `HANZ_STALE_AFTER_MS` (optional; defaults to 15000)
+
+Run with `npm install && npm run stream`. The service maintains one upstream Twelve Data connection, broadcasts ticks to connected browsers, exposes `/health`, and marks the feed stale when no provider tick arrives within the configured threshold. Deploy it to an always-on host near the provider (Singapore is a reasonable first test location), terminate TLS at a trusted reverse proxy, and expose only `wss://`.
+
+**Not yet production-connected:** the static browser client still uses the existing same-origin `/api/market-stream` route. Configure and validate the VPS WSS endpoint in the client before treating the shared relay as active. A server location cannot improve delayed provider timestamps; verify `providerAgeMs` against the actual provider feed first.
