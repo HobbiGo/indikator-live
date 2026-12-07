@@ -1869,7 +1869,7 @@
 
     function getEstimatedProviderNowMs() {
       if (!lastProviderTickTsMs || !lastProviderTickPerfMs) return null;
-      return lastProviderTickTsMs + Math.max(0, performance.now() - lastProviderTickPerfMs);
+      return lastProviderTickTsMs + (Number(lastProviderTickAgeMs) || 0) + Math.max(0, performance.now() - lastProviderTickPerfMs);
     }
 
     function updateXauStreamAge() {
