@@ -7,7 +7,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "stream": "node server/market-stream-server.js"
   },
   "dependencies": {
     "ws": "8.23.1"
