@@ -1725,10 +1725,12 @@
       const ts = Number(serverTsMs);
       if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(ts) || ts <= 0) return;
       if (ts > Date.now() + 60000 || ts < lastAcceptedTradeTsMs) return;
-      lastAcceptedTradeTsMs = Math.max(lastAcceptedTradeTsMs, ts);
-
       const stepSec = getSyncedStepSeconds();
-      if (!Number.isFinite(ts) || ts <= 0) return;
+      const bucket = Math.floor(Math.floor(ts / 1000) / stepSec) * stepSec;
+      const lastIdx = currentCandles.length - 1;
+      const lastC = currentCandles[lastIdx];
+      if (lastC && bucket < lastC.time) return;
+      lastAcceptedTradeTsMs = Math.max(lastAcceptedTradeTsMs, ts);
 
 tickCount++;
       tickCountThisSec++;
@@ -1750,10 +1752,6 @@ tickCount++;
       livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
       document.getElementById('lastUpdated').textContent = `Live: ${formatClockWIB(Math.floor(ts / 1000))} WIB`;
       lastPrice = px;
-
-      const bucket = Math.floor(Math.floor(ts / 1000) / stepSec) * stepSec;
-      const lastIdx = currentCandles.length - 1;
-      const lastC = currentCandles[lastIdx];
 
       let updatedC = null;
       if (!lastC) {
@@ -1805,6 +1803,13 @@ tickCount++;
       const nowMs = performance.now();
       const stepSec = getSyncedStepSeconds();
       const nowSec = Math.floor(Date.now() / 1000);
+      if (lastAcceptedTradeTsMs && Date.now() - lastAcceptedTradeTsMs > 6000) {
+        const badge = document.getElementById('feedBadge');
+        if (badge.textContent.includes('LIVE')) {
+          badge.textContent = '● DATA STALE — NO RECENT TRADE';
+          document.getElementById('connInfo').textContent = 'Tidak ada trade baru lebih dari 6 detik. Data tidak dianggap LIVE.';
+        }
+      }
       const currentBucket = Math.floor(nowSec / stepSec);
       const nextBucketSec = (currentBucket + 1) * stepSec;
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
