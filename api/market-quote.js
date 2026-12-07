@@ -17,7 +17,7 @@ module.exports=async function(req,res){
    const response=await fetch(url.toString(),{signal:controller.signal,headers:{Accept:"application/json"}}),data=await response.json().catch(()=>({}));
    if(!response.ok||!Number.isFinite(Number(data.c))||Number(data.c)<=0)return res.status(response.status===429?429:502).json({error:"Finnhub tidak memberikan quote saham US valid. Periksa akses paket dan simbol.",provider:"Finnhub",symbol});
    res.setHeader("Cache-Control","private, max-age=0, no-store");
-   return res.status(200).json({provider:"Finnhub",symbol,price:Number(data.c),change:Number.isFinite(Number(data.d))?Number(data.d):null,percentChange:Number.isFinite(Number(data.dp))?Number(data.dp):null,high:Number(data.h)||null,low:Number(data.l)||null,open:Number(data.o)||null,previousClose:Number(data.pc)||null,timestamp:Number(data.t)||null,fetchedAt:new Date().toISOString()});
+   return res.status(200).json({provider:"Finnhub",quoteLabel:"Finnhub quote",dataDelay:"Finnhub plan dependent",symbol,price:Number(data.c),change:Number.isFinite(Number(data.d))?Number(data.d):null,percentChange:Number.isFinite(Number(data.dp))?Number(data.dp):null,high:Number(data.h)||null,low:Number(data.l)||null,open:Number(data.o)||null,previousClose:Number(data.pc)||null,timestamp:Number(data.t)||null,fetchedAt:new Date().toISOString()});
   }
   const key=process.env.TWELVEDATA_API_KEY;if(!key)return res.status(503).json({error:"TWELVEDATA_API_KEY belum tersedia di Vercel Environment Variables."});
   if(!["METAL","CRYPTO","IDX"].includes(market))return res.status(400).json({error:"Market tidak didukung."});
@@ -27,7 +27,7 @@ module.exports=async function(req,res){
   const price=Number(data.price);
   if(!response.ok||data.status==="error"||!Number.isFinite(price)||price<=0)return res.status(response.status===429?429:502).json({error:String(data.message||"Twelve Data tidak memberikan harga quote valid untuk simbol ini.").slice(0,240),provider:"Twelve Data",symbol:providerSymbol});
   res.setHeader("Cache-Control","private, max-age=0, no-store");
-  return res.status(200).json({provider:"Twelve Data",symbol:providerSymbol,price,fetchedAt:new Date().toISOString(),timestamp:Math.floor(Date.now()/1000)});
+  return res.status(200).json({provider:"Twelve Data",quoteLabel:market==="IDX"?"Twelve Data EOD price":"Twelve Data price",dataDelay:market==="IDX"?"EOD":"Twelve Data plan dependent",symbol:providerSymbol,price,fetchedAt:new Date().toISOString(),timestamp:null});
  }catch(error){return res.status(502).json({error:error&&error.name==="AbortError"?"Permintaan quote melewati batas waktu.":"Tidak dapat mengambil quote pasar.",provider:market==="US"?"Finnhub":"Twelve Data"});}
  finally{clearTimeout(timeout);}
 };
