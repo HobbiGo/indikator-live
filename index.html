@@ -1695,8 +1695,9 @@
     function onTick(price, serverTsMs, qty = 0) {
       const px = Number(price);
       const ts = Number(serverTsMs);
+      const eventClockNowMs = Date.now() + (currentMarketType === 'CRYPTO' ? exchangeClockOffsetMs : 0);
       if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(ts) || ts <= 0) return;
-      if (ts > Date.now() + 60000 || ts < lastAcceptedTradeTsMs) return;
+      if (ts > eventClockNowMs + 60000 || ts < lastAcceptedTradeTsMs) return;
       const stepSec = getSyncedStepSeconds();
       const bucket = Math.floor(Math.floor(ts / 1000) / stepSec) * stepSec;
       const lastIdx = currentCandles.length - 1;
@@ -1707,7 +1708,7 @@
 tickCount++;
       tickCountThisSec++;
 
-      const latency = Math.max(0, (Date.now() - ts) / 1000);
+      const latency = Math.max(0, (eventClockNowMs - ts) / 1000);
       const latEl = document.getElementById('latency');
       latEl.textContent = latency.toFixed(1) + 's';
       latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
@@ -1776,7 +1777,7 @@ tickCount++;
       const stepSec = getSyncedStepSeconds();
       const clockNowMs = Date.now() + (currentMarketType === 'CRYPTO' ? exchangeClockOffsetMs : 0);
       const nowSec = Math.floor(clockNowMs / 1000);
-      if (lastAcceptedTradeTsMs && Date.now() - lastAcceptedTradeTsMs > 6000) {
+      if (lastAcceptedTradeTsMs && clockNowMs - lastAcceptedTradeTsMs > 6000) {
         const badge = document.getElementById('feedBadge');
         if (badge.textContent.includes('LIVE')) {
           badge.textContent = '● DATA STALE — NO RECENT TRADE';
