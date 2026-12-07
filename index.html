@@ -729,7 +729,7 @@
 
   <div class="status-bar">
     <div>
-      <span class="badge badge-live" id="feedBadge">● REAL-TIME 1S</span>
+      <span class="badge badge-market" id="feedBadge">● MENUNGGU DATA ASLI</span>
       <span id="lastUpdated" style="margin-left: 8px;">Siap menerima tick server...</span>
       <span style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
     </div>
@@ -972,7 +972,6 @@
     let exchangeWs = null;
     let exchangeWsReconnectTimer = null;
     let activeExchangeStream = '';
-    let cryptoPollTimer = null;
     let lastPrice = 0;
     let tickCount = 0;
     let tickCountThisSec = 0;
@@ -1728,7 +1727,7 @@ tickCount++;
 
       let updatedC = null;
       if (!lastC) {
-        updatedC = { time: bucket, open: px, high: px, low: px, close: px, volume: qty || 0 };
+        updatedC = { time: bucket, open: px, high: px, low: px, close: px, volume: Number.isFinite(Number(qty)) && Number(qty) > 0 ? Number(qty) : 0 };
         currentCandles = [updatedC];
         candleSeries.setData(currentCandles);
       } else if (bucket > lastC.time) {
@@ -1837,7 +1836,6 @@ tickCount++;
       if (exchangeWsReconnectTimer) { clearTimeout(exchangeWsReconnectTimer); exchangeWsReconnectTimer = null; }
       if (exchangeWs) { try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {} exchangeWs = null; }
       activeExchangeStream = '';
-      if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
     }
 
     function disconnectFinnhub() {
