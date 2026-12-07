@@ -1,4 +1,4 @@
-const MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAX_BODY_BYTES = 12000;
 const recentRequests = new Map();
 
