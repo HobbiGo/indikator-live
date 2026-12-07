@@ -1806,13 +1806,13 @@
       if (currentMarketType === 'METAL') {
         lastProviderTickTsMs = ts;
         lastProviderTickPerfMs = performance.now();
-        lastProviderTickAgeMs = Number.isFinite(Number(providerAgeMs)) ? Math.max(0, Number(providerAgeMs)) : null;
+        lastProviderTickAgeMs = providerAgeMs !== null && providerAgeMs !== undefined && Number.isFinite(Number(providerAgeMs)) ? Math.max(0, Number(providerAgeMs)) : null;
       }
 
       tickCount++;
       tickCountThisSec++;
 
-      const latency = Number.isFinite(Number(providerAgeMs))
+      const latency = providerAgeMs !== null && providerAgeMs !== undefined && Number.isFinite(Number(providerAgeMs))
         ? Math.max(0, Number(providerAgeMs)) / 1000
         : Math.max(0, (Date.now() - ts) / 1000);
       const latEl = document.getElementById('latency');
