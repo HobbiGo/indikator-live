@@ -23,7 +23,7 @@ Setelah mengubah Environment Variables, buat deployment baru agar function mener
   - Interval aplikasi: `1m`, `5m`, `15m`, `1h`, `4h`, `1d`.
 - `GET /api/market-quote?market=US&symbol=AAPL`
   - Finnhub untuk saham US.
-  - Twelve Data `price` untuk Metal, Crypto, dan IDX.
+  - Twelve Data `price` untuk Metal, Crypto, dan IDX. Data IDX tercatat EOD (end-of-day) dan memerlukan paket Pro menurut daftar exchange Twelve Data.
 - `/api/news` tetap menjadi feed berita RSS pendamping; berita bukan sumber harga atau sinyal teknikal.
 
 ## Data integrity
@@ -32,4 +32,4 @@ Setelah mengubah Environment Variables, buat deployment baru agar function mener
 - Jika simbol tidak tersedia pada provider atau paket API, terminal menampilkan status data tidak tersedia.
 - Refresh market data berjalan dengan polling 30 detik; ini bukan jaminan tick 1 detik atau streaming exchange.
 - Indikator dihitung dari candle OHLC yang dikembalikan provider. Quote terpisah dapat digunakan untuk menampilkan harga terakhir, tetapi tidak mengubah candle historis.
-- Periksa ketersediaan simbol, exchange, batas kredit, dan hak akses pada akun Finnhub/Twelve Data.
+- Untuk IDX, exchange Twelve Data memakai kode `XIDX`; listing exchange menyatakan data EOD dan minimum paket individual Pro. Periksa juga ketersediaan simbol, batas kredit, dan hak akses akun.
