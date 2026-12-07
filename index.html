@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Analyzer Pro — Full Indicators + Real-Time 1s Sync</title>
+  <title>AI Trading Analyzer Pro — Multi-Market Data</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -686,8 +686,8 @@
 
       <select id="symbolSelect">
         <optgroup label="Metals (Gold & Silver)">
-          <option value="METAL:XAU" selected>GOLD / XAU (COMEX Futures Proxy)</option>
-          <option value="METAL:XAG">SILVER / XAG (COMEX Futures Proxy)</option>
+          <option value="METAL:XAU" selected>GOLD / XAU/USD (Spot Metal)</option>
+          <option value="METAL:XAG">SILVER / XAG/USD (Spot Metal)</option>
         </optgroup>
         <optgroup label="Crypto (Multi-Feed 1s)">
           <option value="CRYPTO:BTCUSDT">BTC / USDT</option>
@@ -728,12 +728,12 @@
   </header>
 
   <div class="dyor-banner">
-    DATA PASAR ASLI SAJA • Tanpa API key • Crypto live stream; Metal & saham mengikuti pembaruan sumber publik • Tanpa candle simulasi.
+    DATA PASAR ASLI • Finnhub + Twelve Data melalui server • Pembaruan mengikuti timestamp dan paket provider • Tanpa candle simulasi.
   </div>
 
   <div class="status-bar">
     <div>
-      <span class="badge badge-live" id="feedBadge">● REAL-TIME 1S</span>
+      <span class="badge badge-live" id="feedBadge">● DATA PROVIDER</span>
       <span id="lastUpdated" style="margin-left: 8px;">Siap menerima tick server...</span>
       <span style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
     </div>
@@ -833,7 +833,7 @@
 
     <div class="sidebar">
       <div class="card">
-        <div class="section-title">🌐 Koneksi Data Pasar Publik</div>
+        <div class="section-title">🌐 Koneksi Data Provider</div>
         <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Finnhub menyediakan quote pada simbol yang didukung. Twelve Data menyediakan histori OHLC. API key tersimpan aman di server Vercel, bukan di browser.</div>
         <div class="news-item" style="margin-top:10px;">Tidak ada candle buatan. Jika sumber gagal, terminal menunggu data asli.</div>
 
@@ -877,7 +877,7 @@
       </div>
 
       <div class="card">
-        <div class="section-title">Multi-Indicator Confluence (1s Live)</div>
+        <div class="section-title">Multi-Indicator Confluence</div>
         <div class="ind-list">
           <div class="ind-row"><span>Next Candle Projection</span><strong id="nextIndVal">--</strong></div>
           <div class="ind-row"><span>Buy vs Sell Pressure</span><strong id="pressureIndVal">--</strong></div>
@@ -924,7 +924,7 @@
     let currentCandles = [];
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
-    let currentSourceLabel = 'REAL-TIME 1S';
+    let currentSourceLabel = 'PROVIDER SNAPSHOT';
     let activeBucketSeconds = 60;
     let requestSeq = 0;
     let cachedMarkers = [];
@@ -1385,21 +1385,21 @@
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
         currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
-        let quotePrice=lastCandle.close,quoteTime=lastCandle.time,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null;
+        let quotePrice=lastCandle.close,quoteTime=null,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
         try{
           const qp=new URLSearchParams({market:marketType,symbol}),qr=await fetch('/api/market-quote?'+qp.toString(),{cache:'no-store'}),qd=await qr.json().catch(()=>({}));
-          if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||lastCandle.time;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
+          if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||null;quoteFetchedAt=qd.fetchedAt||null;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
           else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
         }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
         lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
-        document.getElementById('lastTick').textContent=formatClockWIB(quoteTime)+' WIB';
+        document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
         document.getElementById('latency').textContent=quoteAvailable?quoteSource:'Close candle Twelve Data';
         document.getElementById('latency').className=quoteAvailable?'ok':'warn';
-        document.getElementById('lastUpdated').textContent='Data diperiksa: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
+        document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
         currentSourceLabel='TWELVE DATA OHLC + '+(quoteAvailable?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
         publicMarketPollMode=true;
         document.getElementById('feedBadge').textContent=quoteAvailable?'● TWELVE DATA + '+quoteSource.toUpperCase():'● TWELVE DATA OHLC • CLOSE';
-        document.getElementById('connInfo').textContent=quoteAvailable?'Histori OHLC dari Twelve Data. Harga terakhir dari '+quoteSource+'. Keterlambatan mengikuti hak akses provider ('+quoteDelay+'). Refresh aplikasi 30 detik, bukan tick 1 detik.':'Histori dan harga close dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
+        document.getElementById('connInfo').textContent=quoteAvailable?'Histori candle dan quote berasal dari Twelve Data. Timestamp server ditampilkan hanya jika provider mengirimkannya. Poll aplikasi setiap 30 detik; bukan streaming tick 1 detik.':'Histori dan harga close berasal dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
         renderHeavyIndicators(currentCandles,marketType,symbol,intervalSelect.value,currentSourceLabel);
         if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed('Twelve Data '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dimuat.');}
         else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
@@ -1740,7 +1740,7 @@
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
       const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
 
-      tickRateBadgeEl.textContent = publicMarketPollMode ? 'POLL 30s' : `${tickCountThisSec} tick/s`;
+      tickRateBadgeEl.textContent = publicMarketPollMode ? 'POLL 30s' : 'NO LIVE TICK';
       tickCountThisSec = 0;
 
       document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
@@ -1774,8 +1774,8 @@
         document.getElementById('sessionClockText').textContent = `${jkt} WIB`;
       } else if (currentMarketType === 'METAL') {
         const utc = now.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false });
-        document.getElementById('marketSessionBadge').textContent = '🪙 METAL FUTURES PROXY';
-        document.getElementById('sessionClockText').textContent = `${utc} UTC`;
+        document.getElementById('marketSessionBadge').textContent = '🪙 SPOT METAL (XAU/USD)';
+        document.getElementById('sessionClockText').textContent = `${utc} UTC • OTC`;
       } else {
         const ny = now.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false });
         document.getElementById('marketSessionBadge').textContent = '🇺🇸 US MARKET';
@@ -1886,8 +1886,8 @@
       stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
-      document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN FINNHUB + TWELVE DATA';
-      document.getElementById('connInfo').textContent='Mengambil candle OHLC Twelve Data dan quote Finnhub. Tanpa data demo.';
+      document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN MARKET DATA';
+      document.getElementById('connInfo').textContent='Mengambil candle OHLC dan quote dari provider yang sesuai. Tanpa data demo.';
       const loaded=await fetchPublicYahooHistory(seq,market,symbol);
       if(seq!==requestSeq)return;
       if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Data Twelve Data tidak berhasil dimuat. Tidak ada fallback Yahoo, Binance, atau candle simulasi.';seedInitialCandles();}
