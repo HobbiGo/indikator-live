@@ -833,7 +833,7 @@
 
     <div class="sidebar">
       <div class="card">
-        <div class="section-title">⚙️ Finnhub WebSocket & Live Feed</div>
+        <div class="section-title">⚙️ Finnhub WebSocket & Metals Feed</div>
         <label style="font-size:0.75rem;color:var(--text-muted);">Finnhub API Key (Tersimpan otomatis di browser)</label>
         <input id="apiKey" type="password" placeholder="Paste API Key Finnhub kamu di sini..." value="" />
         <label style="display:flex;gap:6px;align-items:center;font-size:0.75rem;color:var(--text-muted);margin-top:6px;">
@@ -841,7 +841,10 @@
           Lihat API Key
         </label>
 
-        <label style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;display:block;">Simbol Finnhub (XAU/USD)</label>
+        <label style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;display:block;">Twelve Data API Key (Opsional untuk XAU/XAG History)</label>
+        <input id="twelveDataKey" type="text" placeholder="Opsional: Twelve Data API Key..." value="" style="width:100%;margin-top:4px;" />
+
+        <label style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;display:block;">Simbol Finnhub WS (XAU/USD)</label>
         <select id="finnhubSymbol" style="width:100%;margin-top:4px;">
           <option value="OANDA:XAU_USD" selected>OANDA:XAU_USD (Spot Gold)</option>
           <option value="OANDA:XAUUSD">OANDA:XAUUSD</option>
@@ -853,7 +856,7 @@
           <button type="button" class="btn-secondary" onclick="disconnectFinnhub()">Disconnect</button>
         </div>
         <button type="button" class="btn-secondary" onclick="startDemo()" style="width:100%;margin-top:8px;">
-          ▶ Mode Demo 1 Detik (Test Real-Time)
+          ▶ Mode Demo 1 Detik (Simulasi Simbol Aktif)
         </button>
         <div id="connInfo" style="margin-top:8px;font-size:0.76rem;"></div>
       </div>
@@ -929,9 +932,12 @@
   <script>
     const HIDDEN_API_CONFIG = {
       finnhubKey: '',
+      twelveDataKey: '',
       geminiKey: ''
     };
     const STORAGE_FINNHUB_KEY = 'ai_pro_finnhub_key_v1';
+    const STORAGE_TWELVEDATA_KEY = 'ai_pro_twelvedata_key_v1';
+    const IDX_TICKERS = ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'GOTO', 'UNVR', 'ADRO', 'PTBA', 'INDF', 'JKSE', '^JKSE'];
 
     const INDICATOR_REFRESH_MS = 1000;
 
@@ -952,6 +958,17 @@
     let requestSeq = 0;
     let cachedMarkers = [];
     let cachedSR = { support: null, resistance: null };
+
+    // #2: Simpan entryPrice per sinyal aktif agar status booked membandingkan entryPrice vs currentPrice
+    let activeSignalState = {
+      key: '',
+      direction: 'WAIT / CHOPPY',
+      entryPrice: null,
+      sl: null,
+      t1: null,
+      t2: null,
+      t3: null
+    };
 
     let finnhubWs = null;
     let exchangeWs = null;
@@ -978,6 +995,7 @@
     const customIntervalSecInput = document.getElementById('customIntervalSecInput');
     const resetIntervalSecBtn = document.getElementById('resetIntervalSecBtn');
     const apiKeyInput = document.getElementById('apiKey');
+    const twelveDataKeyInput = document.getElementById('twelveDataKey');
     const livePriceEl = document.getElementById('livePrice');
     const tickRateBadgeEl = document.getElementById('tickRateBadge');
 
@@ -998,9 +1016,25 @@
       } catch (_) {}
     }
 
-    apiKeyInput.addEventListener('input', () => {
-      saveFinnhubKey(apiKeyInput.value);
-    });
+    function getSavedTwelveDataKey() {
+      const fromInput = (twelveDataKeyInput.value || '').trim();
+      if (fromInput) return fromInput;
+      try {
+        const fromStorage = (localStorage.getItem(STORAGE_TWELVEDATA_KEY) || '').trim();
+        if (fromStorage) return fromStorage;
+      } catch (_) {}
+      return (HIDDEN_API_CONFIG.twelveDataKey || '').trim();
+    }
+
+    function saveTwelveDataKey(val) {
+      try {
+        if (val) localStorage.setItem(STORAGE_TWELVEDATA_KEY, val.trim());
+        else localStorage.removeItem(STORAGE_TWELVEDATA_KEY);
+      } catch (_) {}
+    }
+
+    apiKeyInput.addEventListener('input', () => saveFinnhubKey(apiKeyInput.value));
+    twelveDataKeyInput.addEventListener('input', () => saveTwelveDataKey(twelveDataKeyInput.value));
 
     function logFeed(msg) {
       const el = document.getElementById('log');
@@ -1013,10 +1047,21 @@
       return map[interval] || 60;
     }
 
-    function getActiveCountdownSeconds() {
-      const customVal = parseInt(customIntervalSecInput.value, 10);
-      if (Number.isFinite(customVal) && customVal >= 5 && customVal <= 86400) return customVal;
-      return getIntervalSeconds(intervalSelect.value);
+    // #3: Sumber tunggal stepSec untuk onTick() dan tickOneSecondLoop()
+    function getSyncedStepSeconds() {
+      if (Number.isFinite(activeBucketSeconds) && activeBucketSeconds >= 5 && activeBucketSeconds <= 86400) {
+        return activeBucketSeconds;
+      }
+      const tfSec = getIntervalSeconds(intervalSelect.value);
+      activeBucketSeconds = tfSec;
+      return tfSec;
+    }
+
+    function formatDisplayPair(marketType, symbol) {
+      const cleanSym = (symbol || '').replace(/^\^/, '');
+      if (marketType === 'CRYPTO') return cleanSym.endsWith('USDT') ? cleanSym.replace('USDT', '/USDT') : `${cleanSym}/USDT`;
+      if (marketType === 'IDX') return `${cleanSym} / IDR`;
+      return `${cleanSym} / USD`;
     }
 
     function formatClockWIB(epochSec) {
@@ -1386,58 +1431,81 @@
       shouldResetZoomNextRender = false;
     }
 
-    async function fetchFinnhubHistoryForXAU(seq) {
-      const key = getSavedFinnhubKey();
-      const sym = document.getElementById('finnhubSymbol').value || 'OANDA:XAU_USD';
-      const statusKey = `${sym}_${intervalSelect.value}`;
-      if (!key) {
-        if (loggedHistoryStatusFor !== 'NO_KEY') {
-          loggedHistoryStatusFor = 'NO_KEY';
-          logFeed('History: API Key belum diisi, menunggu connect...');
-        }
-        return false;
-      }
-      const resMap = { '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1d': 'D' };
-      const resolution = resMap[intervalSelect.value] || '1';
-      const to = Math.floor(Date.now() / 1000);
-      const from = to - (200 * activeBucketSeconds);
-      try {
-        const url = `https://finnhub.io/api/v1/stock/candle?symbol=${encodeURIComponent(sym)}&resolution=${resolution}&from=${from}&to=${to}&token=${encodeURIComponent(key)}`;
-        const res = await fetch(url);
-        const d = await res.json();
-        if (seq !== requestSeq || currentMarketType !== 'METAL') return false;
-        if (d.s !== 'ok' || !Array.isArray(d.c) || d.c.length === 0) {
-          if (loggedHistoryStatusFor !== statusKey) {
-            loggedHistoryStatusFor = statusKey;
-            logFeed(`History Finnhub tidak tersedia (s=${d.s}) - memakai candle terkalibrasi`);
+    // #4: Provider XAU/XAG selain Finnhub /stock/candle (Twelve Data time_series + Frankfurter/Metals spot fallback)
+    async function fetchMetalsHistoryProvider(seq, symbol = 'XAU') {
+      const tdKey = getSavedTwelveDataKey();
+      const statusKey = `METALS_${symbol}_${intervalSelect.value}`;
+
+      if (tdKey) {
+        const tdIntervalMap = { '1m': '1min', '5m': '5min', '15m': '15min', '1h': '1h', '4h': '4h', '1d': '1day' };
+        const tdInterval = tdIntervalMap[intervalSelect.value] || '1min';
+        const pairSym = symbol === 'XAG' ? 'XAG/USD' : 'XAU/USD';
+        try {
+          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pairSym)}&interval=${encodeURIComponent(tdInterval)}&outputsize=180&apikey=${encodeURIComponent(tdKey)}`;
+          const res = await fetch(url);
+          const d = await res.json();
+          if (seq !== requestSeq || currentMarketType !== 'METAL') return false;
+          if (d && Array.isArray(d.values) && d.values.length > 0) {
+            const mapped = d.values.slice().reverse().map(row => {
+              const epoch = Math.floor(new Date(row.datetime.replace(' ', 'T') + 'Z').getTime() / 1000);
+              return {
+                time: epoch,
+                open: parseFloat(row.open),
+                high: parseFloat(row.high),
+                low: parseFloat(row.low),
+                close: parseFloat(row.close),
+                volume: parseFloat(row.volume || '1')
+              };
+            });
+            currentCandles = normalizeCandleSeries(mapped);
+            if (currentCandles.length > 0) {
+              candleSeries.setData(currentCandles);
+              lastPrice = currentCandles[currentCandles.length - 1].close;
+              livePriceEl.textContent = formatPricePrefix(lastPrice, 'METAL');
+              currentSourceLabel = `TWELVEDATA ${pairSym}`;
+              renderHeavyIndicators(currentCandles, 'METAL', symbol, intervalSelect.value, currentSourceLabel);
+              chart.priceScale('right').applyOptions({ autoScale: true });
+              chart.timeScale().fitContent();
+              macdChart.timeScale().fitContent();
+              logFeed(`Twelve Data ${pairSym} loaded: ${currentCandles.length} candle`);
+              return true;
+            }
           }
-          return false;
+        } catch (e) {
+          if (seq === requestSeq && loggedHistoryStatusFor !== statusKey) {
+            loggedHistoryStatusFor = statusKey;
+            logFeed(`Twelve Data ${symbol} gagal (${e.message}) - mencoba spot fallback`);
+          }
         }
-        const mapped = d.c.map((close, i) => ({
-          time: d.t[i],
-          open: d.o[i],
-          high: d.h[i],
-          low: d.l[i],
-          close: close,
-          volume: d.v?.[i] || 1
-        }));
-        currentCandles = normalizeCandleSeries(mapped);
-        candleSeries.setData(currentCandles);
-        lastPrice = currentCandles[currentCandles.length - 1].close;
-        livePriceEl.textContent = formatPricePrefix(lastPrice, 'METAL');
-        renderHeavyIndicators(currentCandles, 'METAL', 'XAU', intervalSelect.value, 'FINNHUB HISTORY');
-        chart.priceScale('right').applyOptions({ autoScale: true });
-        chart.timeScale().fitContent();
-        macdChart.timeScale().fitContent();
-        logFeed(`History XAU ASLI loaded: ${currentCandles.length} candle (${sym})`);
-        return true;
-      } catch (e) {
-        if (seq === requestSeq && loggedHistoryStatusFor !== statusKey) {
-          loggedHistoryStatusFor = statusKey;
-          logFeed('History error: ' + e.message + ' - memakai candle terkalibrasi');
-        }
-        return false;
       }
+
+      // Spot reference fallback via open.er-api.com (XAU/XAG per troy ounce)
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        const data = await res.json();
+        if (seq !== requestSeq || currentMarketType !== 'METAL') return false;
+        const ratePerUsd = data?.rates?.[symbol];
+        if (typeof ratePerUsd === 'number' && ratePerUsd > 0) {
+          const spotUsd = 1 / ratePerUsd;
+          if (spotUsd > 1) {
+            currentSourceLabel = `${symbol}/USD SPOT`;
+            seedInitialCandles(spotUsd, Date.now(), getSyncedStepSeconds(), 'METAL');
+            lastPrice = spotUsd;
+            livePriceEl.textContent = formatPricePrefix(spotUsd, 'METAL');
+            if (loggedHistoryStatusFor !== statusKey) {
+              loggedHistoryStatusFor = statusKey;
+              logFeed(`Spot ${symbol}/USD terkalibrasi (${formatPricePrefix(spotUsd, 'METAL')}) tanpa Finnhub /stock/candle`);
+            }
+            return true;
+          }
+        }
+      } catch (_) {}
+
+      if (loggedHistoryStatusFor !== statusKey) {
+        loggedHistoryStatusFor = statusKey;
+        logFeed(`Provider history ${symbol} belum tersedia - memakai kalibrasi harga acuan`);
+      }
+      return false;
     }
 
     function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
@@ -1547,6 +1615,56 @@
       return latestContext;
     }
 
+    // #2: Simpan entryPrice per sinyal dan bandingkan dengan currentPrice di booked
+    function syncActiveSignalEntry(ctx, direction) {
+      const signalKey = `${ctx.marketType}:${ctx.symbol}:${ctx.interval}:${direction}`;
+      if (activeSignalState.key !== signalKey || typeof activeSignalState.entryPrice !== 'number') {
+        const step = Math.max(ctx.atr * 0.9, ctx.currentPrice * 0.002);
+        const entry = ctx.currentPrice;
+        const isBuy = direction.includes('BUY');
+        const isSell = direction.includes('SELL');
+        activeSignalState = {
+          key: signalKey,
+          direction,
+          entryPrice: entry,
+          sl: isBuy ? entry - step * 1.25 : isSell ? entry + step * 1.25 : entry - step,
+          t1: isBuy ? entry + step : isSell ? entry - step : entry + step,
+          t2: isBuy ? entry + step * 2 : isSell ? entry - step * 2 : entry + step * 2,
+          t3: isBuy ? entry + step * 3 : isSell ? entry - step * 3 : entry + step * 3
+        };
+      }
+      return activeSignalState;
+    }
+
+    function updateTargetsBookedStatus(ctx) {
+      if (!ctx || typeof activeSignalState.entryPrice !== 'number') return;
+      const entry = activeSignalState.entryPrice;
+      const curPx = ctx.currentPrice;
+      const isBuy = activeSignalState.direction.includes('BUY');
+      const isSell = activeSignalState.direction.includes('SELL');
+
+      const targets = [
+        { label: 'T1', price: activeSignalState.t1 },
+        { label: 'T2', price: activeSignalState.t2 },
+        { label: 'T3', price: activeSignalState.t3 }
+      ];
+
+      document.getElementById('targetsList').innerHTML = targets.map(t => {
+        const hitTarget = isBuy
+          ? (curPx >= t.price && curPx >= entry)
+          : isSell
+          ? (curPx <= t.price && curPx <= entry)
+          : Math.abs(curPx - t.price) <= Math.abs(t.price - entry) * 0.05;
+        return `
+          <div class="target-row">
+            <span>${t.label}</span>
+            <span>${formatPricePrefix(t.price, ctx.marketType)}</span>
+            ${hitTarget ? '<span class="booked-tag">✓ Booked</span>' : '<span class="pending-tag">Target</span>'}
+          </div>
+        `;
+      }).join('');
+    }
+
     function applySignalBaselineToUI(ctx) {
       if (!ctx) return;
       const mode = document.getElementById('modeSelect').value;
@@ -1575,12 +1693,8 @@
         ? Math.min(92, Math.max(62, Math.round(56 + maxAligned * 5.2)))
         : Math.max(45, Math.min(60, Math.round(45 + ctx.adx * 0.5)));
 
-      const step = Math.max(ctx.atr * 0.9, ctx.currentPrice * 0.002);
-      const entry = ctx.currentPrice;
-      const sl = isBuy ? entry - step * 1.25 : isSell ? entry + step * 1.25 : entry - step;
-      const t1 = isBuy ? entry + step : isSell ? entry - step : entry + step;
-      const t2 = isBuy ? entry + step * 2 : isSell ? entry - step * 2 : entry + step * 2;
-      const t3 = isBuy ? entry + step * 3 : isSell ? entry - step * 3 : entry + step * 3;
+      const sigPlan = syncActiveSignalEntry(ctx, direction);
+      const entry = sigPlan.entryPrice;
 
       const sigEl = document.getElementById('signalText');
       sigEl.textContent = direction;
@@ -1593,23 +1707,12 @@
         : `Menunggu ADX >= 20 / Konfluensi`;
       document.getElementById('triggerPriceText').textContent = formatPricePrefix(ctx.ema20, ctx.marketType);
       document.getElementById('entryVal').textContent = formatPricePrefix(entry, ctx.marketType);
-      document.getElementById('slVal').textContent = formatPricePrefix(sl, ctx.marketType);
+      document.getElementById('slVal').textContent = formatPricePrefix(sigPlan.sl, ctx.marketType);
 
-      const targets = [
-        { label: 'T1', price: t1, booked: isBuy ? entry >= t1 : isSell ? entry <= t1 : false },
-        { label: 'T2', price: t2, booked: isBuy ? entry >= t2 : isSell ? entry <= t2 : false },
-        { label: 'T3', price: t3, booked: isBuy ? entry >= t3 : isSell ? entry <= t3 : false }
-      ];
-      document.getElementById('targetsList').innerHTML = targets.map(t => `
-        <div class="target-row">
-          <span>${t.label}</span>
-          <span>${formatPricePrefix(t.price, ctx.marketType)}</span>
-          ${t.booked ? '<span class="booked-tag">✓ Booked</span>' : '<span class="pending-tag">Target</span>'}
-        </div>
-      `).join('');
+      updateTargetsBookedStatus(ctx);
 
       document.getElementById('aiReasoningText').textContent =
-        `${ctx.symbol} (${ctx.interval.toUpperCase()}) @ ${formatPricePrefix(entry, ctx.marketType)} • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Indikator berfungsi membantu + do your research on your self.`;
+        `${ctx.symbol} (${ctx.interval.toUpperCase()}) Last ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} (Entry ${formatPricePrefix(entry, ctx.marketType)}) • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Indikator berfungsi membantu + do your research on your self.`;
     }
 
     function onTick(price, serverTsMs, qty = 0) {
@@ -1617,7 +1720,8 @@
       const ts = Number(serverTsMs) || Date.now();
       if (!Number.isFinite(px) || px <= 0) return;
 
-      const stepSec = activeBucketSeconds || getActiveCountdownSeconds();
+      // #3: Pakai stepSec tersinkronisasi yang sama dengan tickOneSecondLoop()
+      const stepSec = getSyncedStepSeconds();
       if (!currentCandles.length) {
         seedInitialCandles(px, ts, stepSec, currentMarketType);
       }
@@ -1683,6 +1787,7 @@
         if (updatedC) latestContext.lastCandle = updatedC;
         updatePressureUI(latestContext);
         updateNextCandleUI(latestContext);
+        updateTargetsBookedStatus(latestContext);
       }
 
       needsIndicatorRecalc = true;
@@ -1698,7 +1803,8 @@
 
     function tickOneSecondLoop() {
       const nowMs = performance.now();
-      const stepSec = getActiveCountdownSeconds();
+      // #3: Pakai stepSec tersinkronisasi yang sama dengan onTick()
+      const stepSec = getSyncedStepSeconds();
       const nowSec = Math.floor(Date.now() / 1000);
       const currentBucket = Math.floor(nowSec / stepSec);
       const nextBucketSec = (currentBucket + 1) * stepSec;
@@ -1735,7 +1841,7 @@
         document.getElementById('sessionClockText').textContent = `${jkt} WIB`;
       } else if (currentMarketType === 'METAL') {
         const utc = now.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false });
-        document.getElementById('marketSessionBadge').textContent = '🪙 METALS XAU/USD';
+        document.getElementById('marketSessionBadge').textContent = '🪙 METALS SPOT';
         document.getElementById('sessionClockText').textContent = `${utc} UTC`;
       } else {
         const ny = now.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -1759,28 +1865,28 @@
       logFeed('Koneksi dihentikan');
     }
 
-    function connectFinnhub() {
+    // #1: Auto-connect WS Finnhub untuk METAL bila API key tersedia
+    function connectFinnhub(silentIfNoKey = false) {
       const key = getSavedFinnhubKey();
-      const sym = document.getElementById('finnhubSymbol').value;
+      const sym = document.getElementById('finnhubSymbol').value || 'OANDA:XAU_USD';
       if (!key) {
-        alert('Masukkan Finnhub API Key terlebih dahulu');
-        return;
+        if (!silentIfNoKey) alert('Masukkan Finnhub API Key terlebih dahulu');
+        document.getElementById('feedBadge').textContent = '● TANPA API KEY (SIMULASI)';
+        document.getElementById('connInfo').innerHTML = '<span class="warn">API Key kosong — berjalan pada harga acuan / Demo 1s.</span>';
+        return false;
       }
       saveFinnhubKey(key);
       requestSeq++;
       const seq = requestSeq;
-      stopAllLiveFeeds();
-      currentCandles = [];
-      candleSeries.setData([]);
-      lastPrice = 0;
+      if (finnhubWs) { try { finnhubWs.onclose = null; finnhubWs.close(); } catch (_) {} finnhubWs = null; }
+      if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
       tickCount = 0;
       loggedHistoryStatusFor = '';
-      activeBucketSeconds = getActiveCountdownSeconds();
+      activeBucketSeconds = getSyncedStepSeconds();
 
       currentMarketType = 'METAL';
-      currentSymbol = 'XAU';
       currentSourceLabel = `FINNHUB ${sym}`;
-      document.getElementById('displayPair').textContent = 'XAU / USD';
+      document.getElementById('displayPair').textContent = formatDisplayPair('METAL', currentSymbol);
       document.getElementById('marketTypeTag').textContent = sym;
       document.getElementById('connInfo').innerHTML = '<span class="warn">Menghubungkan ke wss://ws.finnhub.io ...</span>';
       logFeed(`Connecting Finnhub ${sym}`);
@@ -1792,7 +1898,6 @@
         document.getElementById('feedBadge').textContent = '● FINNHUB LIVE 1S';
         document.getElementById('connInfo').innerHTML = '<span class="ok">✅ Connected! Menunggu tick server Finnhub...</span>';
         logFeed(`Subscribed ${sym}`);
-        fetchFinnhubHistoryForXAU(seq);
       };
       finnhubWs.onmessage = (e) => {
         if (seq !== requestSeq) return;
@@ -1810,11 +1915,13 @@
       };
       finnhubWs.onerror = () => {
         if (seq !== requestSeq) return;
+        document.getElementById('feedBadge').textContent = '● WS GAGAL (FALLBACK AKTIF)';
         document.getElementById('connInfo').innerHTML = '<span class="bad">❌ Gagal connect - cek API Key</span>';
       };
       finnhubWs.onclose = () => {
         logFeed('Finnhub WebSocket ditutup');
       };
+      return true;
     }
 
     function connectExchangeTradeStream(wsSymbol, seq) {
@@ -1849,50 +1956,8 @@
       };
     }
 
-    function startDemo() {
-      requestSeq++;
-      stopAllLiveFeeds();
-      const basePx = lastPrice > 0 ? lastPrice : 3758.35;
-      activeBucketSeconds = getActiveCountdownSeconds();
-      currentMarketType = 'METAL';
-      currentSymbol = 'XAU';
-      currentSourceLabel = 'DEMO 1S';
-      document.getElementById('displayPair').textContent = 'XAU / USD';
-      document.getElementById('marketTypeTag').textContent = 'DEMO 1S';
-      document.getElementById('feedBadge').textContent = '● DEMO 1S ACTIVE';
-      shouldResetZoomNextRender = true;
-      seedInitialCandles(basePx, Date.now(), activeBucketSeconds, 'METAL');
-      lastPrice = basePx;
-      logFeed('Mode Demo 1 Detik aktif');
-      demoTimer = setInterval(() => {
-        const nextPx = Math.max(1, lastPrice + (Math.random() - 0.48) * 1.15);
-        onTick(nextPx, Date.now(), 120);
-      }, 1000);
-    }
-
-    async function fetchLiveMarketNews(marketType) {
-      const newsListEl = document.getElementById('marketNewsList');
-      const items = marketType === 'IDX'
-        ? [{ title: 'Pasar saham Indonesia memantau pergerakan IHSG, aliran dana asing, dan kebijakan suku bunga.', source: 'IDX Macro Feed', time: 'Live' }]
-        : marketType === 'METAL'
-        ? [{ title: 'Spot Gold (XAU/USD) merespons pergerakan imbal hasil obligasi AS, DXY, dan ekspektasi kebijakan moneter.', source: 'Metals Macro Feed', time: 'Live' }]
-        : marketType === 'CRYPTO'
-        ? [{ title: 'Pasar aset kripto memantau likuiditas spot, aliran dana institusional, dan volatilitas intraday.', source: 'Crypto Market Feed', time: 'Live' }]
-        : [{ title: 'Pasar global memantau arah suku bunga, data makroekonomi, dan likuiditas aset berisiko.', source: 'Global Macro Feed', time: 'Live' }];
-
-      latestHeadlines = items;
-      newsListEl.innerHTML = items.map(h => `
-        <div class="news-item">
-          <div>${h.title}</div>
-          <div class="news-meta"><span>${h.source}</span><span>${h.time}</span></div>
-        </div>
-      `).join('');
-
-      document.getElementById('newsSentimentVal').innerHTML = 'Netral / Mixed <span class="sig-pill sig-wait">NEUTRAL</span>';
-    }
-
-    function getFallbackPriceForSymbol(marketType, symbol) {
-      if (lastPrice > 0) return lastPrice;
+    // #6: Reset basePx di startDemo() sesuai simbol saat ini
+    function getBasePriceForSymbol(marketType, symbol) {
       if (marketType === 'METAL') return symbol === 'XAG' ? 31.5 : 3758.35;
       if (marketType === 'CRYPTO') {
         if (symbol.startsWith('BTC')) return 96500;
@@ -1908,7 +1973,92 @@
       if (symbol === 'BBCA') return 10200;
       if (symbol === 'BBRI') return 4450;
       if (symbol === 'BMRI') return 6350;
+      if (symbol.includes('JKSE')) return 7350;
       return 100;
+    }
+
+    function startDemo() {
+      requestSeq++;
+      stopAllLiveFeeds();
+      const basePx = getBasePriceForSymbol(currentMarketType, currentSymbol);
+      activeBucketSeconds = getSyncedStepSeconds();
+      currentSourceLabel = `DEMO 1S (${currentSymbol})`;
+      document.getElementById('displayPair').textContent = formatDisplayPair(currentMarketType, currentSymbol);
+      document.getElementById('marketTypeTag').textContent = `DEMO ${currentMarketType}`;
+      document.getElementById('feedBadge').textContent = '● DEMO 1S ACTIVE';
+      shouldResetZoomNextRender = true;
+      seedInitialCandles(basePx, Date.now(), activeBucketSeconds, currentMarketType);
+      lastPrice = basePx;
+      livePriceEl.textContent = formatPricePrefix(basePx, currentMarketType);
+      logFeed(`Mode Demo 1 Detik aktif untuk ${currentSymbol} (base ${formatPricePrefix(basePx, currentMarketType)})`);
+      demoTimer = setInterval(() => {
+        const volStep = currentMarketType === 'IDX'
+          ? Math.max(5, Math.round(lastPrice * 0.0006))
+          : Math.max(0.01, lastPrice * 0.00025);
+        const nextPx = Math.max(
+          currentMarketType === 'IDX' ? 25 : 0.01,
+          lastPrice + (Math.random() - 0.48) * volStep * 2
+        );
+        onTick(nextPx, Date.now(), 120);
+      }, 1000);
+    }
+
+    // #9: Berita pasar US / IDX / METAL / CRYPTO via Finnhub /api/v1/news bila tersedia + fallback relevan
+    async function fetchLiveMarketNews(marketType, symbol = '') {
+      const newsListEl = document.getElementById('marketNewsList');
+      const sourceLabelEl = document.getElementById('newsSourceLabel');
+      const key = getSavedFinnhubKey();
+
+      const fallbackMap = {
+        IDX: [
+          { title: `Saham ${symbol || 'IDX'} & IHSG memantau arus dana asing, nilai tukar Rupiah, dan kebijakan BI Rate.`, source: 'IDX Macro Feed', time: 'Live' }
+        ],
+        METAL: [
+          { title: `Logam mulia (${symbol || 'XAU'}) merespons yield US Treasury 10Y, indeks DXY, dan ekspektasi suku bunga global.`, source: 'Metals Macro Feed', time: 'Live' }
+        ],
+        CRYPTO: [
+          { title: `Pasar kripto (${symbol || 'CRYPTO'}) memantau aliran likuiditas spot, ETF/institusional, dan volatilitas intraday.`, source: 'Crypto Market Feed', time: 'Live' }
+        ],
+        US: [
+          { title: `Pasar saham AS (${symbol || 'US'}) memantau rilis data tenaga kerja, inflasi, dan panduan kinerja emiten.`, source: 'US Macro Feed', time: 'Live' }
+        ]
+      };
+
+      let items = fallbackMap[marketType] || fallbackMap.US;
+      sourceLabelEl.textContent = 'Macro Feed';
+
+      if (key && (marketType === 'US' || marketType === 'CRYPTO' || marketType === 'METAL')) {
+        const fhCat = marketType === 'CRYPTO' ? 'crypto' : marketType === 'METAL' ? 'forex' : 'general';
+        try {
+          const res = await fetch(`https://finnhub.io/api/v1/news?category=${encodeURIComponent(fhCat)}&token=${encodeURIComponent(key)}`);
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            items = data.slice(0, 5).map(n => ({
+              title: n.headline || 'Pembaruan berita pasar',
+              source: n.source || 'Finnhub News',
+              time: n.datetime ? formatClockWIB(Number(n.datetime)) + ' WIB' : 'Live'
+            }));
+            sourceLabelEl.textContent = `Finnhub ${fhCat.toUpperCase()}`;
+          }
+        } catch (_) {}
+      }
+
+      latestHeadlines = items;
+      newsListEl.innerHTML = items.map(h => `
+        <div class="news-item">
+          <div>${h.title}</div>
+          <div class="news-meta"><span>${h.source}</span><span>${h.time}</span></div>
+        </div>
+      `).join('');
+
+      document.getElementById('newsSentimentVal').innerHTML = 'Netral / Mixed <span class="sig-pill sig-wait">NEUTRAL</span>';
+    }
+
+    function detectMarketTypeAuto(cleanSym) {
+      if (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(cleanSym)) return 'METAL';
+      if (IDX_TICKERS.includes(cleanSym) || cleanSym.endsWith('.JK')) return 'IDX';
+      if (cleanSym.endsWith('USDT') || ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE'].includes(cleanSym)) return 'CRYPTO';
+      return 'US';
     }
 
     async function runFullAnalysis(resetZoom = false) {
@@ -1923,16 +2073,10 @@
       let symbol = currentSymbol;
 
       if (rawSearch) {
-        const clean = rawSearch.toUpperCase().replace(/[^A-Z0-9^]/g, '');
+        const clean = rawSearch.toUpperCase().replace(/[^A-Z0-9^._]/g, '');
         if (clean) {
           symbol = clean;
-          marketType = forcedCat === 'AUTO'
-            ? (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(clean)
-              ? 'METAL'
-              : clean.endsWith('USDT') || ['BTC', 'ETH', 'SOL', 'BNB'].includes(clean)
-              ? 'CRYPTO'
-              : 'US')
-            : forcedCat;
+          marketType = forcedCat === 'AUTO' ? detectMarketTypeAuto(clean) : forcedCat;
         }
       } else {
         const [selCat, selSym] = symbolSelect.value.split(':');
@@ -1941,7 +2085,7 @@
       }
 
       stopAllLiveFeeds();
-      const prevPx = lastPrice;
+      activeSignalState.key = '';
       currentCandles = [];
       candleSeries.setData([]);
       lastPrice = 0;
@@ -1950,17 +2094,17 @@
 
       currentMarketType = marketType;
       currentSymbol = symbol;
-      document.getElementById('displayPair').textContent = marketType === 'CRYPTO'
-        ? symbol.replace('USDT', '/USDT')
-        : `${symbol} / USD`;
+      document.getElementById('displayPair').textContent = formatDisplayPair(marketType, symbol);
       document.getElementById('marketTypeTag').textContent = marketType;
 
       const nowMs = Date.now();
+      const tfSec = getIntervalSeconds(intervalSelect.value);
+      activeBucketSeconds = tfSec;
+      customIntervalSecInput.value = tfSec;
 
       if (marketType === 'CRYPTO') {
         const cSym = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
         currentSymbol = cSym;
-        activeBucketSeconds = getIntervalSeconds(intervalSelect.value);
         currentSourceLabel = `${cSym} @TRADE`;
         document.getElementById('feedBadge').textContent = `● ${cSym} LOADING...`;
 
@@ -1982,6 +2126,7 @@
             chart.priceScale('right').applyOptions({ autoScale: true });
             lastPrice = currentCandles[currentCandles.length - 1].close;
             livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
+            // #8: Satu kali pemanggilan renderHeavyIndicators pada jalur CRYPTO
             renderHeavyIndicators(currentCandles, marketType, cSym, intervalSelect.value, currentSourceLabel);
             if (shouldResetZoomNextRender) {
               chart.timeScale().fitContent();
@@ -1995,7 +2140,7 @@
         }
 
         if (seq === requestSeq && !loadedFromApi) {
-          const fbPx = prevPx > 0 ? prevPx : getFallbackPriceForSymbol('CRYPTO', cSym);
+          const fbPx = getBasePriceForSymbol('CRYPTO', cSym);
           seedInitialCandles(fbPx, nowMs, activeBucketSeconds, 'CRYPTO');
           lastPrice = fbPx;
           livePriceEl.textContent = formatPricePrefix(fbPx, 'CRYPTO');
@@ -2005,25 +2150,28 @@
           connectExchangeTradeStream(cSym, seq);
         }
       } else if (marketType === 'METAL') {
-        activeBucketSeconds = getActiveCountdownSeconds();
-        currentSourceLabel = `${symbol} LIVE 1S`;
-        const ok = await fetchFinnhubHistoryForXAU(seq);
+        currentSourceLabel = `${symbol} SPOT`;
+        const ok = await fetchMetalsHistoryProvider(seq, symbol);
         if (seq === requestSeq && !ok) {
-          const fbPx = prevPx > 0 ? prevPx : getFallbackPriceForSymbol('METAL', symbol);
+          const fbPx = getBasePriceForSymbol('METAL', symbol);
           seedInitialCandles(fbPx, nowMs, activeBucketSeconds, 'METAL');
           lastPrice = fbPx;
           livePriceEl.textContent = formatPricePrefix(fbPx, 'METAL');
         }
+        // #1: Auto-connect WS Finnhub untuk METAL jika API key tersedia
+        if (seq === requestSeq) {
+          connectFinnhub(true);
+        }
       } else {
-        activeBucketSeconds = getActiveCountdownSeconds();
-        const fallbackPx = prevPx > 0 ? prevPx : getFallbackPriceForSymbol(marketType, symbol);
-        currentSourceLabel = `${symbol} SEED`;
+        const fallbackPx = getBasePriceForSymbol(marketType, symbol);
+        currentSourceLabel = `${symbol} SIMULASI`;
+        document.getElementById('feedBadge').textContent = `● ${marketType} FEED`;
         seedInitialCandles(fallbackPx, nowMs, activeBucketSeconds, marketType);
         lastPrice = fallbackPx;
         livePriceEl.textContent = formatPricePrefix(fallbackPx, marketType);
       }
 
-      fetchLiveMarketNews(marketType);
+      fetchLiveMarketNews(marketType, symbol);
       document.getElementById('lastUpdated').textContent = `Update: ${formatClockWIB(Math.floor(Date.now() / 1000))} WIB`;
     }
 
@@ -2053,7 +2201,7 @@
       const v = parseInt(customIntervalSecInput.value, 10);
       const clamped = Number.isFinite(v) ? Math.min(86400, Math.max(5, v)) : getIntervalSeconds(intervalSelect.value);
       customIntervalSecInput.value = clamped;
-      if (currentMarketType !== 'CRYPTO') activeBucketSeconds = clamped;
+      activeBucketSeconds = clamped;
       lastCandleBucket = null;
       lastCountdownPeriod = null;
     });
@@ -2067,16 +2215,19 @@
     });
 
     document.getElementById('modeSelect').addEventListener('change', () => {
+      activeSignalState.key = '';
       if (latestContext) applySignalBaselineToUI(latestContext);
     });
 
     const initialKey = getSavedFinnhubKey();
-    if (initialKey) {
-      apiKeyInput.value = initialKey;
-    }
+    if (initialKey) apiKeyInput.value = initialKey;
 
-    customIntervalSecInput.value = getIntervalSeconds(intervalSelect.value);
-    activeBucketSeconds = getIntervalSeconds(intervalSelect.value);
+    const initialTdKey = getSavedTwelveDataKey();
+    if (initialTdKey) twelveDataKeyInput.value = initialTdKey;
+
+    const initTfSec = getIntervalSeconds(intervalSelect.value);
+    customIntervalSecInput.value = initTfSec;
+    activeBucketSeconds = initTfSec;
     applyIndicatorVisibility();
     runFullAnalysis(true);
     const loop1sId = setInterval(tickOneSecondLoop, 1000);
