@@ -946,13 +946,9 @@
     let activeExchangeStream = '';
     let cryptoPollTimer = null;
     let publicMarketRefreshTimer = null;
-    let publicQuoteRefreshTimer = null;
     let publicMarketRefreshInFlight = false;
-    let publicQuoteRefreshInFlight = false;
     let publicMarketRefreshRequestSeq = null;
     let publicMarketPollMode = false;
-    let lastProcessedPublicQuoteTimestamp = 0;
-    let lastProcessedPublicQuotePrice = null;
     let lastPublicQuotePrice = null;
     let previousPublicQuotePrice = null;
     let demoTimer = null;
@@ -1375,140 +1371,44 @@
       return (sym || 'BTC').toUpperCase().replace(/USDT$/, '').replace(/USD$/, '');
     }
 
-    async function fetchPublicYahooHistory(seq, marketType, symbol, isRefresh = false) {
-      if (publicMarketRefreshInFlight && publicMarketRefreshRequestSeq === seq) return false;
-      publicMarketRefreshInFlight = true;
-      publicMarketRefreshRequestSeq = seq;
-      try {
-        const params = new URLSearchParams({ market: marketType, symbol, interval: intervalSelect.value });
-        const response = await fetch('/api/market-history?' + params.toString(), { cache: 'no-store' });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || ('Twelve Data HTTP ' + response.status));
-        if (seq !== requestSeq) return false;
+    async function fetchPublicYahooHistory(seq,marketType,symbol,isRefresh=false){
+      if(publicMarketRefreshInFlight&&publicMarketRefreshRequestSeq===seq)return false;
+      publicMarketRefreshInFlight=true;publicMarketRefreshRequestSeq=seq;
+      try{
+        const params=new URLSearchParams({market:marketType,symbol,interval:intervalSelect.value});
+        const response=await fetch('/api/market-history?'+params.toString(),{cache:'no-store'}),payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||('Twelve Data HTTP '+response.status));
+        if(seq!==requestSeq)return false;
         if (payload.provider !== 'Twelve Data') throw new Error('Respons histori tidak terverifikasi sebagai Twelve Data.');
-
-        const normalized = normalizeCandleSeries(Array.isArray(payload.candles) ? payload.candles : []);
-        if (!normalized.length) throw new Error('Twelve Data tidak mengirim candle OHLC valid.');
-        const visibleRange = isRefresh ? chart.timeScale().getVisibleLogicalRange() : null;
-
-        currentCandles = normalized;
-        candleSeries.setData(currentCandles);
-        chart.priceScale('right').applyOptions({ autoScale: true });
-        const lastCandle = currentCandles[currentCandles.length - 1];
-        lastPrice = lastCandle.close;
-        livePriceEl.textContent = formatPricePrefix(lastCandle.close, marketType);
-        currentSourceLabel = 'TWELVE DATA OHLC + QUOTE SNAPSHOT';
-        publicMarketPollMode = true;
-        document.getElementById('feedBadge').textContent = '● TWELVE DATA • SNAPSHOT';
-        document.getElementById('lastUpdated').textContent = 'Histori diterima: ' + formatClockWIB(Math.floor(Date.now() / 1000)) + ' WIB';
-        document.getElementById('lastTick').textContent = 'Menunggu timestamp quote';
-        document.getElementById('latency').textContent = 'MENUNGGU QUOTE';
-        document.getElementById('latency').className = 'warn';
-        document.getElementById('connInfo').textContent = 'Candle OHLC berasal dari Twelve Data. Quote diperiksa terpisah setiap 15 detik melalui REST snapshot; ini bukan streaming tick 1 detik.';
-        renderHeavyIndicators(currentCandles, marketType, symbol, intervalSelect.value, currentSourceLabel);
-
-        if (!isRefresh || !visibleRange) {
-          chart.timeScale().fitContent();
-          macdChart.timeScale().fitContent();
-          shouldResetZoomNextRender = false;
-          logFeed('Twelve Data ' + payload.ticker + ': ' + currentCandles.length + ' candle OHLC asli dimuat.');
-        } else {
-          try { chart.timeScale().setVisibleLogicalRange(visibleRange); } catch (_) {}
-        }
-
-        if (!isRefresh) {
-          if (!publicMarketRefreshTimer) {
-            publicMarketRefreshTimer = setInterval(() => fetchPublicYahooHistory(seq, marketType, symbol, true), 60000);
-          }
-          if (!publicQuoteRefreshTimer) {
-            publicQuoteRefreshTimer = setInterval(() => fetchPublicMarketQuote(seq, marketType, symbol), 15000);
-          }
-          await fetchPublicMarketQuote(seq, marketType, symbol);
-        }
+        const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
+        if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
+        const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
+        currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
+        const lastCandle=currentCandles[currentCandles.length-1];
+        let quotePrice=lastCandle.close,quoteTime=null,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
+        try{
+          const qp=new URLSearchParams({market:marketType,symbol}),qr=await fetch('/api/market-quote?'+qp.toString(),{cache:'no-store'}),qd=await qr.json().catch(()=>({}));
+          if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||null;quoteFetchedAt=qd.fetchedAt||null;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
+          else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
+        }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
+        lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
+        document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
+        document.getElementById('latency').textContent=quoteAvailable?quoteSource:'Close candle Twelve Data';
+        document.getElementById('latency').className=quoteAvailable?'ok':'warn';
+        document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
+        currentSourceLabel='TWELVE DATA OHLC + '+(quoteAvailable?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
+        publicMarketPollMode=true;
+        document.getElementById('feedBadge').textContent=quoteAvailable?'● TWELVE DATA + '+quoteSource.toUpperCase():'● TWELVE DATA OHLC • CLOSE';
+        document.getElementById('connInfo').textContent=quoteAvailable?'Histori candle dan quote berasal dari Twelve Data. Timestamp server ditampilkan hanya jika provider mengirimkannya. Poll aplikasi setiap 30 detik; bukan streaming tick 1 detik.':'Histori dan harga close berasal dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
+        renderHeavyIndicators(currentCandles,marketType,symbol,intervalSelect.value,currentSourceLabel);
+        if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed('Twelve Data '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dimuat.');}
+        else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
+        if(Number.isFinite(Number(quoteChange))){const el=document.getElementById('change');el.textContent=(Number(quoteChange)>=0?'▲ ':'▼ ')+Math.abs(Number(quoteChange)).toFixed(2)+(Number.isFinite(Number(quotePercent))?' ('+Number(quotePercent).toFixed(2)+'%)':'');el.className=Number(quoteChange)>=0?'ok':'bad';}
+        if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
         return true;
-      } catch (error) {
-        if (seq === requestSeq) {
-          if (!isRefresh) {
-            seedInitialCandles();
-            document.getElementById('feedBadge').textContent = '● DATA TIDAK TERSEDIA';
-            document.getElementById('connInfo').textContent = 'Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';
-            logFeed('Twelve Data gagal untuk ' + symbol + ': ' + (error.message || 'request gagal'));
-          } else {
-            logFeed('Refresh histori gagal; data terakhir tidak dianggap live.');
-            document.getElementById('latency').textContent = 'HISTORI STALE';
-            document.getElementById('latency').className = 'bad';
-          }
-        }
-        return false;
-      } finally {
-        if (publicMarketRefreshRequestSeq === seq) {
-          publicMarketRefreshInFlight = false;
-          publicMarketRefreshRequestSeq = null;
-        }
-      }
+      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Refresh Twelve Data gagal; data terakhir ditandai stale dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';}}return false;}
+      finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
-
-    async function fetchPublicMarketQuote(seq, marketType, symbol) {
-      if (publicQuoteRefreshInFlight || seq !== requestSeq) return false;
-      publicQuoteRefreshInFlight = true;
-      try {
-        const params = new URLSearchParams({ market: marketType, symbol });
-        const response = await fetch('/api/market-quote?' + params.toString(), { cache: 'no-store' });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !Number.isFinite(Number(data.price)) || Number(data.price) <= 0) {
-          throw new Error(data.error || ('Quote HTTP ' + response.status));
-        }
-        if (seq !== requestSeq) return false;
-
-        const price = Number(data.price);
-        const sourceTime = Number(data.timestamp) || null;
-        const sourceAgeMs = sourceTime ? Math.max(0, Date.now() - sourceTime * 1000) : null;
-        const receivedAt = data.receivedAt || data.fetchedAt || new Date().toISOString();
-
-        lastPublicQuotePrice = price;
-        livePriceEl.textContent = formatPricePrefix(price, marketType);
-        document.getElementById('lastTick').textContent = sourceTime ? formatClockWIB(sourceTime) + ' WIB' : 'Timestamp provider tidak tersedia';
-        document.getElementById('lastUpdated').textContent = 'Quote diterima: ' + new Date(receivedAt).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false }) + ' WIB';
-
-        if (sourceAgeMs !== null) {
-          const ageSeconds = sourceAgeMs / 1000;
-          document.getElementById('latency').textContent = ageSeconds.toFixed(1) + 's';
-          document.getElementById('latency').className = ageSeconds <= 5 ? 'ok' : ageSeconds <= 30 ? 'warn' : 'bad';
-          document.getElementById('feedBadge').textContent = ageSeconds <= 30 ? '● QUOTE SNAPSHOT' : '● QUOTE DELAYED';
-          if (ageSeconds <= 60 && (sourceTime > lastProcessedPublicQuoteTimestamp || price !== lastProcessedPublicQuotePrice)) {
-            onTick(price, sourceTime * 1000, 0);
-            lastProcessedPublicQuoteTimestamp = Math.max(lastProcessedPublicQuoteTimestamp, sourceTime);
-            lastProcessedPublicQuotePrice = price;
-          }
-        } else {
-          document.getElementById('latency').textContent = 'TS N/A';
-          document.getElementById('latency').className = 'bad';
-          document.getElementById('feedBadge').textContent = '● QUOTE TANPA TIMESTAMP';
-        }
-
-        const bid = Number(data.bid);
-        const ask = Number(data.ask);
-        const spreadText = Number.isFinite(bid) && bid > 0 && Number.isFinite(ask) && ask >= bid
-          ? ' • Bid ' + bid.toFixed(2) + ' / Ask ' + ask.toFixed(2) + ' / Spread ' + (ask - bid).toFixed(2)
-          : '';
-        document.getElementById('connInfo').textContent =
-          'Twelve Data REST quote snapshot • cek tiap 15 detik • bukan tick stream.' +
-          (sourceAgeMs !== null ? ' Umur data sumber ' + (sourceAgeMs / 1000).toFixed(1) + ' detik.' : ' Timestamp sumber tidak tersedia.') +
-          spreadText;
-        return true;
-      } catch (error) {
-        if (seq === requestSeq) {
-          document.getElementById('feedBadge').textContent = '● QUOTE STALE / OFFLINE';
-          document.getElementById('latency').textContent = 'QUOTE STALE';
-          document.getElementById('latency').className = 'bad';
-          logFeed('Quote Twelve Data tidak diperbarui: ' + (error.message || 'request gagal'));
-        }
-        return false;
-      } finally {
-        publicQuoteRefreshInFlight = false;
-      }
-    }
-
     function renderTechnicalCommentary(ctx) {
       const el=document.getElementById('aiReasoningText');if(!el||!ctx)return;
       const trend=ctx.currentPrice>ctx.ema200?'Harga di atas EMA200':ctx.currentPrice<ctx.ema200?'Harga di bawah EMA200':'Harga dekat EMA200';
@@ -1840,7 +1740,7 @@
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
       const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
 
-      tickRateBadgeEl.textContent = publicMarketPollMode ? 'REST SNAPSHOT 15s' : 'NO LIVE TICK';
+      tickRateBadgeEl.textContent = publicMarketPollMode ? 'POLL 30s' : 'NO LIVE TICK';
       tickCountThisSec = 0;
 
       document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
@@ -1890,11 +1790,6 @@
       activeExchangeStream = '';
       if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
       if (publicMarketRefreshTimer) { clearInterval(publicMarketRefreshTimer); publicMarketRefreshTimer = null; }
-      if (publicQuoteRefreshTimer) { clearInterval(publicQuoteRefreshTimer); publicQuoteRefreshTimer = null; }
-      publicMarketRefreshInFlight = false;
-      publicQuoteRefreshInFlight = false;
-      lastProcessedPublicQuoteTimestamp = 0;
-      lastProcessedPublicQuotePrice = null;
       publicMarketPollMode = false;
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
@@ -1988,7 +1883,7 @@
       if(raw){const clean=raw.toUpperCase().replace(/[^A-Z0-9^._]/g,'');if(clean){symbol=clean;market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;}}
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
-      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;lastProcessedPublicQuoteTimestamp=0;lastProcessedPublicQuotePrice=null;loggedHistoryStatusFor='';
+      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
       document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN MARKET DATA';
