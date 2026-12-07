@@ -1,5 +1,6 @@
 const MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
 const MAX_BODY_BYTES = 12000;
+const recentRequests = new Map();
 
 function json(res, status, payload) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -26,6 +27,24 @@ module.exports = async function handler(req, res) {
     return json(res, 503, {
       error: "AI belum dikonfigurasi. Tambahkan GEMINI_API_KEY pada environment server."
     });
+  }
+
+  // Best-effort per-instance protection against accidental public endpoint abuse.
+  const forwardedFor = req.headers["x-forwarded-for"];
+  const clientIp = String(Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor || req.socket && req.socket.remoteAddress || "unknown")
+    .split(",")[0].trim();
+  const now = Date.now();
+  const previousRequest = recentRequests.get(clientIp);
+  if (previousRequest && now - previousRequest < 20000) {
+    res.setHeader("Retry-After", "20");
+    return json(res, 429, { error: "Terlalu cepat. Tunggu sebentar sebelum meminta analisis AI berikutnya." });
+  }
+  recentRequests.set(clientIp, now);
+  if (recentRequests.size > 3000) {
+    for (const [ip, timestamp] of recentRequests) {
+      if (now - timestamp > 120000) recentRequests.delete(ip);
+      if (recentRequests.size <= 2500) break;
+    }
   }
 
   let body = req.body;
@@ -106,7 +125,7 @@ module.exports = async function handler(req, res) {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.2,
-            maxOutputTokens: 650,
+            maxOutputTokens: 450,
             responseMimeType: "application/json",
             responseSchema: {
               type: "OBJECT",
