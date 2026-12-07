@@ -1487,6 +1487,8 @@
     async function fetchMetalsHistoryProvider(seq,symbol='XAU'){return fetchPublicYahooHistory(seq,'METAL',symbol);}
 
         let aiRequestInFlight = false;
+    let latestAICommentary = '';
+    let latestAICommentaryKey = '';
     let lastAIRequestAt = 0;
     let lastAIRequestKey = '';
     let aiRequestSerial = 0;
@@ -1500,6 +1502,7 @@
       aiRequestInFlight = true;
       lastAIRequestAt = now;
       lastAIRequestKey = key;
+      if (latestAICommentaryKey !== key) { latestAICommentary = ''; latestAICommentaryKey = ''; }
       const serial = ++aiRequestSerial;
       const pressure = computeBuySellPressure(ctx);
       const snapshot = {
@@ -1571,13 +1574,19 @@
           'Kualitas data: ' + a.dataQuality,
           'Catatan: analisis berbasis snapshot data, bukan instruksi transaksi atau jaminan hasil.'
         ].join('\\n');
+        latestAICommentary = aiEl.textContent;
+        latestAICommentaryKey = key;
         renderNewsContextCommentary();
         logFeed('Analisis Gemini selesai untuk ' + ctx.symbol + ' (' + ctx.interval + '), bias ' + biasLabel + '.');
       } catch (error) {
         if (serial === aiRequestSerial) {
           const message = String(error.message || 'AI tidak tersedia').slice(0, 180);
-          if (aiEl) aiEl.textContent = 'AI API belum tersedia: ' + message +
-            '\\nIndikator teknikal lokal tetap dihitung dari data pasar yang diterima. Tidak ada analisis AI yang dikarang.';
+          if (aiEl) {
+            aiEl.textContent = 'AI API belum tersedia: ' + message +
+              '\\nIndikator teknikal lokal tetap dihitung dari data pasar yang diterima. Tidak ada analisis AI yang dikarang.';
+            latestAICommentary = aiEl.textContent;
+            latestAICommentaryKey = key;
+          }
           logFeed('Analisis Gemini gagal: ' + message);
         }
       } finally {
@@ -1807,6 +1816,10 @@
 
       document.getElementById('aiReasoningText').textContent =
         `${ctx.symbol} (${ctx.interval.toUpperCase()}) Last ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} (Entry ${formatPricePrefix(entry, ctx.marketType)}) • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Indikator berfungsi membantu + do your research on your self.`;
+      const aiKey = [ctx.marketType, ctx.symbol, ctx.interval].join(':');
+      if (latestAICommentaryKey === aiKey && latestAICommentary) {
+        document.getElementById('aiReasoningText').textContent = latestAICommentary;
+      }
       renderNewsContextCommentary();
     }
 
