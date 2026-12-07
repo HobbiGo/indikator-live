@@ -773,6 +773,9 @@
           <button type="button" class="ind-toggle-btn active" data-layer="macd" onclick="toggleIndicatorLayer('macd')">
             <i class="dot" style="background:#14B8A6"></i> MACD Panel
           </button>
+          <button type="button" class="ind-toggle-btn active" data-layer="ao" onclick="toggleIndicatorLayer('ao')">
+            <i class="dot" style="background:#A78BFA"></i> AO Panel
+          </button>
         </div>
 
         <div class="candle-live-strip">
@@ -800,6 +803,13 @@
             <span id="macdSubSummary" style="font-family:monospace;color:var(--cyan);">--</span>
           </div>
           <div id="macd-container"></div>
+        </div>
+        <div id="ao-section" style="margin-top:12px;">
+          <div class="macd-header">
+            <span>AO — Awesome Oscillator (SMA 5 − SMA 34, Median Price)</span>
+            <span id="aoSummary" style="font-family:monospace;color:var(--cyan);">Menunggu 34 candle</span>
+          </div>
+          <div id="ao-container" style="height:120px;"></div>
         </div>
 
         <div class="pressure-box">
@@ -900,6 +910,7 @@
           <div class="ind-row"><span>EMA 20 / 50 / 200 Bias</span><strong id="emaVal">--</strong></div>
           <div class="ind-row"><span>RSI (14) Momentum</span><strong id="rsiVal">--</strong></div>
           <div class="ind-row"><span>MACD (12, 26, 9)</span><strong id="macdVal">--</strong></div>
+          <div class="ind-row"><span>AO (5, 34)</span><strong id="aoVal">--</strong></div>
           <div class="ind-row"><span>Volume Relatif (20)</span><strong id="volVal">--</strong></div>
           <div class="ind-row"><span>Support / Resistance</span><strong id="srVal">--</strong></div>
           <div class="ind-row"><span>Market News Sentiment</span><strong id="newsSentimentVal" style="color:var(--cyan)">--</strong></div>
@@ -934,16 +945,10 @@
 
     const INDICATOR_REFRESH_MS = 1000;
 
-    const indicatorState = {
-      ema20: true,
-      ema50: true,
-      ema200: true,
-      sr: true,
-      markers: true,
-      macd: true
-    };
+    const indicatorState = { ema20:true, ema50:true, ema200:true, sr:true, markers:true, macd:true, ao:true };
 
     let currentCandles = [];
+    let lastAcceptedTradeTsMs = 0;
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
     let currentSourceLabel = 'REAL-TIME 1S';
@@ -1108,11 +1113,13 @@
           volume: Number.isFinite(Number(item.volume)) ? Number(item.volume) : 0
         });
       }
-      return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-240);
+      return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-500);
     }
 
     const chartContainer = document.getElementById('chart-container');
     const macdContainer = document.getElementById('macd-container');
+    const aoContainer = document.getElementById('ao-container');
+    const aoSection = document.getElementById('ao-section');
     const macdSection = document.getElementById('macd-section');
     const dprScale = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
 
@@ -1137,6 +1144,14 @@
       rightPriceScale: { borderColor: '#24344D', autoScale: true },
       timeScale: { borderColor: '#24344D', timeVisible: true, secondsVisible: false }
     });
+    const aoChart = LightweightCharts.createChart(aoContainer, {
+      width: Math.max(280, aoContainer.clientWidth || 720), height: 120, devicePixelRatio: dprScale,
+      layout: { background: { type: 'solid', color: '#0B1324' }, textColor: '#CBD5E1', fontSize: 10 },
+      grid: { vertLines: { color: '#172238' }, horzLines: { color: '#172238' } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: '#24344D', autoScale: true },
+      timeScale: { borderColor: '#24344D', timeVisible: true, secondsVisible: false }
+    });
 
     const candleSeries = chart.addCandlestickSeries({
       upColor: '#10B981', downColor: '#F43F5E',
@@ -1151,6 +1166,7 @@
     const macdHistSeries = macdChart.addHistogramSeries({ priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
     const macdLineSeries = macdChart.addLineSeries({ color: '#38BDF8', lineWidth: 2, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
     const macdSignalSeries = macdChart.addLineSeries({ color: '#F59E0B', lineWidth: 2, priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
+    const aoSeries = aoChart.addHistogramSeries({ priceFormat: { type: 'price', precision: 4, minMove: 0.0001 } });
 
     let resistanceLine = null;
     let supportLine = null;
@@ -1180,6 +1196,7 @@
       candleSeries.setMarkers(indicatorState.markers ? cachedMarkers : []);
       applySupportResistanceLines();
       macdSection.classList.toggle('hidden', !indicatorState.macd);
+      aoSection.classList.toggle('hidden', !indicatorState.ao);
       document.querySelectorAll('.ind-toggle-btn[data-layer]').forEach(btn => {
         const layer = btn.getAttribute('data-layer');
         const active = Boolean(indicatorState[layer]);
@@ -1201,6 +1218,7 @@
       const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
       chart.applyOptions({ width: wMain, devicePixelRatio: ratio });
       if (indicatorState.macd) macdChart.applyOptions({ width: wMacd, devicePixelRatio: ratio });
+      if (indicatorState.ao) aoChart.applyOptions({ width: Math.max(280, aoContainer.clientWidth || 720), devicePixelRatio: ratio });
     }
 
     window.addEventListener('resize', syncChartDimensions);
@@ -1232,6 +1250,18 @@
       const lastIdx = closes.length - 1;
       return { macdLine, signalLine, histogram,
         lastMacd: macdLine[lastIdx], lastSignal: signalLine[lastIdx], lastHist: histogram[lastIdx] };
+    }
+
+    function calculateAO(candles, fastPeriod = 5, slowPeriod = 34) {
+      const median = candles.map(c => (c.high + c.low) / 2);
+      const out = median.map(() => null);
+      for (let i = slowPeriod - 1; i < median.length; i++) {
+        let fast = 0, slow = 0;
+        for (let j = i - fastPeriod + 1; j <= i; j++) fast += median[j];
+        for (let j = i - slowPeriod + 1; j <= i; j++) slow += median[j];
+        out[i] = fast / fastPeriod - slow / slowPeriod;
+      }
+      return out;
     }
 
     function calculateRSI(closes, period = 14) {
