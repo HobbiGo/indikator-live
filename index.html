@@ -1342,9 +1342,9 @@
         // Confirmation is only known after lookback bars; mark the confirmation bar to avoid backpainting.
         const confirmedAt = candles[i + lookback].time;
         if (lowOk && hVal >= -0.05) {
-          markers.push({ time: confirmedAt, position: 'belowBar', color: '#10B981', shape: 'arrowUp', text: 'Pivot confirmed' });
+          markers.push({ time: confirmedAt, position: 'belowBar', color: '#10B981', shape: 'arrowUp', text: 'Pivot Low confirmed' });
         } else if (highOk && hVal <= 0.05) {
-          markers.push({ time: confirmedAt, position: 'aboveBar', color: '#F43F5E', shape: 'arrowDown', text: 'Pivot confirmed' });
+          markers.push({ time: confirmedAt, position: 'aboveBar', color: '#F43F5E', shape: 'arrowDown', text: 'Pivot High confirmed' });
         }
       }
       return markers.slice(-16);
@@ -1440,7 +1440,7 @@
         const tdInterval = tdIntervalMap[intervalSelect.value] || '1min';
         const pairSym = symbol === 'XAG' ? 'XAG/USD' : 'XAU/USD';
         try {
-          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pairSym)}&interval=${encodeURIComponent(tdInterval)}&outputsize=500&apikey=${encodeURIComponent(tdKey)}`;
+          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pairSym)}&interval=${encodeURIComponent(tdInterval)}&outputsize=500&timezone=UTC&apikey=${encodeURIComponent(tdKey)}`;
           const res = await fetch(url);
           const d = await res.json();
           if (seq !== requestSeq || currentMarketType !== 'METAL') return false;
@@ -1513,10 +1513,8 @@
       ema200Series.setData(indicatorState.ema200 ? lineData(ema200Arr) : []);
       aoSeries.setData(indicatorState.ao ? candles.map((c,i)=>({
         time:c.time, value:aoArr[i],
-        color: !Number.isFinite(aoArr[i]) ? '#64748B' :
-          aoArr[i] >= 0
-            ? (i > 0 && Number.isFinite(aoArr[i-1]) && aoArr[i] < aoArr[i-1] ? 'rgba(16,185,129,.55)' : 'rgba(16,185,129,.95)')
-            : (i > 0 && Number.isFinite(aoArr[i-1]) && aoArr[i] > aoArr[i-1] ? 'rgba(244,63,94,.55)' : 'rgba(244,63,94,.95)')
+        color: i > 0 && Number.isFinite(aoArr[i-1]) && aoArr[i] < aoArr[i-1]
+          ? 'rgba(244,63,94,.9)' : 'rgba(16,185,129,.9)'
       })).filter(x=>Number.isFinite(x.value)) : []);
 
       const aoLast = aoArr.at(-1), aoPrev = aoArr.at(-2);
