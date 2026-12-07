@@ -955,7 +955,10 @@
     let cryptoPollTimer = null;
     let publicMarketRefreshTimer = null;
     let publicMarketRefreshInFlight = false;
+    let publicMarketRefreshRequestSeq = null;
     let publicMarketPollMode = false;
+    let lastPublicQuotePrice = null;
+    let previousPublicQuotePrice = null;
     let demoTimer = null;
 
     let lastPrice = 0;
@@ -1398,8 +1401,9 @@
       return symbol;
     }
     async function fetchPublicYahooHistory(seq,marketType,symbol,isRefresh=false){
-      if(publicMarketRefreshInFlight)return false;
+      if(publicMarketRefreshInFlight&&publicMarketRefreshRequestSeq===seq)return false;
       publicMarketRefreshInFlight=true;
+      publicMarketRefreshRequestSeq=seq;
       const tf=intervalSelect.value;
       const providerSymbol=yahooTickerFor(marketType,symbol);
       try{
@@ -1448,16 +1452,16 @@
         }else if(visibleRange){
           try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}
         }
-        const changed=quotePrice!==Number(window.__lastPublicQuotePrice);
+        const changed=quotePrice!==lastPublicQuotePrice;
         if(changed){
-          window.__lastPublicQuotePrice=quotePrice;
+          previousPublicQuotePrice=lastPublicQuotePrice;
+          lastPublicQuotePrice=quotePrice;
           const chgEl=document.getElementById('change');
-          if(Number.isFinite(Number(window.__previousPublicQuotePrice))){
-            const diff=quotePrice-Number(window.__previousPublicQuotePrice);
+          if(Number.isFinite(previousPublicQuotePrice)){
+            const diff=quotePrice-previousPublicQuotePrice;
             chgEl.textContent=(diff>=0?'▲':'▼')+' '+Math.abs(diff).toFixed(2);
             chgEl.className=diff>=0?'ok':'bad';
           }
-          window.__previousPublicQuotePrice=quotePrice;
         }
         if(!isRefresh&&!publicMarketRefreshTimer){
           publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
@@ -1467,10 +1471,16 @@
         if(seq===requestSeq){
           if(!isRefresh)logFeed('Histori publik '+symbol+' gagal: '+(error.message||'request gagal'));
           else logFeed('Pembaruan publik '+symbol+' gagal; data terakhir dipertahankan.');
+          if(!publicMarketRefreshTimer){
+            publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
+          }
         }
         return false;
       }finally{
-        publicMarketRefreshInFlight=false;
+        if(publicMarketRefreshRequestSeq===seq){
+          publicMarketRefreshInFlight=false;
+          publicMarketRefreshRequestSeq=null;
+        }
       }
     }
     async function fetchMetalsHistoryProvider(seq,symbol='XAU'){return fetchPublicYahooHistory(seq,'METAL',symbol);}
@@ -2060,7 +2070,7 @@
       const raw=(customSearchInput.value||'').trim(),forced=searchMarketType.value;let market=currentMarketType,symbol=currentSymbol;
       if(raw){const clean=raw.toUpperCase().replace(/[^A-Z0-9^._]/g,'');if(clean){symbol=clean;market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;}}
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
-      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;loggedHistoryStatusFor='';
+      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
       document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN SUMBER PUBLIK';
