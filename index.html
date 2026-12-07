@@ -1459,34 +1459,6 @@
       return null;
     }
 
-    async function fetchCryptoHistoryFallback(baseCoin, interval) {
-      let endpoint = 'histominute';
-      let aggregate = 1;
-      if (interval === '5m') { endpoint = 'histominute'; aggregate = 5; }
-      else if (interval === '15m') { endpoint = 'histominute'; aggregate = 15; }
-      else if (interval === '1h') { endpoint = 'histohour'; aggregate = 1; }
-      else if (interval === '4h') { endpoint = 'histohour'; aggregate = 4; }
-      else if (interval === '1d') { endpoint = 'histoday'; aggregate = 1; }
-
-      try {
-        const url = `https://min-api.cryptocompare.com/data/v2/${endpoint}?fsym=${encodeURIComponent(baseCoin)}&tsym=USD&limit=500&aggregate=${aggregate}`;
-        const res = await fetch(url);
-        const d = await res.json();
-        const arr = d?.Data?.Data;
-        if (Array.isArray(arr) && arr.length > 0) {
-          return normalizeCandleSeries(arr.map(item => ({
-            time: item.time,
-            open: item.open,
-            high: item.high,
-            low: item.low,
-            close: item.close,
-            volume: item.volumefrom || item.volumeto || 1
-          })));
-        }
-      } catch (_) {}
-      return [];
-    }
-
     async function fetchMetalsHistoryProvider(seq, symbol = 'XAU') {
       const tdKey = getSavedTwelveDataKey();
       const statusKey = `METALS_${symbol}_${intervalSelect.value}`;
@@ -1614,7 +1586,8 @@
       document.getElementById('volVal').textContent = ready.volume ? `${volRatio.toFixed(2)}x` : 'N/A — volume 21 candle diperlukan';
       document.getElementById('srVal').textContent = ready.sr ? `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)}` : 'N/A';
 
-      const missing = Object.keys(ready).filter(k=>!ready[k]);
+      const requiredForSignal = ['ema20','ema50','ema200','rsi','macd','ao','atr','adx','sr'];
+      const missing = requiredForSignal.filter(k=>!ready[k]);
       if (missing.length) {
         document.getElementById('aiReasoningText').textContent =
           `Data asli tersedia ${candles.length} candle. Indikator dihitung secara independen saat syarat datanya terpenuhi. Belum siap: ${missing.join(', ')}. Sinyal gabungan menunggu semua komponen wajib.`;
@@ -2070,7 +2043,11 @@ tickCount++;
       stopAllLiveFeeds();
       activeSignalState.key = '';
       currentCandles = [];
+      lastAcceptedTradeTsMs = 0;
+      latestContext = null;
       candleSeries.setData([]);
+      ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
+      macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]); aoSeries.setData([]);
       lastPrice = 0;
       tickCount = 0;
       loggedHistoryStatusFor = '';
@@ -2115,6 +2092,7 @@ tickCount++;
             if (shouldResetZoomNextRender) {
               chart.timeScale().fitContent();
               macdChart.timeScale().fitContent();
+              aoChart.timeScale().fitContent();
               shouldResetZoomNextRender = false;
             }
             loadedFromApi = true;
@@ -2124,21 +2102,10 @@ tickCount++;
         }
 
         if (seq === requestSeq && !loadedFromApi) {
-          const ccCandles = await fetchCryptoHistoryFallback(baseCoin, intervalSelect.value);
-          if (seq === requestSeq && ccCandles.length > 0) {
-            currentCandles = ccCandles;
-            currentSourceLabel = `${baseCoin}/USD CRYPTOCOMPARE`;
-            candleSeries.setData(currentCandles);
-            chart.priceScale('right').applyOptions({ autoScale: true });
-            lastPrice = currentCandles[currentCandles.length - 1].close;
-            livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
-            renderHeavyIndicators(currentCandles, marketType, cSym, intervalSelect.value, currentSourceLabel);
-            chart.timeScale().fitContent();
-            macdChart.timeScale().fitContent();
-            shouldResetZoomNextRender = false;
-            loadedFromApi = true;
-            logFeed(`History ${baseCoin} dimuat dari CryptoCompare (${currentCandles.length} candle)`);
-          }
+          currentSourceLabel = baseCoin + "/USD DATA UNAVAILABLE";
+          document.getElementById("feedBadge").textContent = "● " + baseCoin + " DATA TIDAK TERSEDIA";
+          livePriceEl.textContent = "—";
+          logFeed("Binance OHLC tidak tersedia untuk " + baseCoin + "; tidak mencampur candle dari venue lain.");
         }
 
         if (seq === requestSeq && !loadedFromApi) {
