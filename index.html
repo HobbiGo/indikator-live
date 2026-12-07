@@ -1545,123 +1545,105 @@
     }
 
     function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
-      if (!candles.length) return null;
-      if (candles.length < 200) {
-        ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
-        macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]);
-        document.getElementById('adxVal').textContent = 'Butuh histori lebih banyak';
-        document.getElementById('emaVal').textContent = 'Butuh 200 candle';
-        document.getElementById('rsiVal').textContent = 'Menunggu data';
-        document.getElementById('macdVal').textContent = 'Menunggu data';
-        document.getElementById('volVal').textContent = 'Volume belum cukup/tersedia';
-        document.getElementById('srVal').textContent = 'Menunggu 200 candle';
-        document.getElementById('aiReasoningText').textContent = `Baru tersedia ${candles.length} candle. Mesin analisis menunggu minimal 200 candle asli agar EMA200 dan indikator terkait tidak memakai nilai perkiraan.`;
+      if (!Array.isArray(candles) || !candles.length) {
+        latestContext = null;
         return null;
       }
       const closes = candles.map(c => c.close);
-      const currentPrice = closes[closes.length - 1];
-      const lastCandle = candles[candles.length - 1];
-
+      const currentPrice = closes.at(-1);
+      const lastCandle = candles.at(-1);
       const ema20Arr = calculateEMA(closes, 20);
       const ema50Arr = calculateEMA(closes, 50);
       const ema200Arr = calculateEMA(closes, 200);
       const rsi = calculateRSI(closes, 14);
       const macdInfo = calculateMACDSeries(closes);
+      const aoArr = calculateAO(candles, 5, 34);
       const atr = calculateATR(candles, 14);
       const adxInfo = calculateADX(candles, 14);
       const volRatio = calculateVolumeRatio(candles, 20);
-
       const recent = candles.slice(-30);
-      const resistance = Math.max(...recent.map(c => c.high));
-      const support = Math.min(...recent.map(c => c.low));
+      const resistance = recent.length >= 2 ? Math.max(...recent.map(c => c.high)) : null;
+      const support = recent.length >= 2 ? Math.min(...recent.map(c => c.low)) : null;
+      const lineData = values => candles.map((c,i)=>({time:c.time,value:values[i]})).filter(x=>Number.isFinite(x.value));
 
-      if (indicatorState.ema20) ema20Series.setData(candles.map((c, i) => ({ time: c.time, value: ema20Arr[i] })).filter(x => Number.isFinite(x.value)));
-      if (indicatorState.ema50) ema50Series.setData(candles.map((c, i) => ({ time: c.time, value: ema50Arr[i] })).filter(x => Number.isFinite(x.value)));
-      if (indicatorState.ema200) ema200Series.setData(candles.map((c, i) => ({ time: c.time, value: ema200Arr[i] })).filter(x => Number.isFinite(x.value)));
+      ema20Series.setData(indicatorState.ema20 ? lineData(ema20Arr) : []);
+      ema50Series.setData(indicatorState.ema50 ? lineData(ema50Arr) : []);
+      ema200Series.setData(indicatorState.ema200 ? lineData(ema200Arr) : []);
+      aoSeries.setData(indicatorState.ao ? candles.map((c,i)=>({
+        time:c.time, value:aoArr[i],
+        color: !Number.isFinite(aoArr[i]) ? '#64748B' :
+          aoArr[i] >= 0
+            ? (i > 0 && Number.isFinite(aoArr[i-1]) && aoArr[i] < aoArr[i-1] ? 'rgba(16,185,129,.55)' : 'rgba(16,185,129,.95)')
+            : (i > 0 && Number.isFinite(aoArr[i-1]) && aoArr[i] > aoArr[i-1] ? 'rgba(244,63,94,.55)' : 'rgba(244,63,94,.95)')
+      })).filter(x=>Number.isFinite(x.value)) : []);
+
+      const aoLast = aoArr.at(-1), aoPrev = aoArr.at(-2);
+      document.getElementById('aoSummary').textContent = Number.isFinite(aoLast)
+        ? `AO ${aoLast.toFixed(4)} • ${aoLast >= 0 ? 'Di atas nol' : 'Di bawah nol'} • ${Number.isFinite(aoPrev) ? (aoLast >= aoPrev ? 'Menguat' : 'Melemah') : '—'}`
+        : `Menunggu ${Math.max(0,34-candles.length)} candle lagi`;
+      document.getElementById('aoVal').textContent = Number.isFinite(aoLast)
+        ? `${aoLast.toFixed(4)} ${aoLast >= 0 ? 'POSITIF' : 'NEGATIF'} ${Number.isFinite(aoPrev) ? (aoLast > aoPrev ? '↗' : '↘') : ''}`
+        : 'N/A — perlu 34 candle';
 
       cachedMarkers = buildSwingBuySellMarkers(candles, macdInfo, 4);
       cachedSR = { support, resistance };
-      if (indicatorState.markers) candleSeries.setMarkers(cachedMarkers);
+      candleSeries.setMarkers(indicatorState.markers ? cachedMarkers : []);
       applySupportResistanceLines();
 
-      if (indicatorState.macd) {
-        macdLineSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.macdLine[i] })).filter(x => Number.isFinite(x.value)));
-        macdSignalSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.signalLine[i] })).filter(x => Number.isFinite(x.value)));
-        macdHistSeries.setData(candles.map((c, i) => ({
-          time: c.time,
-          value: macdInfo.histogram[i],
-          color: (macdInfo.histogram[i] || 0) >= 0 ? 'rgba(16, 185, 129, 0.72)' : 'rgba(244, 63, 94, 0.72)'
-        })).filter(x => Number.isFinite(x.value)));
-      }
-
+      macdLineSeries.setData(indicatorState.macd ? lineData(macdInfo.macdLine) : []);
+      macdSignalSeries.setData(indicatorState.macd ? lineData(macdInfo.signalLine) : []);
+      macdHistSeries.setData(indicatorState.macd ? candles.map((c,i)=>({
+        time:c.time, value:macdInfo.histogram[i],
+        color: Number.isFinite(macdInfo.histogram[i]) && macdInfo.histogram[i] >= 0 ? 'rgba(16,185,129,.72)' : 'rgba(244,63,94,.72)'
+      })).filter(x=>Number.isFinite(x.value)) : []);
       document.getElementById('macdSubSummary').textContent =
-        `MACD ${macdInfo.lastMacd.toFixed(2)} | Sig ${macdInfo.lastSignal.toFixed(2)} | Hist ${macdInfo.lastHist.toFixed(2)}`;
+        Number.isFinite(macdInfo.lastHist) ? `MACD ${macdInfo.lastMacd.toFixed(4)} | Sig ${macdInfo.lastSignal.toFixed(4)} | Hist ${macdInfo.lastHist.toFixed(4)}` : 'Menunggu histori MACD';
 
-      const lastEma20 = ema20Arr.at(-1);
-      const lastEma50 = ema50Arr.at(-1);
-      const lastEma200 = ema200Arr.at(-1);
-      if (![lastEma20, lastEma50, lastEma200, rsi, macdInfo.lastMacd, macdInfo.lastSignal, macdInfo.lastHist, atr, adxInfo.adx].every(Number.isFinite)) {
-        document.getElementById('aiReasoningText').textContent = `Histori belum cukup untuk seluruh indikator. EMA200 membutuhkan sedikitnya 200 candle; ADX membutuhkan lebih banyak data. Saat ini tersedia ${candles.length} candle.`;
+      const lastEma20 = ema20Arr.at(-1), lastEma50 = ema50Arr.at(-1), lastEma200 = ema200Arr.at(-1);
+      const ready = {
+        ema20:Number.isFinite(lastEma20), ema50:Number.isFinite(lastEma50), ema200:Number.isFinite(lastEma200),
+        rsi:Number.isFinite(rsi), macd:Number.isFinite(macdInfo.lastHist) && Number.isFinite(macdInfo.lastSignal),
+        ao:Number.isFinite(aoLast), atr:Number.isFinite(atr),
+        adx:Number.isFinite(adxInfo.adx) && Number.isFinite(adxInfo.plusDI) && Number.isFinite(adxInfo.minusDI),
+        volume:Number.isFinite(volRatio), sr:Number.isFinite(support) && Number.isFinite(resistance)
+      };
+      document.getElementById('emaVal').textContent = ready.ema200
+        ? `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} • EMA20 ${ready.ema20 ? lastEma20.toFixed(4) : 'N/A'} • EMA50 ${ready.ema50 ? lastEma50.toFixed(4) : 'N/A'}`
+        : `EMA20/50 ${ready.ema20 && ready.ema50 ? 'siap' : 'menunggu'} • EMA200 perlu 200 candle`;
+      document.getElementById('rsiVal').textContent = ready.rsi ? rsi.toFixed(2) : 'N/A — perlu 15 candle';
+      document.getElementById('macdVal').textContent = ready.macd ? macdInfo.lastHist.toFixed(4) : 'N/A — histori belum cukup';
+      document.getElementById('adxVal').textContent = ready.adx ? adxInfo.adx.toFixed(2) : 'N/A — perlu sekitar 29 candle';
+      document.getElementById('volVal').textContent = ready.volume ? `${volRatio.toFixed(2)}x` : 'N/A — volume 21 candle diperlukan';
+      document.getElementById('srVal').textContent = ready.sr ? `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)}` : 'N/A';
+
+      const missing = Object.keys(ready).filter(k=>!ready[k]);
+      if (missing.length) {
+        document.getElementById('aiReasoningText').textContent =
+          `Data asli tersedia ${candles.length} candle. Indikator dihitung secara independen saat syarat datanya terpenuhi. Belum siap: ${missing.join(', ')}. Sinyal gabungan menunggu semua komponen wajib.`;
+        document.getElementById('signalText').textContent = 'WAIT / DATA INSUFFICIENT';
+        document.getElementById('signalText').className = 'signal-direction neutral';
+        document.getElementById('confidenceText').textContent = '--%';
+        latestContext = null;
+        return null;
       }
-
-      const adxStrong = adxInfo.adx >= 22;
-      const adxBull = adxInfo.plusDI >= adxInfo.minusDI;
-      const adxPill = !adxStrong
-        ? '<span class="sig-pill sig-wait">WEAK/CHOP</span>'
-        : adxBull
-        ? '<span class="sig-pill sig-buy">STRONG BUY</span>'
-        : '<span class="sig-pill sig-sell">STRONG SELL</span>';
 
       const emaStackBull = lastEma20 > lastEma50 && currentPrice >= lastEma200;
       const emaStackBear = lastEma20 < lastEma50 && currentPrice <= lastEma200;
-      const emaPill = emaStackBull
-        ? '<span class="sig-pill sig-buy">BULL STACK</span>'
-        : emaStackBear
-        ? '<span class="sig-pill sig-sell">BEAR STACK</span>'
-        : '<span class="sig-pill sig-wait">MIXED</span>';
-
-      const rsiSignal = rsi < 30
-        ? '<span class="sig-pill sig-buy">OVERSOLD</span>'
-        : rsi > 70
-        ? '<span class="sig-pill sig-sell">OVERBOUGHT</span>'
-        : rsi >= 52
-        ? '<span class="sig-pill sig-buy">BULL MOM</span>'
-        : rsi <= 48
-        ? '<span class="sig-pill sig-sell">BEAR MOM</span>'
-        : '<span class="sig-pill sig-wait">NEUTRAL</span>';
-
-      const macdSignal = macdInfo.lastHist >= 0
-        ? '<span class="sig-pill sig-buy">BUY</span>'
-        : '<span class="sig-pill sig-sell">SELL</span>';
-
-      const volSignal = volRatio === null
-        ? '<span class="sig-pill sig-wait">N/A</span>'
-        : volRatio >= 1.2
-        ? '<span class="sig-pill sig-buy">HIGH VOL</span>'
-        : volRatio >= 0.85
-        ? '<span class="sig-pill sig-wait">NORMAL</span>'
-        : '<span class="sig-pill sig-sell">LOW VOL</span>';
-
-      const srSignal = Math.abs(currentPrice - support) < Math.abs(resistance - currentPrice)
-        ? '<span class="sig-pill sig-buy">NEAR SUP</span>'
-        : '<span class="sig-pill sig-sell">NEAR RES</span>';
-
-      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}`;
-      document.getElementById('emaVal').innerHTML = `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} ${emaPill}`;
-      document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
-      document.getElementById('macdVal').innerHTML = `${macdInfo.lastHist.toFixed(2)} ${macdSignal}`;
-      document.getElementById('volVal').innerHTML = `${volRatio === null ? 'N/A' : `${volRatio.toFixed(2)}x`} ${volSignal}`;
-      document.getElementById('srVal').innerHTML = `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)} ${srSignal}`;
+      const rsiSignal = rsi < 30 ? 'OVERSOLD' : rsi > 70 ? 'OVERBOUGHT' : rsi >= 52 ? 'BULL MOM' : rsi <= 48 ? 'BEAR MOM' : 'NEUTRAL';
+      const volSignal = volRatio >= 1.2 ? 'HIGH VOL' : volRatio >= .85 ? 'NORMAL' : 'LOW VOL';
+      document.getElementById('emaVal').textContent += emaStackBull ? ' • BULL STACK' : emaStackBear ? ' • BEAR STACK' : ' • MIXED';
+      document.getElementById('rsiVal').textContent += ` • ${rsiSignal}`;
+      document.getElementById('volVal').textContent += ` • ${volSignal}`;
+      document.getElementById('srVal').textContent += Math.abs(currentPrice-support)<Math.abs(resistance-currentPrice) ? ' • NEAR SUPPORT' : ' • NEAR RESISTANCE';
 
       latestContext = {
         marketType, symbol, interval, currentPrice, lastCandle,
-        ema20: lastEma20, ema50: lastEma50, ema200: lastEma200,
-        rsi, macd: { histogram: macdInfo.lastHist, macd: macdInfo.lastMacd, signal: macdInfo.lastSignal },
-        atr, adx: adxInfo.adx, plusDI: adxInfo.plusDI, minusDI: adxInfo.minusDI,
-        volRatio, support, resistance,
-        marketNews: latestContext?.marketNews || { headlines: latestHeadlines, sentLabel: 'Netral / Mixed' }
+        ema20:lastEma20, ema50:lastEma50, ema200:lastEma200, rsi,
+        macd:{histogram:macdInfo.lastHist,macd:macdInfo.lastMacd,signal:macdInfo.lastSignal},
+        ao:{value:aoLast,previous:aoPrev}, atr, adx:adxInfo.adx,
+        plusDI:adxInfo.plusDI,minusDI:adxInfo.minusDI,volRatio,support,resistance,
+        marketNews: latestContext?.marketNews || {headlines:latestHeadlines,sentLabel:'Netral / Mixed'}
       };
-
       updateNextCandleUI(latestContext);
       updatePressureUI(latestContext);
       applySignalBaselineToUI(latestContext);
