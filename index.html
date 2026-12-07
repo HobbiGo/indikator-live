@@ -960,6 +960,9 @@
     let needsIndicatorRecalc = false;
     let latestHeadlines = [];
     let latestContext = null;
+    // Optional AI commentary cache; initialize it to avoid runtime ReferenceErrors.
+    let latestAICommentaryKey = '';
+    let latestAICommentary = '';
     let shouldResetZoomNextRender = true;
     let lastCandleBucket = null;
     let lastCountdownPeriod = null;
@@ -1337,9 +1340,29 @@
       ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
       macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]);
       cachedMarkers = []; cachedSR = { support: null, resistance: null };
+      latestContext = null;
+      latestAICommentaryKey = ''; latestAICommentary = '';
+      activeSignalState = { key: '', direction: 'WAIT / CHOPPY', entryPrice: null, sl: null, t1: null, t2: null, t3: null };
       applySupportResistanceLines();
       document.getElementById('feedBadge').textContent = '● MENUNGGU DATA ASLI';
-      document.getElementById('aiReasoningText').textContent = 'Belum ada histori candle dari penyedia data. Indikator tidak dihitung dari harga simulasi.';
+      document.getElementById('aiReasoningText').textContent = 'Belum ada histori candle asli. Analisis dan indikator dinonaktifkan sampai OHLC valid diterima.';
+      document.getElementById('adxVal').textContent = 'Menunggu candle asli';
+      document.getElementById('emaVal').textContent = 'Menunggu candle asli';
+      document.getElementById('rsiVal').textContent = 'Menunggu candle asli';
+      document.getElementById('macdVal').textContent = 'Menunggu candle asli';
+      document.getElementById('volVal').textContent = 'Menunggu candle asli';
+      document.getElementById('srVal').textContent = 'Menunggu candle asli';
+      document.getElementById('nextDirectionBadge').textContent = 'NEXT: MENUNGGU DATA';
+      document.getElementById('nextIndVal').textContent = '—';
+      document.getElementById('pressureIndVal').textContent = '—';
+      document.getElementById('signalText').textContent = 'WAIT / DATA UNAVAILABLE';
+      document.getElementById('signalText').className = 'signal-direction neutral';
+      document.getElementById('confidenceText').textContent = '—';
+      document.getElementById('triggerStatusText').textContent = 'Menunggu data OHLC asli';
+      document.getElementById('triggerPriceText').textContent = '—';
+      document.getElementById('entryVal').textContent = '—';
+      document.getElementById('slVal').textContent = '—';
+      document.getElementById('targetsList').textContent = 'Target dinonaktifkan sampai data asli tersedia.';
       logFeed('Pembuatan candle sintetis dinonaktifkan. Menunggu data OHLC asli.');
       return false;
     }
@@ -1356,6 +1379,7 @@
         const response=await fetch('/api/market-history?'+params.toString(),{cache:'no-store'}),payload=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error(payload.error||('Twelve Data HTTP '+response.status));
         if(seq!==requestSeq)return false;
+        if (payload.provider !== 'Twelve Data') throw new Error('Respons histori tidak terverifikasi sebagai Twelve Data.');
         const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
         if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
@@ -1382,7 +1406,7 @@
         if(Number.isFinite(Number(quoteChange))){const el=document.getElementById('change');el.textContent=(Number(quoteChange)>=0?'▲ ':'▼ ')+Math.abs(Number(quoteChange)).toFixed(2)+(Number.isFinite(Number(quotePercent))?' ('+Number(quotePercent).toFixed(2)+'%)':'');el.className=Number(quoteChange)>=0?'ok':'bad';}
         if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
         return true;
-      }catch(error){if(seq===requestSeq){if(!isRefresh)logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));else logFeed('Refresh Twelve Data gagal; candle terakhir dipertahankan.');if(!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);}return false;}
+      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Refresh Twelve Data gagal; data terakhir ditandai stale dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';}}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
     function renderTechnicalCommentary(ctx) {
