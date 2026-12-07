@@ -1444,12 +1444,13 @@
         document.getElementById('feedBadge').textContent='● DATA PUBLIK • POLL 30S';
         document.getElementById('connInfo').innerHTML='<span class="warn">Sumber: Yahoo Finance publik. Histori dan quote dapat tertunda, bukan tick bursa 1 detik. Pembaruan diperiksa setiap 30 detik saat halaman aktif.</span>';
         renderHeavyIndicators(currentCandles,marketType,symbol,tf,currentSourceLabel);
-        if(!isRefresh){
+        if(!isRefresh||!visibleRange){
           chart.timeScale().fitContent();
           macdChart.timeScale().fitContent();
           shouldResetZoomNextRender=false;
-          logFeed('Histori '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dari Yahoo Finance public proxy.');
-        }else if(visibleRange){
+          if(!isRefresh)logFeed('Histori '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dari Yahoo Finance public proxy.');
+          else logFeed('Data histori '+payload.ticker+' berhasil pulih melalui pemeriksaan ulang.');
+        }else{
           try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}
         }
         const changed=quotePrice!==lastPublicQuotePrice;
