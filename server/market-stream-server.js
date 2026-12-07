@@ -12,7 +12,7 @@ if (!API_KEY) throw new Error("TWELVEDATA_API_KEY is required");
 
 const httpServer = http.createServer((req, res) => {
   if (req.url === "/health") {
-    const age = lastTickAt ? Date.now() - lastTickAt : null;
+    const age = lastProviderTimestamp ? Date.now() - lastProviderTimestamp : null;
     const healthy = upstream && upstream.readyState === WebSocket.OPEN && age !== null && age <= STALE_AFTER_MS;
     res.writeHead(healthy ? 200 : 503, {
       "Content-Type": "application/json",
@@ -134,7 +134,7 @@ function connectProvider() {
 
 httpServer.on("upgrade", (req, socket, head) => {
   const origin = String(req.headers.origin || "");
-  if (ALLOWED_ORIGINS.size && !ALLOWED_ORIGINS.has(origin)) {
+  if (!ALLOWED_ORIGINS.size || !ALLOWED_ORIGINS.has(origin)) {
     socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     socket.destroy();
     return;
@@ -166,7 +166,7 @@ wss.on("connection", client => {
 });
 
 staleTimer = setInterval(() => {
-  const age = lastTickAt ? Date.now() - lastTickAt : null;
+  const age = lastProviderTimestamp ? Date.now() - lastProviderTimestamp : null;
   if (age === null || age > STALE_AFTER_MS) {
     broadcast({ type: "feed-health", status: "stale", lastProviderTimestamp, lastTickAgeMs: age, staleAfterMs: STALE_AFTER_MS });
   }
