@@ -949,6 +949,7 @@
 
     let currentCandles = [];
     let lastAcceptedTradeTsMs = 0;
+    let exchangeClockOffsetMs = 0;
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
     let currentSourceLabel = 'REAL-TIME 1S';
@@ -1412,6 +1413,7 @@
     function clearMarketDataState() {
       currentCandles = [];
       lastAcceptedTradeTsMs = 0;
+      exchangeClockOffsetMs = 0;
       latestContext = null;
       candleSeries.setData([]);
       ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
@@ -1772,7 +1774,8 @@ tickCount++;
     function tickOneSecondLoop() {
       const nowMs = performance.now();
       const stepSec = getSyncedStepSeconds();
-      const nowSec = Math.floor(Date.now() / 1000);
+      const clockNowMs = Date.now() + (currentMarketType === 'CRYPTO' ? exchangeClockOffsetMs : 0);
+      const nowSec = Math.floor(clockNowMs / 1000);
       if (lastAcceptedTradeTsMs && Date.now() - lastAcceptedTradeTsMs > 6000) {
         const badge = document.getElementById('feedBadge');
         if (badge.textContent.includes('LIVE')) {
@@ -1906,6 +1909,22 @@ tickCount++;
       document.getElementById("feedBadge").textContent = "● CRYPTO: DISCONNECTED";
       document.getElementById("connInfo").textContent = "Exchange trade stream tidak tersedia. Tidak memakai fallback harga spot.";
       logFeed(reason || "Menunggu koneksi exchange asli; tidak membuat candle sintetis.");
+    }
+
+    async function syncBinanceClock(seq) {
+      const startedAt = Date.now();
+      try {
+        const response = await fetch('https://api.binance.com/api/v3/time', { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const payload = await response.json();
+        const endedAt = Date.now();
+        if (seq !== requestSeq || !Number.isFinite(Number(payload.serverTime))) return;
+        const midpoint = (startedAt + endedAt) / 2;
+        exchangeClockOffsetMs = Number(payload.serverTime) - midpoint;
+        logFeed('Jam countdown disinkronkan dengan waktu server Binance.');
+      } catch (error) {
+        if (seq === requestSeq) logFeed('Sinkronisasi jam exchange gagal; countdown memakai jam perangkat. Candle tetap memakai timestamp trade exchange.');
+      }
     }
 
     function connectExchangeTradeStream(wsSymbol, seq) {
@@ -2044,6 +2063,7 @@ tickCount++;
         currentSymbol = cSym;
         currentSourceLabel = `${cSym} LIVE`;
         document.getElementById('feedBadge').textContent = `● ${baseCoin} SYNCING...`;
+        syncBinanceClock(seq);
 
         let loadedFromApi = false;
         try {
