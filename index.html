@@ -1369,13 +1369,13 @@
         }catch(_){logFeed('Finnhub quote gagal; memakai close candle Twelve Data.');}
         lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
         document.getElementById('lastTick').textContent=formatClockWIB(quoteTime)+' WIB';
-        document.getElementById('latency').textContent=quoteSource.endsWith('quote')?'Finnhub quote':'Close candle Twelve Data';
-        document.getElementById('latency').className=quoteSource==='Finnhub quote'?'ok':'warn';
+        document.getElementById('latency').textContent=quoteSource.endsWith('quote')?quoteSource:'Close candle Twelve Data';
+        document.getElementById('latency').className=quoteSource.endsWith('quote')?'ok':'warn';
         document.getElementById('lastUpdated').textContent='Data diperiksa: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
-        currentSourceLabel='TWELVE DATA OHLC + '+(quoteSource==='Finnhub quote'?'FINNHUB QUOTE':'TWELVE DATA CLOSE');
+        currentSourceLabel='TWELVE DATA OHLC + '+(quoteSource.endsWith('quote')?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
         publicMarketPollMode=true;
-        document.getElementById('feedBadge').textContent=quoteSource==='Finnhub quote'?'● TWELVE DATA + FINNHUB':'● TWELVE DATA OHLC • QUOTE FALLBACK';
-        document.getElementById('connInfo').textContent=quoteSource==='Finnhub quote'?'Histori OHLC dari Twelve Data. Quote dari '+quoteSource+'. Pembaruan mengikuti polling aplikasi; bukan jaminan tick 1 detik.':'Histori dan harga close dari Twelve Data. Finnhub quote tidak tersedia untuk simbol ini atau paket akun; tidak ada data simulasi.';
+        document.getElementById('feedBadge').textContent=quoteSource==='Finnhub quote'?'● TWELVE DATA + FINNHUB':quoteSource==='Twelve Data quote'?'● TWELVE DATA OHLC + PRICE':'● TWELVE DATA OHLC • CLOSE';
+        document.getElementById('connInfo').textContent=quoteSource.endsWith('quote')?'Histori OHLC dari Twelve Data. Harga terakhir dari '+quoteSource+'. Pembaruan mengikuti polling aplikasi; bukan jaminan tick 1 detik.':'Histori dan harga close dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
         renderHeavyIndicators(currentCandles,marketType,symbol,intervalSelect.value,currentSourceLabel);
         if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed('Twelve Data '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dimuat.');}
         else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
@@ -1385,114 +1385,6 @@
       }catch(error){if(seq===requestSeq){if(!isRefresh)logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));else logFeed('Refresh Twelve Data gagal; candle terakhir dipertahankan.');if(!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
-    let aiRequestInFlight = false;
-    let latestAICommentary = '';
-    let latestAICommentaryKey = '';
-    let lastAIRequestAt = 0;
-    let lastAIRequestKey = '';
-    let aiRequestSerial = 0;
-
-    async function requestAICommentary(ctx) {
-      if (!ctx || aiRequestInFlight) return;
-      const key = [ctx.marketType, ctx.symbol, ctx.interval].join(':');
-      const now = Date.now();
-      if (key === lastAIRequestKey && now - lastAIRequestAt < 30000) return;
-
-      aiRequestInFlight = true;
-      lastAIRequestAt = now;
-      lastAIRequestKey = key;
-      if (latestAICommentaryKey !== key) { latestAICommentary = ''; latestAICommentaryKey = ''; }
-      const serial = ++aiRequestSerial;
-      const pressure = computeBuySellPressure(ctx);
-      const snapshot = {
-        market: ctx.marketType,
-        symbol: ctx.symbol,
-        timeframe: ctx.interval,
-        source: currentSourceLabel,
-        indicators: {
-          price: ctx.currentPrice,
-          ema20: ctx.ema20,
-          ema50: ctx.ema50,
-          ema200: ctx.ema200,
-          rsi: ctx.rsi,
-          macd: ctx.macd.macd,
-          macdSignal: ctx.macd.signal,
-          macdHistogram: ctx.macd.histogram,
-          adx: ctx.adx,
-          plusDI: ctx.plusDI,
-          minusDI: ctx.minusDI,
-          atr: ctx.atr,
-          volumeRatio: ctx.volRatio,
-          support: ctx.support,
-          resistance: ctx.resistance,
-          buyPressure: pressure.buyPct,
-          sellPressure: pressure.sellPct
-        },
-        candles: currentCandles.slice(-20),
-        news: latestHeadlines.slice(0, 5).map(item => ({
-          title: item.title,
-          source: item.source,
-          publishedAt: item.publishedAt
-        }))
-      };
-
-      const aiEl = document.getElementById('aiReasoningText');
-      const titleEl = document.getElementById('reasoningTitle');
-      if (titleEl) titleEl.textContent = 'AI Market Commentary • GEMINI';
-      if (aiEl && (!aiEl.textContent || aiEl.textContent.includes('Menunggu'))) {
-        aiEl.textContent = 'Gemini sedang membaca indikator dan candle asli...';
-      }
-
-      try {
-        const response = await fetch('/api/ai-analysis', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          cache: 'no-store',
-          body: JSON.stringify(snapshot)
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || ('HTTP ' + response.status));
-        if (serial !== aiRequestSerial) return;
-        const currentKey = latestContext
-          ? [latestContext.marketType, latestContext.symbol, latestContext.interval].join(':')
-          : '';
-        if (currentKey !== key || !payload.analysis) return;
-
-        const a = payload.analysis;
-        const biasLabel = a.bias === 'BULLISH' ? 'BULLISH' : a.bias === 'BEARISH' ? 'BEARISH' : 'NEUTRAL / WAIT';
-        const analyzedAt = a.analyzedAt
-          ? new Date(a.analyzedAt).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false }) + ' WIB'
-          : 'waktu tidak tersedia';
-        aiEl.textContent = [
-          'GEMINI AI • ' + biasLabel + ' • ' + analyzedAt,
-          'Ringkasan: ' + a.summary,
-          'Bukti bullish: ' + a.bullishEvidence,
-          'Bukti bearish: ' + a.bearishEvidence,
-          'Konflik indikator: ' + a.conflicts,
-          'Level pantauan: ' + a.watchLevels,
-          'Kualitas data: ' + a.dataQuality,
-          'Catatan: analisis berbasis snapshot data, bukan instruksi transaksi atau jaminan hasil.'
-        ].join('\\n');
-        latestAICommentary = aiEl.textContent;
-        latestAICommentaryKey = key;
-        renderNewsContextCommentary();
-        logFeed('Analisis Gemini selesai untuk ' + ctx.symbol + ' (' + ctx.interval + '), bias ' + biasLabel + '.');
-      } catch (error) {
-        if (serial === aiRequestSerial) {
-          const message = String(error.message || 'AI tidak tersedia').slice(0, 180);
-          if (aiEl) {
-            aiEl.textContent = 'AI API belum tersedia: ' + message +
-              '\\nIndikator teknikal lokal tetap dihitung dari data pasar yang diterima. Tidak ada analisis AI yang dikarang.';
-            latestAICommentary = aiEl.textContent;
-            latestAICommentaryKey = key;
-          }
-          logFeed('Analisis Gemini gagal: ' + message);
-        }
-      } finally {
-        if (serial === aiRequestSerial) aiRequestInFlight = false;
-      }
-    }
-
     function renderTechnicalCommentary(ctx) {
       const el=document.getElementById('aiReasoningText');if(!el||!ctx)return;
       const trend=ctx.currentPrice>ctx.ema200?'Harga di atas EMA200':ctx.currentPrice<ctx.ema200?'Harga di bawah EMA200':'Harga dekat EMA200';
