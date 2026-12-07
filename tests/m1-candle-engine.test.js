@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { bucketTime, applyTick } = require("../lib/m1-candle-engine");
+const { bucketTime, applyTick, finalizeExpired } = require("../lib/m1-candle-engine");
 
 test("buckets ticks by provider timestamp at UTC minute boundaries", () => {
   assert.equal(bucketTime(Date.UTC(2026, 11, 8, 10, 0, 59, 999)), Date.UTC(2026, 11, 8, 10, 0, 0) / 1000);
@@ -41,4 +41,16 @@ test("ignores late ticks from a candle that is already closed", () => {
 test("rejects missing provider timestamps and invalid prices", () => {
   assert.equal(applyTick([], { timestampMs: 0, price: 4200 }).reason, "invalid");
   assert.equal(applyTick([], { timestampMs: Date.now(), price: 0 }).reason, "invalid");
+});
+
+test("locks the last candle at the provider minute boundary even before the next tick", () => {
+  const t0 = Date.UTC(2026, 11, 8, 10, 0, 2);
+  const first = applyTick([], { timestampMs: t0, price: 4200 }, 60);
+  const boundary = finalizeExpired(first.candles, Date.UTC(2026, 11, 8, 10, 1, 0), 60, null);
+  assert.equal(boundary.finalizedThrough, Math.floor(t0 / 60000) * 60);
+
+  const late = applyTick(first.candles, { timestampMs: t0 + 30000, price: 4190 }, 60, 600, boundary.finalizedThrough);
+  assert.equal(late.accepted, false);
+  assert.equal(late.reason, "closed");
+  assert.equal(late.candles[0].close, 4200);
 });
