@@ -1062,7 +1062,7 @@
     let wsReconnectTimer = null;
     let wsActiveStream = '';
 
-    // Buffer tick per detik agar render 60fps tanpa block thread
+    // Buffer tick per detik agar render responsif tanpa block thread
     let pendingTradePrice = null;
     let pendingTradeQty = 0;
     let pendingTradeTsSec = 0;
@@ -2190,59 +2190,50 @@
       pendingTradePrice = null;
       pendingTradeQty = 0;
 
+      // Update label harga langsung tiap tick masuk
+      livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
+
       const stepSec = getActiveCountdownSeconds();
       const bucketTime = Math.floor(tickSec / stepSec) * stepSec;
       const lastIdx = currentCandles.length - 1;
       const lastC = currentCandles[lastIdx];
 
       let updatedC;
-      if (bucketTime === lastC.time) {
-        updatedC = {
-          time: lastC.time,
-          open: lastC.open,
-          high: Math.max(lastC.high, px),
-          low: Math.min(lastC.low, px),
-          close: px,
-          volume: (lastC.volume || 0) + addVol
-        };
-        currentCandles[lastIdx] = updatedC;
-      } else if (bucketTime > lastC.time) {
-        updatedC = {
-          time: bucketTime,
-          open: px,
-          high: px,
-          low: px,
-          close: px,
-          volume: addVol
-        };
-        currentCandles.push(updatedC);
-        if (currentCandles.length > 240) currentCandles.shift();
-      } else {
-        updatedC = {
-          time: lastC.time,
-          open: lastC.open,
-          high: Math.max(lastC.high, px),
-          low: Math.min(lastC.low, px),
-          close: px,
-          volume: (lastC.volume || 0) + addVol
-        };
-        currentCandles[lastIdx] = updatedC;
+      if (bucketTime >= lastC.time) {
+        if (bucketTime === lastC.time) {
+          updatedC = {
+            time: lastC.time,
+            open: lastC.open,
+            high: Math.max(lastC.high, px),
+            low: Math.min(lastC.low, px),
+            close: px,
+            volume: (lastC.volume || 0) + addVol
+          };
+          currentCandles[lastIdx] = updatedC;
+        } else {
+          updatedC = {
+            time: bucketTime,
+            open: px,
+            high: px,
+            low: px,
+            close: px,
+            volume: addVol
+          };
+          currentCandles.push(updatedC);
+          if (currentCandles.length > 240) currentCandles.shift();
+        }
+        candleSeries.update(updatedC);
       }
-
-      // Update 1 candle terakhir saja (sangat cepat, < 0.2ms)
-      candleSeries.update(updatedC);
-      livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
 
       if (latestContext) {
         latestContext.currentPrice = px;
-        latestContext.lastCandle = updatedC;
+        if (updatedC) latestContext.lastCandle = updatedC;
         updatePressureUI(latestContext);
         updateNextCandleUI(latestContext);
       }
 
-      // Hitung ulang EMA/MACD/ADX/RSI/S&R maksimal tiap 750ms agar tidak lag saat tick deras
       const nowMs = performance.now();
-      if (nowMs - lastHeavyCalcMs >= 750) {
+      if (nowMs - lastHeavyCalcMs >= 300) {
         lastHeavyCalcMs = nowMs;
         renderHeavyIndicators(
           currentCandles,
