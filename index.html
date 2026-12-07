@@ -1365,8 +1365,8 @@
         try{
           const qp=new URLSearchParams({market:marketType,symbol}),qr=await fetch('/api/market-quote?'+qp.toString(),{cache:'no-store'}),qd=await qr.json().catch(()=>({}));
           if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||lastCandle.time;quoteSource=(qd.provider||'Market data')+' quote';quoteChange=qd.change;quotePercent=qd.percentChange;}
-          else if(qd.error)logFeed('Finnhub quote tidak tersedia: '+qd.error);
-        }catch(_){logFeed('Finnhub quote gagal; memakai close candle Twelve Data.');}
+          else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
+        }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
         lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
         document.getElementById('lastTick').textContent=formatClockWIB(quoteTime)+' WIB';
         document.getElementById('latency').textContent=quoteSource.endsWith('quote')?quoteSource:'Close candle Twelve Data';
