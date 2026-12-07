@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Trading Analyzer Pro — Multi-Market Data</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/lib/m1-candle-engine.js"></script>
+  <script src="/lib/multi-timeframe-engine.js"></script>
   <style>
     :root {
       --bg-main: #070D19;
@@ -711,12 +711,13 @@
       </select>
 
       <select id="intervalSelect">
-        <option value="1m" selected>1M (60s)</option>
-        <option value="5m">5M (300s)</option>
-        <option value="15m">15M (900s)</option>
-        <option value="1h">1H (3600s)</option>
-        <option value="4h">4H</option>
-        <option value="1d">1D</option>
+        <option value="1m" selected>M1 (60s)</option>
+        <option value="5m">M5 (300s)</option>
+        <option value="10m">M10 (600s)</option>
+        <option value="15m">M15 (900s)</option>
+        <option value="30m">M30 (1800s)</option>
+        <option value="1h">H1 (3600s)</option>
+        <option value="1d">D1 (UTC)</option>
       </select>
 
       <select id="modeSelect">
@@ -923,6 +924,7 @@
     };
 
     let currentCandles = [];
+    let multiTimeframeEngine = window.HanzMultiTimeframeEngine.create({ maxCandles: 1200 });
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
     let currentSourceLabel = 'PROVIDER SNAPSHOT';
@@ -998,7 +1000,7 @@
     }
 
     function getIntervalSeconds(interval) {
-      const map = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 };
+      const map = { '1m': 60, '5m': 300, '10m': 600, '15m': 900, '30m': 1800, '1h': 3600, '1d': 86400 };
       return map[interval] || 60;
     }
 
@@ -1402,6 +1404,7 @@
         const visibleRange = isRefresh ? chart.timeScale().getVisibleLogicalRange() : null;
 
         currentCandles = normalized;
+        multiTimeframeEngine.seed(intervalSelect.value, normalized);
         candleSeries.setData(currentCandles);
         chart.priceScale('right').applyOptions({ autoScale: true });
         const lastCandle = currentCandles[currentCandles.length - 1];
@@ -1767,62 +1770,34 @@
       const px = Number(price);
       const ts = Number(providerTsMs);
       if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(ts) || ts <= 0) return;
-      if (!window.HanzM1Engine || typeof window.HanzM1Engine.applyTick !== 'function') {
-        document.getElementById('connInfo').textContent = 'Mesin candle timestamp tidak berhasil dimuat.';
+      if (!window.HanzMultiTimeframeEngine || !multiTimeframeEngine) {
+        document.getElementById('connInfo').textContent = 'Mesin multi-timeframe tidak berhasil dimuat.';
         return;
       }
 
-      const stepSec = getSyncedStepSeconds();
-      const bucket = window.HanzM1Engine.bucketTime(ts, stepSec);
-      if (bucket === null) return;
-
-      if (currentMarketType === 'METAL') {
-        const estimatedNow = getEstimatedProviderNowMs();
-        if (estimatedNow) {
-          const finalized = window.HanzM1Engine.finalizeExpired(currentCandles, estimatedNow, stepSec, lastFinalizedCandleTime);
-          lastFinalizedCandleTime = finalized.finalizedThrough;
-        }
+      const result = multiTimeframeEngine.ingest({
+        timestampMs: ts,
+        price: px,
+        volume: Number(qty) || 0
+      });
+      if (!result.accepted) {
+        if (result.reason === 'out_of_order') logFeed('Tick di luar urutan provider diabaikan.');
+        return;
       }
 
-      let baseCandles = currentCandles;
-      let droppedProviderCurrentCandle = false;
-      const lastBefore = baseCandles.length ? baseCandles[baseCandles.length - 1] : null;
-
-      // On the first XAU tick, replace the provider's possibly-forming final REST bar
-      // with a candle whose OHLC starts from actual WebSocket ticks only.
-      if (currentMarketType === 'METAL' && !xauStreamHasTick && lastBefore && bucket === Number(lastBefore.time)) {
-        baseCandles = baseCandles.slice(0, -1);
-        droppedProviderCurrentCandle = true;
+      const selectedUpdate = result.updates[intervalSelect.value];
+      if (selectedUpdate) {
+        currentCandles = multiTimeframeEngine.get(intervalSelect.value);
+        if (selectedUpdate.action === 'first') candleSeries.setData(currentCandles);
+        else candleSeries.update(selectedUpdate.candle);
       }
-
-      if (currentMarketType === 'METAL' && lastBefore && bucket > Number(lastBefore.time)) {
-        lastFinalizedCandleTime = lastFinalizedCandleTime === null
-          ? Number(lastBefore.time)
-          : Math.max(lastFinalizedCandleTime, Number(lastBefore.time));
-      }
-
-      const result = window.HanzM1Engine.applyTick(
-        baseCandles,
-        { timestampMs: ts, price: px, volume: Number(qty) || 0 },
-        stepSec,
-        600,
-        currentMarketType === 'METAL' ? lastFinalizedCandleTime : null
-      );
-      if (!result.accepted) return;
-
-      currentCandles = result.candles;
       xauStreamHasTick = currentMarketType === 'METAL' ? true : xauStreamHasTick;
-
-      if (result.action === 'first' || droppedProviderCurrentCandle) {
-        candleSeries.setData(currentCandles);
-      } else {
-        candleSeries.update(result.candle);
-      }
 
       if (currentMarketType === 'METAL') {
         lastProviderTickTsMs = ts;
         lastProviderTickPerfMs = performance.now();
-        lastProviderTickAgeMs = providerAgeMs !== null && providerAgeMs !== undefined && Number.isFinite(Number(providerAgeMs)) ? Math.max(0, Number(providerAgeMs)) : null;
+        lastProviderTickAgeMs = providerAgeMs !== null && providerAgeMs !== undefined && Number.isFinite(Number(providerAgeMs))
+          ? Math.max(0, Number(providerAgeMs)) : null;
       }
 
       tickCount++;
@@ -1850,20 +1825,22 @@
 
       if (latestContext) {
         latestContext.currentPrice = px;
-        latestContext.lastCandle = result.candle;
+        if (selectedUpdate) latestContext.lastCandle = selectedUpdate.candle;
         updatePressureUI(latestContext);
         updateNextCandleUI(latestContext);
         updateTargetsBookedStatus(latestContext);
       }
 
-      needsIndicatorRecalc = true;
-      const nowMs = performance.now();
-      if (nowMs - lastHeavyCalcMs >= INDICATOR_REFRESH_MS) {
-        lastHeavyCalcMs = nowMs;
-        needsIndicatorRecalc = false;
-        try {
-          renderHeavyIndicators(currentCandles, currentMarketType, currentSymbol, intervalSelect.value, currentSourceLabel);
-        } catch (_) {}
+      if (selectedUpdate) {
+        needsIndicatorRecalc = true;
+        const nowMs = performance.now();
+        if (nowMs - lastHeavyCalcMs >= INDICATOR_REFRESH_MS) {
+          lastHeavyCalcMs = nowMs;
+          needsIndicatorRecalc = false;
+          try {
+            renderHeavyIndicators(currentCandles, currentMarketType, currentSymbol, intervalSelect.value, currentSourceLabel);
+          } catch (_) {}
+        }
       }
     }
 
