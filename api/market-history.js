@@ -2,7 +2,7 @@ const INTERVALS={"1m":"1min","5m":"5min","15m":"15min","1h":"1h","4h":"4h","1d":
 function resolveSymbol(market,raw){const s=String(raw||"").trim().toUpperCase();if(!s)return null;
 if(market==="METAL")return ["XAU","GOLD","XAUUSD","XAU/USD"].includes(s)?"XAU/USD":["XAG","SILVER","XAGUSD","XAG/USD"].includes(s)?"XAG/USD":null;
 if(market==="CRYPTO"){const b=s.replace(/USDT$|USD$/,"");return /^[A-Z0-9]{2,15}$/.test(b)?b+"/USD":null;}
-if(market==="IDX"){const c=s.replace(/\.JK$/,"");if(["JKSE","^JKSE","IHSG","COMPOSITE"].includes(c))return "COMPOSITE:IDX";return /^[A-Z0-9]{2,12}$/.test(c)?c+":IDX":null;}
+if(market==="IDX"){const c=s.replace(/\.JK$/,"");if(["JKSE","^JKSE","IHSG","COMPOSITE"].includes(c))return "COMPOSITE:XIDX";return /^[A-Z0-9]{2,12}$/.test(c)?c+":XIDX":null;}
 if(market==="US"&&/^[A-Z0-9.^_-]{1,15}$/.test(s))return s;return null;}
 function normalize(values){if(!Array.isArray(values))return [];return values.map(v=>{const time=Math.floor(Date.parse(v.datetime)/1000),open=Number(v.open),high=Number(v.high),low=Number(v.low),close=Number(v.close),volume=Number(v.volume);if(!Number.isFinite(time)||time<=0||![open,high,low,close].every(Number.isFinite)||open<=0||close<=0||low<=0||high<Math.max(open,close)||low>Math.min(open,close))return null;return {time,open,high,low,close,volume:Number.isFinite(volume)&&volume>0?volume:0};}).filter(Boolean).sort((a,b)=>a.time-b.time).slice(-600);}
 module.exports=async function(req,res){if(req.method!=="GET"){res.setHeader("Allow","GET");return res.status(405).json({error:"Method not allowed"});}
