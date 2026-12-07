@@ -669,7 +669,7 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">PRO TERMINAL (1S LIVE)</span></span>
+      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">PRO TERMINAL • MULTI-MARKET DATA</span></span>
     </div>
 
     <div class="controls">
@@ -728,7 +728,7 @@
   </header>
 
   <div class="dyor-banner">
-    DATA PASAR ASLI SAJA • Tanpa API key • Tidak ada candle simulasi.
+    DATA PASAR ASLI SAJA • Tanpa API key • Crypto live stream; Metal & saham mengikuti pembaruan sumber publik • Tanpa candle simulasi.
   </div>
 
   <div class="status-bar">
@@ -953,6 +953,9 @@
     let exchangeWsReconnectTimer = null;
     let activeExchangeStream = '';
     let cryptoPollTimer = null;
+    let publicMarketRefreshTimer = null;
+    let publicMarketRefreshInFlight = false;
+    let publicMarketPollMode = false;
     let demoTimer = null;
 
     let lastPrice = 0;
@@ -1390,31 +1393,85 @@
     }
 
     function yahooTickerFor(marketType,symbol){
-      if(marketType==='METAL')return symbol==='XAG'?'XAGUSD=X':'XAUUSD=X';
-      if(marketType==='IDX')return symbol==='^JKSE'||symbol.includes('JKSE')?'^JKSE':(symbol.endsWith('.JK')?symbol:symbol+'.JK');
+      if(marketType==='METAL')return symbol==='XAG'?'XAG':'XAU';
+      if(marketType==='IDX')return symbol==='^JKSE'||symbol.includes('JKSE')?'^JKSE':(symbol.endsWith('.JK')?symbol:symbol);
       return symbol;
     }
-    async function fetchPublicYahooHistory(seq,marketType,symbol){
-      const tf=intervalSelect.value,ticker=yahooTickerFor(marketType,symbol),use4h=tf==='4h',providerInterval=use4h?'1h':tf;
-      const range=tf==='1m'?'5d':(tf==='5m'||tf==='15m')?'1mo':(tf==='1h'||tf==='4h')?'2y':'5y';
-      let payload=null,errorText='';
-      for(const host of ['query1.finance.yahoo.com','query2.finance.yahoo.com']){
-        try{const response=await fetch(`https://${host}/v8/finance/chart/${encodeURIComponent(ticker)}?range=${range}&interval=${providerInterval}&events=div%2Csplits`,{cache:'no-store'});
-          if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!data?.chart?.result?.[0])throw new Error(data?.chart?.error?.description||'Histori kosong');payload=data;break;
-        }catch(e){errorText=e.message||'Fetch gagal';}
+    async function fetchPublicYahooHistory(seq,marketType,symbol,isRefresh=false){
+      if(publicMarketRefreshInFlight)return false;
+      publicMarketRefreshInFlight=true;
+      const tf=intervalSelect.value;
+      const providerSymbol=yahooTickerFor(marketType,symbol);
+      try{
+        const params=new URLSearchParams({market:marketType,symbol:providerSymbol,interval:tf});
+        const response=await fetch('/api/market-history?'+params.toString(),{cache:'no-store'});
+        const payload=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(payload.error||('HTTP '+response.status));
+        if(seq!==requestSeq)return false;
+        let rows=Array.isArray(payload.candles)?payload.candles:[];
+        if(tf==='4h'&&rows.length){
+          const grouped=new Map();
+          for(const c of rows){
+            const t=Math.floor(Number(c.time)/14400)*14400,old=grouped.get(t);
+            if(!old)grouped.set(t,{...c,time:t});
+            else{old.high=Math.max(old.high,c.high);old.low=Math.min(old.low,c.low);old.close=c.close;old.volume=(old.volume||0)+(c.volume||0);}
+          }
+          rows=Array.from(grouped.values());
+        }
+        const normalized=normalizeCandleSeries(rows);
+        if(!normalized.length)throw new Error('Provider tidak mengembalikan candle OHLC valid');
+        const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
+        currentCandles=normalized;
+        candleSeries.setData(currentCandles);
+        chart.priceScale('right').applyOptions({autoScale:true});
+        const lastCandle=currentCandles[currentCandles.length-1];
+        const providerPrice=Number(payload.regularMarketPrice);
+        const quotePrice=Number.isFinite(providerPrice)&&providerPrice>0?providerPrice:lastCandle.close;
+        lastPrice=quotePrice;
+        livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
+        const sourceTime=Number(payload.regularMarketTime);
+        const sourceDate=Number.isFinite(sourceTime)&&sourceTime>0?sourceTime:lastCandle.time;
+        document.getElementById('lastTick').textContent=formatClockWIB(sourceDate)+' WIB';
+        document.getElementById('latency').textContent='Sumber tertunda';
+        document.getElementById('latency').className='warn';
+        document.getElementById('lastUpdated').textContent='Data publik diperiksa: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
+        currentSourceLabel='YAHOO FINANCE PUBLIC HISTORY — '+payload.ticker+' (UNOFFICIAL / DELAY POSSIBLE)';
+        publicMarketPollMode=true;
+        document.getElementById('feedBadge').textContent='● DATA PUBLIK • POLL 30S';
+        document.getElementById('connInfo').innerHTML='<span class="warn">Sumber: Yahoo Finance publik. Histori dan quote dapat tertunda, bukan tick bursa 1 detik. Pembaruan diperiksa setiap 30 detik saat halaman aktif.</span>';
+        renderHeavyIndicators(currentCandles,marketType,symbol,tf,currentSourceLabel);
+        if(!isRefresh){
+          chart.timeScale().fitContent();
+          macdChart.timeScale().fitContent();
+          shouldResetZoomNextRender=false;
+          logFeed('Histori '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dari Yahoo Finance public proxy.');
+        }else if(visibleRange){
+          try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}
+        }
+        const changed=quotePrice!==Number(window.__lastPublicQuotePrice);
+        if(changed){
+          window.__lastPublicQuotePrice=quotePrice;
+          const chgEl=document.getElementById('change');
+          if(Number.isFinite(Number(window.__previousPublicQuotePrice))){
+            const diff=quotePrice-Number(window.__previousPublicQuotePrice);
+            chgEl.textContent=(diff>=0?'▲':'▼')+' '+Math.abs(diff).toFixed(2);
+            chgEl.className=diff>=0?'ok':'bad';
+          }
+          window.__previousPublicQuotePrice=quotePrice;
+        }
+        if(!isRefresh&&!publicMarketRefreshTimer){
+          publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
+        }
+        return true;
+      }catch(error){
+        if(seq===requestSeq){
+          if(!isRefresh)logFeed('Histori publik '+symbol+' gagal: '+(error.message||'request gagal'));
+          else logFeed('Pembaruan publik '+symbol+' gagal; data terakhir dipertahankan.');
+        }
+        return false;
+      }finally{
+        publicMarketRefreshInFlight=false;
       }
-      if(seq!==requestSeq||!payload?.chart?.result?.[0]){if(seq===requestSeq)logFeed(`Histori ${ticker} tidak tersedia: ${errorText||'data kosong'}`);return false;}
-      const result=payload.chart.result[0],q=result.indicators?.quote?.[0]||{};
-      let rows=(result.timestamp||[]).map((t,i)=>({time:Number(t),open:Number(q.open?.[i]),high:Number(q.high?.[i]),low:Number(q.low?.[i]),close:Number(q.close?.[i]),volume:Number(q.volume?.[i]||0)}))
-        .filter(c=>Number.isFinite(c.time)&&Number.isFinite(c.open)&&Number.isFinite(c.high)&&Number.isFinite(c.low)&&Number.isFinite(c.close)&&c.open>0&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close));
-      if(use4h&&rows.length){const grouped=new Map();for(const c of rows){const t=Math.floor(c.time/14400)*14400,old=grouped.get(t);if(!old)grouped.set(t,{...c,time:t});else{old.high=Math.max(old.high,c.high);old.low=Math.min(old.low,c.low);old.close=c.close;old.volume+=c.volume||0;}}rows=Array.from(grouped.values());}
-      currentCandles=normalizeCandleSeries(rows);if(!currentCandles.length)return false;
-      candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});lastPrice=currentCandles[currentCandles.length-1].close;
-      livePriceEl.textContent=formatPricePrefix(lastPrice,marketType);currentSourceLabel=`YAHOO FINANCE HISTORICAL — ${ticker} (UNOFFICIAL / MAY BE DELAYED)`;
-      document.getElementById('feedBadge').textContent='● HISTORI PUBLIK • BUKAN TICK LIVE';
-      document.getElementById('connInfo').innerHTML='<span class="warn">Histori publik dimuat. Yahoo Finance bukan feed bursa resmi dan data dapat tertunda; harga tidak diberi label real-time.</span>';
-      renderHeavyIndicators(currentCandles,marketType,symbol,tf,currentSourceLabel);chart.timeScale().fitContent();macdChart.timeScale().fitContent();
-      logFeed(`Histori ${ticker}: ${currentCandles.length} candle dari Yahoo Finance (tidak resmi / dapat tertunda)`);return true;
     }
     async function fetchMetalsHistoryProvider(seq,symbol='XAU'){return fetchPublicYahooHistory(seq,'METAL',symbol);}
 
@@ -1735,7 +1792,7 @@
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
       const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
 
-      tickRateBadgeEl.textContent = `${tickCountThisSec} tick/s`;
+      tickRateBadgeEl.textContent = publicMarketPollMode ? 'POLL 30s' : `${tickCountThisSec} tick/s`;
       tickCountThisSec = 0;
 
       document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
@@ -1784,6 +1841,8 @@
       if (exchangeWs) { try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {} exchangeWs = null; }
       activeExchangeStream = '';
       if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
+      if (publicMarketRefreshTimer) { clearInterval(publicMarketRefreshTimer); publicMarketRefreshTimer = null; }
+      publicMarketPollMode = false;
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
