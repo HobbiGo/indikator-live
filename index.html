@@ -1919,26 +1919,75 @@
       };
     }
 
-    async function fetchLiveMarketNews(marketType, symbol = '') {
-      const newsListEl = document.getElementById('marketNewsList');
-      const sourceLabelEl = document.getElementById('newsSourceLabel');
-      const key = getSavedFinnhubKey();
-
-      let items = [];
-      sourceLabelEl.textContent = 'Belum terhubung';
-      newsListEl.textContent = 'Berita pasar belum terhubung ke penyedia berita. Tidak ada headline simulasi yang diberi label LIVE.';
-
-      latestHeadlines = items;
-      if (items.length) newsListEl.innerHTML = items.map(h => `
-        <div class="news-item">
-          <div>${h.title}</div>
-          <div class="news-meta"><span>${h.source}</span><span>${h.time}</span></div>
-        </div>
-      `).join('');
-
-      document.getElementById('newsSentimentVal').innerHTML = 'N/A <span class="sig-pill sig-wait">NEWS FEED BELUM TERHUBUNG</span>';
+    let newsRefreshTimer = null;
+    let newsRequestInFlight = false;
+    let latestNewsAnalysis = null;
+    function escapeNewsText(value) { return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+    function classifyMarketNews(item, marketType, symbol) {
+      const text = (item.title + ' ' + (item.description || '')).toLowerCase();
+      const patterns = {
+        monetary: /\b(fed|fomc|federal reserve|ecb|bank of england|bank of japan|bank indonesia|central bank|interest rate|rate decision|monetary policy|yield|treasury)\b/,
+        inflation: /\b(inflation|cpi|pce|price index|consumer prices|producer prices)\b/,
+        labor: /\b(payroll|nonfarm|employment|unemployment|jobless|wages|labor market)\b/,
+        growth: /\b(gdp|recession|economic growth|pmi|manufacturing|retail sales|industrial production)\b/,
+        geopolitics: /\b(war|conflict|sanction|tariff|geopolitical|trade restriction|shipping disruption)\b/,
+        energy: /\b(oil|crude|opec|natural gas|energy supply|brent|wti)\b/,
+        regulation: /\b(regulation|regulator|sec |crypto etf|bitcoin etf|digital asset|stablecoin)\b/
+      };
+      const categories = Object.keys(patterns).filter(key => patterns[key].test(text));
+      const common = /\b(dollar|usd|global markets|financial markets|liquidity|bond market|risk appetite)\b/.test(text);
+      let marketTerms = [];
+      if (marketType === 'METAL') marketTerms = [/gold|xau|silver|xag|bullion|precious metal|safe haven|dollar|treasury|yield/];
+      else if (marketType === 'CRYPTO') marketTerms = [/crypto|bitcoin|btc|ethereum|eth|digital asset|blockchain|stablecoin|exchange|etf/];
+      else if (marketType === 'IDX') marketTerms = [/indonesia|rupiah|idr|bank indonesia|ihsg|jakarta|idx|nickel|coal|palm oil|foreign investor/];
+      else marketTerms = [/united states|wall street|nasdaq|s&p|dow jones|earnings|treasury|federal reserve|us economy/];
+      const marketSpecific = marketTerms.some(re => re.test(text)) || (marketType !== 'IDX' && common);
+      const impact = categories.some(x => ['monetary','inflation','labor','geopolitics'].includes(x)) ? 'TINGGI' : categories.length || marketSpecific ? 'SEDANG' : 'RENDAH';
+      const relevance = (marketSpecific ? 4 : 0) + categories.length * 2 + (impact === 'TINGGI' ? 3 : impact === 'SEDANG' ? 1 : 0);
+      const focusNames = {monetary:'Bank sentral / suku bunga',inflation:'Inflasi',labor:'Tenaga kerja',growth:'Pertumbuhan ekonomi',geopolitics:'Geopolitik / perdagangan',energy:'Energi / komoditas',regulation:'Regulasi / aset digital'};
+      const focus = categories.map(x => focusNames[x]).slice(0,2);
+      return {...item, impact, relevance, focus: focus.length ? focus.join(' • ') : 'Makro umum'};
     }
-
+    function renderNewsContextCommentary() {
+      const aiEl = document.getElementById('aiReasoningText'); if (!aiEl || !latestNewsAnalysis) return;
+      const base = aiEl.textContent.split('\nKONTEKS BERITA GLOBAL:')[0];
+      const top = latestNewsAnalysis.items.slice(0,2).map(x => x.title).join(' | ');
+      aiEl.textContent = base + '\nKONTEKS BERITA GLOBAL: ' + latestNewsAnalysis.riskLabel + (top ? '. Headline relevan: ' + top : '. Belum ada headline relevan yang cukup.');
+    }
+    async function fetchLiveMarketNews(marketType, symbol = '') {
+      if (newsRequestInFlight) return; newsRequestInFlight = true;
+      const newsListEl = document.getElementById('marketNewsList'); const sourceLabelEl = document.getElementById('newsSourceLabel');
+      try {
+        sourceLabelEl.textContent = 'RSS GLOBAL • MEMUAT';
+        const response = await fetch('/api/news', {cache:'no-store'}); if (!response.ok) throw new Error('HTTP ' + response.status);
+        const payload = await response.json(); const rawItems = Array.isArray(payload.items) ? payload.items : []; const now = Date.now();
+        const items = rawItems.map(item => classifyMarketNews(item, marketType, symbol)).filter(item => item.relevance > 0).sort((a,b) => {
+          const ageA = a.publishedAt ? Math.max(0, now - Date.parse(a.publishedAt)) : 7*86400000; const ageB = b.publishedAt ? Math.max(0, now - Date.parse(b.publishedAt)) : 7*86400000;
+          return (b.relevance - a.relevance) || (ageA - ageB);
+        }).slice(0,12);
+        latestHeadlines = items; const highCount = items.filter(x => x.impact === 'TINGGI').length; const mediumCount = items.filter(x => x.impact === 'SEDANG').length;
+        const riskLabel = highCount >= 3 ? 'RISIKO MAKRO TINGGI' : highCount >= 1 ? 'ADA KATALIS MAKRO PENTING' : mediumCount >= 2 ? 'PANTAU PERKEMBANGAN MAKRO' : items.length ? 'DAMPAK TERBATAS / CAMPURAN' : 'BELUM ADA HEADLINE RELEVAN';
+        latestNewsAnalysis = {items, riskLabel, highCount, mediumCount, sourceCount:payload.sourceCount || 0, updatedAt:payload.updatedAt || null};
+        if (latestContext) latestContext.marketNews = latestNewsAnalysis;
+        sourceLabelEl.textContent = (payload.sourceCount || 0) + '/' + (payload.sourceTotal || 0) + ' SUMBER • AUTO 3 MENIT';
+        if (!items.length) newsListEl.textContent = 'Feed terhubung, tetapi belum ada berita relevan untuk pasar ini. Berita tidak dibuat-buat.';
+        else newsListEl.innerHTML = items.map(item => {
+          const date = item.publishedAt ? new Date(item.publishedAt).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'}) + ' WIB' : 'Waktu tidak tersedia';
+          const url = String(item.url || ''); const safeUrl = url.startsWith('https://') || url.startsWith('http://') ? url : '#';
+          return '<div class="news-item"><div style="font-weight:650;">' + escapeNewsText(item.title) + '</div>' +
+            '<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">' + escapeNewsText(item.description || '') + '</div>' +
+            '<div class="news-meta"><span>' + escapeNewsText(item.source) + ' • ' + escapeNewsText(item.focus) + '</span><span>' + date + '</span></div>' +
+            '<div style="margin-top:5px;"><span class="sig-pill ' + (item.impact === 'TINGGI' ? 'sig-sell' : 'sig-wait') + '">POTENSI DAMPAK ' + item.impact + '</span> <a href="' + escapeNewsText(safeUrl) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);font-size:0.72rem;">Buka sumber ↗</a></div></div>';
+        }).join('');
+        document.getElementById('newsSentimentVal').innerHTML = escapeNewsText(riskLabel) + ' <span class="sig-pill sig-wait">KONTEKS, BUKAN SINYAL</span>';
+        renderNewsContextCommentary(); logFeed('News RSS diperbarui: ' + items.length + ' headline relevan dari ' + (payload.sourceCount || 0) + ' sumber aktif.');
+      } catch (error) {
+        sourceLabelEl.textContent = 'RSS TIDAK TERSEDIA'; newsListEl.textContent = 'Server berita belum dapat mengambil RSS. Tidak menampilkan headline palsu. Coba lagi otomatis beberapa menit lagi.';
+        document.getElementById('newsSentimentVal').innerHTML = 'N/A <span class="sig-pill sig-wait">FEED OFFLINE</span>'; logFeed('News RSS gagal dimuat. Indikator teknikal tetap berjalan tanpa konteks berita.');
+      } finally {
+        newsRequestInFlight = false; if (!newsRefreshTimer) newsRefreshTimer = setInterval(() => fetchLiveMarketNews(currentMarketType, currentSymbol), 180000);
+      }
+    }
     function detectMarketTypeAuto(cleanSym) {
       if (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(cleanSym)) return 'METAL';
       if (IDX_TICKERS.includes(cleanSym) || cleanSym.endsWith('.JK')) return 'IDX';
