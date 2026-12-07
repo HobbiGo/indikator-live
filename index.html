@@ -1781,7 +1781,8 @@
         ['XAU', 'GOLD', 'XAUUSD', 'XAU/USD'].includes(String(currentSymbol).toUpperCase());
       let selectedUpdate = null;
 
-      if (isXauLive) {
+      const useUnifiedTimeframes = isXauLive && getSyncedStepSeconds() === getIntervalSeconds(intervalSelect.value);
+      if (useUnifiedTimeframes) {
         const result = multiTimeframeEngine.ingest({
           timestampMs: ts,
           price: px,
