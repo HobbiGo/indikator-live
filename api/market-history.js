@@ -1,4 +1,4 @@
-const INTERVALS={"1m":"1min","5m":"5min","15m":"15min","1h":"1h","4h":"4h","1d":"1day"};
+const INTERVALS={"1m":"1min","5m":"5min","10m":"10min","15m":"15min","30m":"30min","1h":"1h","1d":"1day"};
 function resolveSymbol(market,raw){const s=String(raw||"").trim().toUpperCase();if(!s)return null;
 if(market==="METAL")return ["XAU","GOLD","XAUUSD","XAU/USD"].includes(s)?"XAU/USD":["XAG","SILVER","XAGUSD","XAG/USD"].includes(s)?"XAG/USD":null;
 if(market==="CRYPTO"){const b=s.replace(/USDT$|USD$/,"");return /^[A-Z0-9]{2,15}$/.test(b)?b+"/USD":null;}
