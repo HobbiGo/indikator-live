@@ -1639,6 +1639,7 @@
 
       document.getElementById('aiReasoningText').textContent =
         `${ctx.symbol} (${ctx.interval.toUpperCase()}) Last ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} (Entry ${formatPricePrefix(entry, ctx.marketType)}) • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Indikator berfungsi membantu + do your research on your self.`;
+      renderNewsContextCommentary();
     }
 
     function onTick(price, serverTsMs, qty = 0) {
