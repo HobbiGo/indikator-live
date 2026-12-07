@@ -1,23 +1,35 @@
 # indikator-live
 
-AI Trading Analyzer Pro Terminal — data pasar publik, indikator teknikal, dan komentar analisis AI berbasis snapshot data aktual.
+Trading Analyzer terminal dengan dua penyedia data pasar:
 
-## Gemini AI commentary
+- **Twelve Data** — histori OHLC/candlestick untuk Metal, Crypto, US, dan IDX sesuai ketersediaan simbol dan paket.
+- **Finnhub** — quote saham US. Untuk market lain, quote menggunakan endpoint harga Twelve Data jika simbol tersedia.
 
-The browser sends only the current market snapshot to `/api/ai-analysis`. The Gemini API key is read only by the server and is never placed in `index.html`.
+## Vercel Environment Variables
 
-Configure this environment variable in the Vercel project:
+Tambahkan secret berikut pada project Vercel:
 
-- `GEMINI_API_KEY` — required secret from Google AI Studio / Gemini Developer API.
-- `GEMINI_MODEL` — optional model override. Default: `gemini-4-hydrogen`.
+- `TWELVEDATA_API_KEY` — wajib untuk histori OHLC dan quote non-US.
+- `FINNHUB_API_KEY` — wajib untuk quote saham US.
 
-After adding the secret, redeploy the Vercel project so the serverless function receives it. Do not commit API keys to this repository or paste them into browser code.
+Kedua key hanya dibaca oleh serverless API routes. Jangan menaruh key di `index.html`, browser storage, URL frontend, atau repository.
 
-AI commentary is throttled in the browser (one request per market/symbol/timeframe at most every 30 seconds) and the endpoint applies a best-effort per-instance IP cooldown. Market-data collection and technical-indicator calculations continue independently if the AI service is unavailable.
+Setelah mengubah Environment Variables, buat deployment baru agar function menerima nilai terbaru.
+
+## API routes
+
+- `GET /api/market-history?market=METAL&symbol=XAU&interval=1m`
+  - Mengambil OHLC dari Twelve Data `time_series`.
+  - Interval aplikasi: `1m`, `5m`, `15m`, `1h`, `4h`, `1d`.
+- `GET /api/market-quote?market=US&symbol=AAPL`
+  - Finnhub untuk saham US.
+  - Twelve Data `price` untuk Metal, Crypto, dan IDX.
+- `/api/news` tetap menjadi feed berita RSS pendamping; berita bukan sumber harga atau sinyal teknikal.
 
 ## Data integrity
 
-- No synthetic candles or fabricated market prices.
-- Public crypto trades and OHLC data are distinct from delayed public quote/history sources.
-- The AI commentary is an interpretation of the supplied snapshot, not a source of market prices or a guarantee of future movement.
-- If market data or the AI provider is unavailable, the terminal should show the unavailable state rather than invent a result.
+- Tidak ada candle sintetis, harga demo, atau fallback Yahoo/Binance.
+- Jika simbol tidak tersedia pada provider atau paket API, terminal menampilkan status data tidak tersedia.
+- Refresh market data berjalan dengan polling 30 detik; ini bukan jaminan tick 1 detik atau streaming exchange.
+- Indikator dihitung dari candle OHLC yang dikembalikan provider. Quote terpisah dapat digunakan untuk menampilkan harga terakhir, tetapi tidak mengubah candle historis.
+- Periksa ketersediaan simbol, exchange, batas kredit, dan hak akses pada akun Finnhub/Twelve Data.
