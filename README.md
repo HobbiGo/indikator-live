@@ -16,6 +16,15 @@ Kedua key hanya dibaca oleh serverless API routes. Jangan menaruh key di `index.
 
 Setelah mengubah Environment Variables, buat deployment baru agar function menerima nilai terbaru.
 
+## XAU/USD WebSocket stream
+
+- `GET /api/market-stream` upgrades to a WebSocket and proxies the Twelve Data `/v1/quotes/price` stream for `XAU/USD`.
+- The Twelve Data API key is read only by the server from `TWELVEDATA_API_KEY`; it is never sent to the browser.
+- The browser receives provider Unix timestamps and server-computed provider data age.
+- M1 OHLC is aggregated from accepted WebSocket ticks. The provider timestamp determines the candle minute; late ticks for already-closed candles are ignored.
+- No missing minutes are filled and no tick, price, or volume is fabricated. Twelve Data's price stream does not supply OHLC candles; volume remains unavailable unless a real volume field is supplied.
+- Vercel WebSocket connections have a maximum function duration and reconnect automatically. Keep one HANZ XAU/USD terminal tab open during this initial single-user validation. This proxy opens an upstream provider connection per browser connection; it is not yet a multi-client shared-feed architecture.
+
 ## API routes
 
 - `GET /api/market-history?market=METAL&symbol=XAU&interval=1m`
