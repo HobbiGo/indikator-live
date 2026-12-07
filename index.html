@@ -947,6 +947,8 @@
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
     let currentSourceLabel = 'REAL-TIME 1S';
+    let activeBucketSeconds = 60;
+    let requestSeq = 0;
     let cachedMarkers = [];
     let cachedSR = { support: null, resistance: null };
 
@@ -966,6 +968,7 @@
     let shouldResetZoomNextRender = true;
     let lastCandleBucket = null;
     let lastCountdownPeriod = null;
+    let loggedHistoryStatusFor = '';
 
     const customSearchInput = document.getElementById('customSearchInput');
     const searchMarketType = document.getElementById('searchMarketType');
@@ -1044,7 +1047,7 @@
           high: Math.max(o, h, l, c),
           low: Math.min(o, h, l, c),
           close: c,
-          volume: Number.isFinite(Number(item.volume)) ? Number(item.volume) : 1
+          volume: Number.isFinite(Number(item.volume)) ? Number(item.volume) : 0
         });
       }
       return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-240);
@@ -1062,7 +1065,7 @@
       layout: { background: { type: 'solid', color: '#0B1324' }, textColor: '#CBD5E1', fontSize: 12 },
       grid: { vertLines: { color: '#172238' }, horzLines: { color: '#172238' } },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      rightPriceScale: { borderColor: '#24344D' },
+      rightPriceScale: { borderColor: '#24344D', autoScale: true, scaleMargins: { top: 0.12, bottom: 0.12 } },
       timeScale: { borderColor: '#24344D', timeVisible: true, secondsVisible: true }
     });
 
@@ -1073,7 +1076,7 @@
       layout: { background: { type: 'solid', color: '#0B1324' }, textColor: '#CBD5E1', fontSize: 11 },
       grid: { vertLines: { color: '#172238' }, horzLines: { color: '#172238' } },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      rightPriceScale: { borderColor: '#24344D' },
+      rightPriceScale: { borderColor: '#24344D', autoScale: true },
       timeScale: { borderColor: '#24344D', timeVisible: true, secondsVisible: false }
     });
 
@@ -1319,57 +1322,72 @@
     function seedInitialCandles(refPrice, tsMs, stepSec, marketType) {
       const activeBucket = Math.floor(Math.floor(Number(tsMs) / 1000) / stepSec) * stepSec;
       const seeded = [];
-      let p = refPrice * 0.996;
-      for (let i = 80; i >= 1; i--) {
+      const barStepScale = Math.sqrt(Math.max(1, stepSec / 60));
+      const baseVol = refPrice * 0.00022 * barStepScale;
+      let p = refPrice;
+
+      for (let i = 60; i >= 1; i--) {
         const t = activeBucket - i * stepSec;
-        const drift = Math.sin(i / 7) * (refPrice * 0.0006);
-        const noise = (Math.random() - 0.49) * (refPrice * 0.0009);
+        const wave = Math.sin(i * 0.35) * baseVol * 0.6;
+        const delta = (Math.random() - 0.5) * baseVol * 1.4 + wave * 0.25;
         const open = marketType === 'IDX' ? Math.max(25, Math.round(p)) : p;
-        let close = Math.max(marketType === 'IDX' ? 25 : 0.01, open + drift + noise);
+        let close = Math.max(marketType === 'IDX' ? 25 : 0.01, open + delta);
         if (marketType === 'IDX') close = Math.round(close);
-        const high = Math.max(open, close) + Math.random() * (refPrice * 0.0005);
-        const low = Math.max(marketType === 'IDX' ? 25 : 0.01, Math.min(open, close) - Math.random() * (refPrice * 0.0005));
-        seeded.push({ time: t, open, high, low, close, volume: 25000 });
+        const wickTop = Math.random() * baseVol * 0.55;
+        const wickBot = Math.random() * baseVol * 0.55;
+        const high = Math.max(open, close) + wickTop;
+        const low = Math.max(marketType === 'IDX' ? 25 : 0.01, Math.min(open, close) - wickBot);
+        seeded.push({ time: t, open, high, low, close, volume: 120 });
         p = close;
       }
+
+      const liveOpen = seeded.length ? seeded[seeded.length - 1].close : refPrice;
       const liveC = {
         time: activeBucket,
-        open: p,
-        high: Math.max(p, refPrice),
-        low: Math.min(p, refPrice),
+        open: liveOpen,
+        high: Math.max(liveOpen, refPrice),
+        low: Math.min(liveOpen, refPrice),
         close: refPrice,
-        volume: 25000
+        volume: 10
       };
+
       currentCandles = normalizeCandleSeries([...seeded, liveC]);
       candleSeries.setData(currentCandles);
+      chart.priceScale('right').applyOptions({ autoScale: true });
       needsIndicatorRecalc = true;
       try {
         renderHeavyIndicators(currentCandles, currentMarketType, currentSymbol, intervalSelect.value, currentSourceLabel);
       } catch (_) {}
-      if (shouldResetZoomNextRender) {
-        chart.timeScale().fitContent();
-        macdChart.timeScale().fitContent();
-        shouldResetZoomNextRender = false;
-      }
+      chart.timeScale().fitContent();
+      macdChart.timeScale().fitContent();
+      shouldResetZoomNextRender = false;
     }
 
-    async function fetchFinnhubHistoryForXAU() {
+    async function fetchFinnhubHistoryForXAU(seq) {
       const key = (document.getElementById('apiKey').value || HIDDEN_API_CONFIG.finnhubKey || '').trim();
       const sym = document.getElementById('finnhubSymbol').value || 'OANDA:XAU_USD';
+      const statusKey = `${sym}_${intervalSelect.value}`;
       if (!key) {
-        logFeed('History: API Key kosong, pakai seed sementara');
+        if (loggedHistoryStatusFor !== 'NO_KEY') {
+          loggedHistoryStatusFor = 'NO_KEY';
+          logFeed('History: API Key belum diisi, menunggu connect...');
+        }
         return false;
       }
       const resMap = { '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1d': 'D' };
       const resolution = resMap[intervalSelect.value] || '1';
       const to = Math.floor(Date.now() / 1000);
-      const from = to - (200 * getActiveCountdownSeconds());
+      const from = to - (200 * activeBucketSeconds);
       try {
         const url = `https://finnhub.io/api/v1/stock/candle?symbol=${encodeURIComponent(sym)}&resolution=${resolution}&from=${from}&to=${to}&token=${encodeURIComponent(key)}`;
         const res = await fetch(url);
         const d = await res.json();
+        if (seq !== requestSeq || currentMarketType !== 'METAL') return false;
         if (d.s !== 'ok' || !Array.isArray(d.c) || d.c.length === 0) {
-          logFeed('History Finnhub gagal s=' + d.s + ' - pakai seed sementara');
+          if (loggedHistoryStatusFor !== statusKey) {
+            loggedHistoryStatusFor = statusKey;
+            logFeed(`History Finnhub tidak tersedia (s=${d.s}) - chart langsung mengikuti tick server pertama`);
+          }
           return false;
         }
         const mapped = d.c.map((close, i) => ({
@@ -1385,12 +1403,16 @@
         lastPrice = currentCandles[currentCandles.length - 1].close;
         livePriceEl.textContent = formatPricePrefix(lastPrice, 'METAL');
         renderHeavyIndicators(currentCandles, 'METAL', 'XAU', intervalSelect.value, 'FINNHUB HISTORY');
+        chart.priceScale('right').applyOptions({ autoScale: true });
         chart.timeScale().fitContent();
         macdChart.timeScale().fitContent();
-        logFeed(`History XAU ASLI loaded: ${currentCandles.length} candle dari Finnhub (${sym} res ${resolution})`);
+        logFeed(`History XAU ASLI loaded: ${currentCandles.length} candle (${sym})`);
         return true;
       } catch (e) {
-        logFeed('History error: ' + e.message);
+        if (seq === requestSeq && loggedHistoryStatusFor !== statusKey) {
+          loggedHistoryStatusFor = statusKey;
+          logFeed('History error: ' + e.message + ' - chart langsung mengikuti tick server');
+        }
         return false;
       }
     }
@@ -1572,7 +1594,7 @@
       const ts = Number(serverTsMs) || Date.now();
       if (!Number.isFinite(px) || px <= 0) return;
 
-      const stepSec = getActiveCountdownSeconds();
+      const stepSec = activeBucketSeconds || getActiveCountdownSeconds();
       if (!currentCandles.length) {
         seedInitialCandles(px, ts, stepSec, currentMarketType);
       }
@@ -1603,10 +1625,22 @@
       const lastC = currentCandles[lastIdx];
 
       let updatedC = null;
-      if (!lastC || bucket > lastC.time) {
-        updatedC = { time: bucket, open: px, high: px, low: px, close: px, volume: qty || 1 };
+      if (!lastC) {
+        updatedC = { time: bucket, open: px, high: px, low: px, close: px, volume: qty || 0 };
+        currentCandles = [updatedC];
+        candleSeries.setData(currentCandles);
+      } else if (bucket > lastC.time) {
+        const openPx = lastC.close;
+        updatedC = {
+          time: bucket,
+          open: openPx,
+          high: Math.max(openPx, px),
+          low: Math.min(openPx, px),
+          close: px,
+          volume: qty || 0
+        };
         currentCandles.push(updatedC);
-        currentCandles = normalizeCandleSeries(currentCandles);
+        if (currentCandles.length > 240) currentCandles.shift();
         candleSeries.update(updatedC);
       } else if (bucket === lastC.time) {
         updatedC = {
@@ -1644,7 +1678,6 @@
       const stepSec = getActiveCountdownSeconds();
       const nowSec = Math.floor(Date.now() / 1000);
       const currentBucket = Math.floor(nowSec / stepSec);
-      const bucketStartSec = currentBucket * stepSec;
       const nextBucketSec = (currentBucket + 1) * stepSec;
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
       const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
@@ -1657,22 +1690,8 @@
       document.getElementById('candlePhaseText').textContent =
         `${stepSec}s • ${phaseText} • Next: ${formatClockWIB(nextBucketSec)} WIB`;
 
-      const bucketChanged = (lastCandleBucket !== null && currentBucket !== lastCandleBucket) ||
-        (lastCountdownPeriod !== null && lastCountdownPeriod !== stepSec);
       lastCandleBucket = currentBucket;
       lastCountdownPeriod = stepSec;
-
-      if (bucketChanged && currentCandles.length) {
-        const lastC = currentCandles[currentCandles.length - 1];
-        if (bucketStartSec > lastC.time) {
-          const px = lastC.close;
-          const newCandle = { time: bucketStartSec, open: px, high: px, low: px, close: px, volume: 0 };
-          currentCandles.push(newCandle);
-          currentCandles = normalizeCandleSeries(currentCandles);
-          candleSeries.update(newCandle);
-          needsIndicatorRecalc = true;
-        }
-      }
 
       if (needsIndicatorRecalc && (nowMs - lastHeavyCalcMs) >= INDICATOR_REFRESH_MS && currentCandles.length) {
         lastHeavyCalcMs = nowMs;
@@ -1724,7 +1743,16 @@
         alert('Masukkan Finnhub API Key terlebih dahulu');
         return;
       }
+      requestSeq++;
+      const seq = requestSeq;
       stopAllLiveFeeds();
+      currentCandles = [];
+      candleSeries.setData([]);
+      lastPrice = 0;
+      tickCount = 0;
+      loggedHistoryStatusFor = '';
+      activeBucketSeconds = getActiveCountdownSeconds();
+
       currentMarketType = 'METAL';
       currentSymbol = 'XAU';
       currentSourceLabel = `FINNHUB ${sym}`;
@@ -1735,13 +1763,15 @@
 
       finnhubWs = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(key)}`);
       finnhubWs.onopen = () => {
+        if (seq !== requestSeq) return;
         finnhubWs.send(JSON.stringify({ type: 'subscribe', symbol: sym }));
         document.getElementById('feedBadge').textContent = '● FINNHUB LIVE 1S';
         document.getElementById('connInfo').innerHTML = '<span class="ok">✅ Connected! Menunggu tick server Finnhub...</span>';
         logFeed(`Subscribed ${sym}`);
-        fetchFinnhubHistoryForXAU();
+        fetchFinnhubHistoryForXAU(seq);
       };
       finnhubWs.onmessage = (e) => {
+        if (seq !== requestSeq) return;
         try {
           const d = JSON.parse(e.data);
           if (d.type === 'ping') return;
@@ -1755,6 +1785,7 @@
         } catch (_) {}
       };
       finnhubWs.onerror = () => {
+        if (seq !== requestSeq) return;
         document.getElementById('connInfo').innerHTML = '<span class="bad">❌ Gagal connect - cek API Key</span>';
       };
       finnhubWs.onclose = () => {
@@ -1762,7 +1793,7 @@
       };
     }
 
-    function connectExchangeTradeStream(wsSymbol) {
+    function connectExchangeTradeStream(wsSymbol, seq) {
       const streamName = `${wsSymbol.toLowerCase()}@trade`;
       if (activeExchangeStream === streamName && exchangeWs && exchangeWs.readyState === WebSocket.OPEN) return;
       if (exchangeWsReconnectTimer) { clearTimeout(exchangeWsReconnectTimer); exchangeWsReconnectTimer = null; }
@@ -1771,11 +1802,12 @@
 
       exchangeWs = new WebSocket(`wss://stream.binance.com:9443/ws/${streamName}`);
       exchangeWs.onopen = () => {
+        if (seq !== requestSeq || activeExchangeStream !== streamName) return;
         document.getElementById('feedBadge').textContent = `● ${wsSymbol.toUpperCase()} @TRADE 1S`;
         logFeed(`Live stream ${streamName} aktif`);
       };
       exchangeWs.onmessage = (evt) => {
-        if (activeExchangeStream !== streamName) return;
+        if (seq !== requestSeq || activeExchangeStream !== streamName) return;
         try {
           const msg = JSON.parse(evt.data);
           if (msg && msg.p) {
@@ -1784,16 +1816,20 @@
         } catch (_) {}
       };
       exchangeWs.onclose = () => {
-        if (activeExchangeStream !== streamName) return;
+        if (seq !== requestSeq || activeExchangeStream !== streamName) return;
         exchangeWsReconnectTimer = setTimeout(() => {
-          if (activeExchangeStream === streamName) connectExchangeTradeStream(wsSymbol);
+          if (seq === requestSeq && activeExchangeStream === streamName) {
+            connectExchangeTradeStream(wsSymbol, seq);
+          }
         }, 1500);
       };
     }
 
     function startDemo() {
+      requestSeq++;
       stopAllLiveFeeds();
-      const basePx = lastPrice > 0 ? lastPrice : 3793.80;
+      const basePx = lastPrice > 0 ? lastPrice : 3758.35;
+      activeBucketSeconds = getActiveCountdownSeconds();
       currentMarketType = 'METAL';
       currentSymbol = 'XAU';
       currentSourceLabel = 'DEMO 1S';
@@ -1801,7 +1837,7 @@
       document.getElementById('marketTypeTag').textContent = 'DEMO 1S';
       document.getElementById('feedBadge').textContent = '● DEMO 1S ACTIVE';
       shouldResetZoomNextRender = true;
-      seedInitialCandles(basePx, Date.now(), getActiveCountdownSeconds(), 'METAL');
+      seedInitialCandles(basePx, Date.now(), activeBucketSeconds, 'METAL');
       lastPrice = basePx;
       logFeed('Mode Demo 1 Detik aktif');
       demoTimer = setInterval(() => {
@@ -1816,6 +1852,8 @@
         ? [{ title: 'Pasar saham Indonesia memantau pergerakan IHSG, aliran dana asing, dan kebijakan suku bunga.', source: 'IDX Macro Feed', time: 'Live' }]
         : marketType === 'METAL'
         ? [{ title: 'Spot Gold (XAU/USD) merespons pergerakan imbal hasil obligasi AS, DXY, dan ekspektasi kebijakan moneter.', source: 'Metals Macro Feed', time: 'Live' }]
+        : marketType === 'CRYPTO'
+        ? [{ title: 'Pasar aset kripto memantau likuiditas spot, aliran dana institusional, dan volatilitas intraday.', source: 'Crypto Market Feed', time: 'Live' }]
         : [{ title: 'Pasar global memantau arah suku bunga, data makroekonomi, dan likuiditas aset berisiko.', source: 'Global Macro Feed', time: 'Live' }];
 
       latestHeadlines = items;
@@ -1830,7 +1868,10 @@
     }
 
     async function runFullAnalysis(resetZoom = false) {
+      requestSeq++;
+      const seq = requestSeq;
       if (resetZoom) shouldResetZoomNextRender = true;
+
       const rawSearch = (customSearchInput.value || '').trim();
       const forcedCat = searchMarketType.value;
 
@@ -1842,7 +1883,11 @@
         if (clean) {
           symbol = clean;
           marketType = forcedCat === 'AUTO'
-            ? (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(clean) ? 'METAL' : clean.endsWith('USDT') || ['BTC', 'ETH', 'SOL'].includes(clean) ? 'CRYPTO' : 'US')
+            ? (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(clean)
+              ? 'METAL'
+              : clean.endsWith('USDT') || ['BTC', 'ETH', 'SOL', 'BNB'].includes(clean)
+              ? 'CRYPTO'
+              : 'US')
             : forcedCat;
         }
       } else {
@@ -1851,21 +1896,33 @@
         symbol = selSym;
       }
 
+      stopAllLiveFeeds();
+      currentCandles = [];
+      candleSeries.setData([]);
+      lastPrice = 0;
+      tickCount = 0;
+      loggedHistoryStatusFor = '';
+
       currentMarketType = marketType;
       currentSymbol = symbol;
-      document.getElementById('displayPair').textContent = marketType === 'CRYPTO' ? symbol.replace('USDT', '/USDT') : `${symbol} / USD`;
+      document.getElementById('displayPair').textContent = marketType === 'CRYPTO'
+        ? symbol.replace('USDT', '/USDT')
+        : `${symbol} / USD`;
       document.getElementById('marketTypeTag').textContent = marketType;
 
-      const stepSec = getActiveCountdownSeconds();
       const nowMs = Date.now();
 
       if (marketType === 'CRYPTO') {
         const cSym = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
         currentSymbol = cSym;
+        activeBucketSeconds = getIntervalSeconds(intervalSelect.value);
         currentSourceLabel = `${cSym} @TRADE`;
+        document.getElementById('feedBadge').textContent = `● ${cSym} LOADING...`;
+
         try {
           const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${cSym}&interval=${intervalSelect.value}&limit=200`);
           const raw = await res.json();
+          if (seq !== requestSeq) return;
           if (Array.isArray(raw) && raw.length > 0) {
             currentCandles = normalizeCandleSeries(raw.map(d => ({
               time: Math.floor(d[0] / 1000),
@@ -1876,6 +1933,7 @@
               volume: parseFloat(d[5])
             })));
             candleSeries.setData(currentCandles);
+            chart.priceScale('right').applyOptions({ autoScale: true });
             lastPrice = currentCandles[currentCandles.length - 1].close;
             livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
             renderHeavyIndicators(currentCandles, marketType, cSym, intervalSelect.value, currentSourceLabel);
@@ -1885,29 +1943,30 @@
               shouldResetZoomNextRender = false;
             }
           }
-        } catch (_) {}
-        if (!finnhubWs) connectExchangeTradeStream(cSym);
+        } catch (e) {
+          if (seq === requestSeq) logFeed('Gagal load klines Binance: ' + e.message);
+        }
+
+        if (seq === requestSeq) {
+          connectExchangeTradeStream(cSym, seq);
+        }
       } else if (marketType === 'METAL') {
-        const ok = await fetchFinnhubHistoryForXAU();
-        if (!ok) {
-          const fallbackPx = symbol === 'XAG' ? 31.5 : (lastPrice > 0 ? lastPrice : 3793.80);
-          currentSourceLabel = `${symbol} LIVE 1S`;
-          if (!currentCandles.length || resetZoom) {
-            seedInitialCandles(fallbackPx, nowMs, stepSec, marketType);
-            lastPrice = fallbackPx;
-          } else {
-            renderHeavyIndicators(currentCandles, marketType, symbol, intervalSelect.value, currentSourceLabel);
-          }
+        activeBucketSeconds = getActiveCountdownSeconds();
+        currentSourceLabel = `${symbol} LIVE 1S`;
+        const hasKey = Boolean((document.getElementById('apiKey').value || HIDDEN_API_CONFIG.finnhubKey || '').trim());
+        if (hasKey) {
+          await fetchFinnhubHistoryForXAU(seq);
+        } else {
+          document.getElementById('feedBadge').textContent = '● MENUNGGU FINNHUB WS';
+          logFeed('Pilih & klik Connect Finnhub untuk stream XAU/USD real-time');
         }
       } else {
-        const fallbackPx = symbol === 'XAG' ? 31.5 : (lastPrice > 0 ? lastPrice : 3793.80);
-        currentSourceLabel = `${symbol} LIVE 1S`;
-        if (!currentCandles.length || resetZoom) {
-          seedInitialCandles(fallbackPx, nowMs, stepSec, marketType);
-          lastPrice = fallbackPx;
-        } else {
-          renderHeavyIndicators(currentCandles, marketType, symbol, intervalSelect.value, currentSourceLabel);
-        }
+        activeBucketSeconds = getActiveCountdownSeconds();
+        const fallbackPx = symbol === 'SPY' ? 590 : symbol === 'NVDA' ? 140 : symbol === 'AAPL' ? 235 : symbol === 'BBCA' ? 10200 : 100;
+        currentSourceLabel = `${symbol} SEED`;
+        seedInitialCandles(fallbackPx, nowMs, activeBucketSeconds, marketType);
+        lastPrice = fallbackPx;
+        livePriceEl.textContent = formatPricePrefix(fallbackPx, marketType);
       }
 
       fetchLiveMarketNews(marketType);
@@ -1928,22 +1987,26 @@
 
     intervalSelect.addEventListener('change', () => {
       customIntervalSecInput.value = getIntervalSeconds(intervalSelect.value);
+      activeBucketSeconds = getIntervalSeconds(intervalSelect.value);
       lastCandleBucket = null;
       lastCountdownPeriod = null;
       shouldResetZoomNextRender = true;
-      currentCandles = [];
       runFullAnalysis(true);
     });
 
     customIntervalSecInput.addEventListener('change', () => {
       const v = parseInt(customIntervalSecInput.value, 10);
-      customIntervalSecInput.value = Number.isFinite(v) ? Math.min(86400, Math.max(5, v)) : getIntervalSeconds(intervalSelect.value);
+      const clamped = Number.isFinite(v) ? Math.min(86400, Math.max(5, v)) : getIntervalSeconds(intervalSelect.value);
+      customIntervalSecInput.value = clamped;
+      if (currentMarketType !== 'CRYPTO') activeBucketSeconds = clamped;
       lastCandleBucket = null;
       lastCountdownPeriod = null;
     });
 
     resetIntervalSecBtn.addEventListener('click', () => {
-      customIntervalSecInput.value = getIntervalSeconds(intervalSelect.value);
+      const tfSec = getIntervalSeconds(intervalSelect.value);
+      customIntervalSecInput.value = tfSec;
+      activeBucketSeconds = tfSec;
       lastCandleBucket = null;
       lastCountdownPeriod = null;
     });
@@ -1957,6 +2020,7 @@
     }
 
     customIntervalSecInput.value = getIntervalSeconds(intervalSelect.value);
+    activeBucketSeconds = getIntervalSeconds(intervalSelect.value);
     applyIndicatorVisibility();
     runFullAnalysis(true);
     const loop1sId = setInterval(tickOneSecondLoop, 1000);
