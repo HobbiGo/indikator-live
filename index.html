@@ -1098,20 +1098,12 @@
       const mapByTime = new Map();
       for (const item of list) {
         const t = Math.floor(Number(item.time));
-        const o = Number(item.open);
-        const h = Number(item.high);
-        const l = Number(item.low);
-        const c = Number(item.close);
-        if (!Number.isFinite(t) || t <= 0) continue;
-        if (![o, h, l, c].every(v => Number.isFinite(v) && v > 0)) continue;
-        mapByTime.set(t, {
-          time: t,
-          open: o,
-          high: Math.max(o, h, l, c),
-          low: Math.min(o, h, l, c),
-          close: c,
-          volume: Number.isFinite(Number(item.volume)) ? Number(item.volume) : 0
-        });
+        const o = Number(item.open), h = Number(item.high), l = Number(item.low), close = Number(item.close);
+        const volume = Number(item.volume);
+        if (!Number.isSafeInteger(t) || t <= 0) continue;
+        if (![o,h,l,close].every(v=>Number.isFinite(v) && v>0)) continue;
+        if (h < Math.max(o,close,l) || l > Math.min(o,close,h)) continue;
+        mapByTime.set(t, { time:t, open:o, high:h, low:l, close, volume:Number.isFinite(volume) && volume>=0 ? volume : 0 });
       }
       return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-500);
     }
@@ -1416,9 +1408,14 @@
 
     function clearMarketDataState() {
       currentCandles = [];
+      lastAcceptedTradeTsMs = 0;
+      latestContext = null;
       candleSeries.setData([]);
       ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
       macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]);
+      aoSeries.setData([]);
+      document.getElementById('aoVal').textContent = 'Menunggu data';
+      document.getElementById('aoSummary').textContent = 'Menunggu 34 candle';
       cachedMarkers = []; cachedSR = { support: null, resistance: null };
       applySupportResistanceLines();
       document.getElementById('feedBadge').textContent = '● MENUNGGU DATA ASLI';
@@ -1499,7 +1496,7 @@
         const tdInterval = tdIntervalMap[intervalSelect.value] || '1min';
         const pairSym = symbol === 'XAG' ? 'XAG/USD' : 'XAU/USD';
         try {
-          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pairSym)}&interval=${encodeURIComponent(tdInterval)}&outputsize=180&apikey=${encodeURIComponent(tdKey)}`;
+          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pairSym)}&interval=${encodeURIComponent(tdInterval)}&outputsize=500&apikey=${encodeURIComponent(tdKey)}`;
           const res = await fetch(url);
           const d = await res.json();
           if (seq !== requestSeq || currentMarketType !== 'METAL') return false;
@@ -1525,6 +1522,7 @@
               chart.priceScale('right').applyOptions({ autoScale: true });
               chart.timeScale().fitContent();
               macdChart.timeScale().fitContent();
+      aoChart.timeScale().fitContent();
               logFeed(`Twelve Data ${pairSym} loaded: ${currentCandles.length} candle`);
               return true;
             }
@@ -1751,8 +1749,10 @@
 
     function onTick(price, serverTsMs, qty = 0) {
       const px = Number(price);
-      const ts = Number(serverTsMs) || Date.now();
-      if (!Number.isFinite(px) || px <= 0) return;
+      const ts = Number(serverTsMs);
+      if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(ts) || ts <= 0) return;
+      if (ts > Date.now() + 60000 || ts < lastAcceptedTradeTsMs) return;
+      lastAcceptedTradeTsMs = Math.max(lastAcceptedTradeTsMs, ts);
 
       const stepSec = getSyncedStepSeconds();
       if (!Number.isFinite(ts) || ts <= 0) return;
@@ -1788,17 +1788,13 @@ tickCount++;
         currentCandles = [updatedC];
         candleSeries.setData(currentCandles);
       } else if (bucket > lastC.time) {
-        const openPx = lastC.close;
+        // First real trade in the new bucket defines its open. Do not carry prior close forward.
         updatedC = {
-          time: bucket,
-          open: openPx,
-          high: Math.max(openPx, px),
-          low: Math.min(openPx, px),
-          close: px,
-          volume: qty || 0
+          time: bucket, open: px, high: px, low: px, close: px,
+          volume: Number.isFinite(Number(qty)) && Number(qty) > 0 ? Number(qty) : 0
         };
         currentCandles.push(updatedC);
-        if (currentCandles.length > 240) currentCandles.shift();
+        if (currentCandles.length > 500) currentCandles.shift();
         candleSeries.update(updatedC);
       } else if (bucket === lastC.time) {
         updatedC = {
@@ -1807,7 +1803,7 @@ tickCount++;
           high: Math.max(lastC.high, px),
           low: Math.min(lastC.low, px),
           close: px,
-          volume: (lastC.volume || 0) + (qty || 0)
+          volume: (lastC.volume || 0) + (Number.isFinite(Number(qty)) && Number(qty) > 0 ? Number(qty) : 0)
         };
         currentCandles[lastIdx] = updatedC;
         candleSeries.update(updatedC);
@@ -2099,7 +2095,7 @@ tickCount++;
 
         let loadedFromApi = false;
         try {
-          const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${cSym}&interval=${intervalSelect.value}&limit=200`);
+          const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${cSym}&interval=${intervalSelect.value}&limit=500`);
           const raw = await res.json();
           if (seq !== requestSeq) return;
           if (Array.isArray(raw) && raw.length > 0) {
