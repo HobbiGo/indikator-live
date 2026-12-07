@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Trading Analyzer Pro — Multi-Market Data</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/lib/m1-candle-engine.js"></script>
   <style>
     :root {
       --bg-main: #070D19;
@@ -951,6 +952,14 @@
     let publicQuoteRefreshInFlight = false;
     let publicMarketRefreshRequestSeq = null;
     let publicMarketPollMode = false;
+    let twelveDataWs = null;
+    let twelveDataReconnectTimer = null;
+    let twelveDataReconnectDelayMs = 1000;
+    let twelveDataStreamIntentionalClose = false;
+    let xauStreamHasTick = false;
+    let lastProviderTickTsMs = 0;
+    let lastProviderTickPerfMs = 0;
+    let lastProviderTickAgeMs = null;
     let lastProcessedPublicQuoteTimestamp = 0;
     let lastProcessedPublicQuotePrice = null;
     let lastPublicQuotePrice = null;
@@ -1417,13 +1426,19 @@
         }
 
         if (!isRefresh) {
-          if (!publicMarketRefreshTimer) {
-            publicMarketRefreshTimer = setInterval(() => fetchPublicYahooHistory(seq, marketType, symbol, true), 60000);
+          const isXauStream = marketType === 'METAL' && ['XAU', 'GOLD', 'XAUUSD', 'XAU/USD'].includes(String(symbol).toUpperCase());
+          if (!isXauStream) {
+            if (!publicMarketRefreshTimer) {
+              publicMarketRefreshTimer = setInterval(() => fetchPublicYahooHistory(seq, marketType, symbol, true), 60000);
+            }
+            if (!publicQuoteRefreshTimer) {
+              publicQuoteRefreshTimer = setInterval(() => fetchPublicMarketQuote(seq, marketType, symbol), 15000);
+            }
+            await fetchPublicMarketQuote(seq, marketType, symbol);
+          } else {
+            publicMarketPollMode = false;
+            document.getElementById('connInfo').textContent = 'Histori OHLC awal dari Twelve Data. Harga berjalan akan masuk melalui WebSocket tick asli; tidak memakai REST quote polling.';
           }
-          if (!publicQuoteRefreshTimer) {
-            publicQuoteRefreshTimer = setInterval(() => fetchPublicMarketQuote(seq, marketType, symbol), 15000);
-          }
-          await fetchPublicMarketQuote(seq, marketType, symbol);
         }
         return true;
       } catch (error) {
@@ -1747,23 +1762,64 @@
       renderNewsContextCommentary();
     }
 
-    function onTick(price, serverTsMs, qty = 0) {
+    function onTick(price, providerTsMs, qty = 0, providerAgeMs = null) {
       const px = Number(price);
-      const ts = Number(serverTsMs) || Date.now();
-      if (!Number.isFinite(px) || px <= 0) return;
+      const ts = Number(providerTsMs);
+      if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(ts) || ts <= 0) return;
+      if (!window.HanzM1Engine || typeof window.HanzM1Engine.applyTick !== 'function') {
+        document.getElementById('connInfo').textContent = 'Mesin candle timestamp tidak berhasil dimuat.';
+        return;
+      }
 
       const stepSec = getSyncedStepSeconds();
-      if (!currentCandles.length) seedInitialCandles();
+      const bucket = window.HanzM1Engine.bucketTime(ts, stepSec);
+      if (bucket === null) return;
+
+      let baseCandles = currentCandles;
+      let droppedProviderCurrentCandle = false;
+      const lastBefore = baseCandles.length ? baseCandles[baseCandles.length - 1] : null;
+
+      // On the first XAU tick, replace the provider's possibly-forming final REST bar
+      // with a candle whose OHLC starts from actual WebSocket ticks only.
+      if (currentMarketType === 'METAL' && !xauStreamHasTick && lastBefore && bucket === Number(lastBefore.time)) {
+        baseCandles = baseCandles.slice(0, -1);
+        droppedProviderCurrentCandle = true;
+      }
+
+      const result = window.HanzM1Engine.applyTick(
+        baseCandles,
+        { timestampMs: ts, price: px, volume: Number(qty) || 0 },
+        stepSec,
+        600
+      );
+      if (!result.accepted) return;
+
+      currentCandles = result.candles;
+      xauStreamHasTick = currentMarketType === 'METAL' ? true : xauStreamHasTick;
+
+      if (result.action === 'first' || droppedProviderCurrentCandle) {
+        candleSeries.setData(currentCandles);
+      } else {
+        candleSeries.update(result.candle);
+      }
+
+      if (currentMarketType === 'METAL') {
+        lastProviderTickTsMs = ts;
+        lastProviderTickPerfMs = performance.now();
+        lastProviderTickAgeMs = Number.isFinite(Number(providerAgeMs)) ? Math.max(0, Number(providerAgeMs)) : null;
+      }
 
       tickCount++;
       tickCountThisSec++;
 
-      const latency = Math.max(0, (Date.now() - ts) / 1000);
+      const latency = Number.isFinite(Number(providerAgeMs))
+        ? Math.max(0, Number(providerAgeMs)) / 1000
+        : Math.max(0, (Date.now() - ts) / 1000);
       const latEl = document.getElementById('latency');
       latEl.textContent = latency.toFixed(1) + 's';
-      latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
+      latEl.className = latency <= 3 ? 'ok' : latency <= 8 ? 'warn' : 'bad';
       document.getElementById('tickCount').textContent = tickCount;
-      document.getElementById('lastTick').textContent = new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false });
+      document.getElementById('lastTick').textContent = formatClockWIB(Math.floor(ts / 1000)) + ' WIB';
 
       if (lastPrice !== 0) {
         const diff = px - lastPrice;
@@ -1773,48 +1829,12 @@
       }
 
       livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
-      document.getElementById('lastUpdated').textContent = `Live: ${formatClockWIB(Math.floor(ts / 1000))} WIB`;
+      document.getElementById('lastUpdated').textContent = 'Tick provider: ' + formatClockWIB(Math.floor(ts / 1000)) + ' WIB';
       lastPrice = px;
-
-      const bucket = Math.floor(Math.floor(ts / 1000) / stepSec) * stepSec;
-      const lastIdx = currentCandles.length - 1;
-      const lastC = currentCandles[lastIdx];
-
-      let updatedC = null;
-      if (!lastC) {
-        updatedC = { time: bucket, open: px, high: px, low: px, close: px, volume: qty || 0 };
-        currentCandles = [updatedC];
-        candleSeries.setData(currentCandles);
-      } else if (bucket < lastC.time) {
-        return;
-      } else if (bucket > lastC.time) {
-        updatedC = {
-          time: bucket,
-          open: px,
-          high: px,
-          low: px,
-          close: px,
-          volume: qty || 0
-        };
-        currentCandles.push(updatedC);
-        if (currentCandles.length > 240) currentCandles.shift();
-        candleSeries.update(updatedC);
-      } else if (bucket === lastC.time) {
-        updatedC = {
-          time: lastC.time,
-          open: lastC.open,
-          high: Math.max(lastC.high, px),
-          low: Math.min(lastC.low, px),
-          close: px,
-          volume: (lastC.volume || 0) + (qty || 0)
-        };
-        currentCandles[lastIdx] = updatedC;
-        candleSeries.update(updatedC);
-      }
 
       if (latestContext) {
         latestContext.currentPrice = px;
-        if (updatedC) latestContext.lastCandle = updatedC;
+        latestContext.lastCandle = result.candle;
         updatePressureUI(latestContext);
         updateNextCandleUI(latestContext);
         updateTargetsBookedStatus(latestContext);
@@ -1831,25 +1851,148 @@
       }
     }
 
+    function getEstimatedProviderNowMs() {
+      if (!lastProviderTickTsMs || !lastProviderTickPerfMs) return null;
+      return lastProviderTickTsMs + Math.max(0, performance.now() - lastProviderTickPerfMs);
+    }
+
+    function updateXauStreamAge() {
+      if (currentMarketType !== 'METAL' || !lastProviderTickPerfMs) return;
+      const elapsed = Math.max(0, performance.now() - lastProviderTickPerfMs);
+      const ageMs = (Number(lastProviderTickAgeMs) || 0) + elapsed;
+      const ageSec = ageMs / 1000;
+      const latencyEl = document.getElementById('latency');
+      latencyEl.textContent = ageSec.toFixed(1) + 's';
+      latencyEl.className = ageSec <= 3 ? 'ok' : ageSec <= 8 ? 'warn' : 'bad';
+      if (ageSec > 15) {
+        document.getElementById('feedBadge').textContent = '● XAU DATA STALE';
+      } else if (twelveDataWs && twelveDataWs.readyState === WebSocket.OPEN) {
+        document.getElementById('feedBadge').textContent = '● XAU WEBSOCKET LIVE';
+      }
+    }
+
+    function connectTwelveDataStream(seq) {
+      if (seq !== requestSeq || currentMarketType !== 'METAL') return;
+      if (twelveDataWs && (twelveDataWs.readyState === WebSocket.OPEN || twelveDataWs.readyState === WebSocket.CONNECTING)) return;
+
+      twelveDataStreamIntentionalClose = false;
+      const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socketUrl = scheme + '//' + window.location.host + '/api/market-stream';
+      document.getElementById('feedBadge').textContent = '● MENGHUBUNGKAN TWELVE DATA WS';
+      document.getElementById('connInfo').textContent = 'Membuka koneksi WebSocket server-ke-server. API key tetap berada di server.';
+      tickRateBadgeEl.textContent = 'WEBSOCKET • MENUNGGU TICK';
+
+      let socket;
+      try {
+        socket = new WebSocket(socketUrl);
+        twelveDataWs = socket;
+      } catch (error) {
+        scheduleTwelveDataReconnect(seq);
+        return;
+      }
+
+      socket.addEventListener('open', () => {
+        if (seq !== requestSeq) { socket.close(); return; }
+        twelveDataReconnectDelayMs = 1000;
+        document.getElementById('feedBadge').textContent = '● WEBSOCKET CONNECTED';
+        document.getElementById('connInfo').textContent = 'WebSocket tersambung ke gateway HANZ. Menunggu tick harga XAU/USD dari Twelve Data.';
+      });
+
+      socket.addEventListener('message', (event) => {
+        if (seq !== requestSeq) return;
+        let message;
+        try { message = JSON.parse(event.data); } catch (_) { return; }
+
+        if (message.type === 'status') {
+          const status = String(message.status || '').toLowerCase();
+          if (status === 'connected') {
+            document.getElementById('feedBadge').textContent = '● TWELVE DATA WS LIVE';
+            document.getElementById('connInfo').textContent = 'Provider WebSocket tersambung. Simbol XAU/USD • tick asli • timestamp Unix provider.';
+          } else if (status === 'connecting') {
+            document.getElementById('feedBadge').textContent = '● MENGHUBUNGKAN PROVIDER';
+          } else if (status === 'error') {
+            document.getElementById('feedBadge').textContent = '● PROVIDER WS ERROR';
+            document.getElementById('connInfo').textContent = message.message || 'Koneksi provider gagal.';
+          } else if (status === 'disconnected') {
+            document.getElementById('feedBadge').textContent = '● PROVIDER TERPUTUS';
+          }
+          return;
+        }
+
+        if (message.type === 'provider-status') {
+          if (message.status === 'error') {
+            document.getElementById('connInfo').textContent = 'Twelve Data: ' + (message.message || 'status provider error');
+          }
+          return;
+        }
+
+        if (message.type !== 'tick' || String(message.symbol || '').toUpperCase() !== 'XAU/USD') return;
+        const providerTsMs = Number(message.timestamp) * 1000;
+        const price = Number(message.price);
+        const ageMs = Number(message.providerAgeMs);
+        if (!Number.isFinite(providerTsMs) || providerTsMs <= 0 || !Number.isFinite(price) || price <= 0) return;
+
+        onTick(price, providerTsMs, 0, Number.isFinite(ageMs) ? ageMs : null);
+        const bid = Number(message.bid), ask = Number(message.ask);
+        const spread = Number.isFinite(bid) && bid > 0 && Number.isFinite(ask) && ask >= bid ? ask - bid : null;
+        const quoteMeta = spread !== null ? ' • Bid ' + bid.toFixed(2) + ' / Ask ' + ask.toFixed(2) + ' / Spread ' + spread.toFixed(2) : '';
+        document.getElementById('connInfo').textContent = 'Twelve Data WebSocket • XAU/USD • tick provider diterima' + quoteMeta;
+        document.getElementById('feedBadge').textContent = Number.isFinite(ageMs) && ageMs > 15000 ? '● XAU DATA STALE' : '● XAU WEBSOCKET LIVE';
+      });
+
+      socket.addEventListener('error', () => {
+        document.getElementById('feedBadge').textContent = '● WEBSOCKET ERROR';
+      });
+
+      socket.addEventListener('close', () => {
+        if (twelveDataWs === socket) twelveDataWs = null;
+        if (!twelveDataStreamIntentionalClose && seq === requestSeq) {
+          document.getElementById('feedBadge').textContent = '● WEBSOCKET RECONNECTING';
+          scheduleTwelveDataReconnect(seq);
+        }
+      });
+    }
+
+    function scheduleTwelveDataReconnect(seq) {
+      if (twelveDataStreamIntentionalClose || seq !== requestSeq || twelveDataReconnectTimer) return;
+      const delay = twelveDataReconnectDelayMs;
+      twelveDataReconnectTimer = setTimeout(() => {
+        twelveDataReconnectTimer = null;
+        if (seq === requestSeq && currentMarketType === 'METAL') connectTwelveDataStream(seq);
+      }, delay);
+      twelveDataReconnectDelayMs = Math.min(30000, twelveDataReconnectDelayMs * 2);
+    }
+
     function tickOneSecondLoop() {
       const nowMs = performance.now();
       const stepSec = getSyncedStepSeconds();
-      const nowSec = Math.floor(Date.now() / 1000);
-      const currentBucket = Math.floor(nowSec / stepSec);
-      const nextBucketSec = (currentBucket + 1) * stepSec;
-      const remainingSec = Math.max(0, nextBucketSec - nowSec);
-      const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
+      const providerNowMs = currentMarketType === 'METAL' ? getEstimatedProviderNowMs() : null;
+      const nowMsForBucket = currentMarketType === 'METAL'
+        ? providerNowMs
+        : Date.now();
 
-      tickRateBadgeEl.textContent = publicMarketPollMode ? 'REST SNAPSHOT 15s' : 'NO LIVE TICK';
+      updateXauStreamAge();
+      tickRateBadgeEl.textContent = currentMarketType === 'METAL'
+        ? (twelveDataWs && twelveDataWs.readyState === WebSocket.OPEN ? 'WEBSOCKET • TICK' : 'WEBSOCKET • RECONNECT')
+        : (publicMarketPollMode ? 'REST SNAPSHOT 15s' : 'NO LIVE TICK');
       tickCountThisSec = 0;
 
-      document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
-      const phaseText = elapsedRatio > 0.75 ? 'Menjelang tutup candle' : elapsedRatio > 0.4 ? 'Fase tengah candle' : 'Awal candle';
-      document.getElementById('candlePhaseText').textContent =
-        `${stepSec}s • ${phaseText} • Next: ${formatClockWIB(nextBucketSec)} WIB`;
-
-      lastCandleBucket = currentBucket;
-      lastCountdownPeriod = stepSec;
+      if (nowMsForBucket === null) {
+        document.getElementById('candleCountdown').textContent = '--:--';
+        document.getElementById('candlePhaseText').textContent = 'Menunggu timestamp tick asli dari Twelve Data';
+      } else {
+        const nowSec = Math.floor(nowMsForBucket / 1000);
+        const currentBucket = Math.floor(nowSec / stepSec);
+        const nextBucketSec = (currentBucket + 1) * stepSec;
+        const remainingSec = Math.max(0, nextBucketSec - nowSec);
+        const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
+        document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
+        const phaseText = elapsedRatio > 0.75 ? 'Menjelang tutup candle' : elapsedRatio > 0.4 ? 'Fase tengah candle' : 'Awal candle';
+        document.getElementById('candlePhaseText').textContent =
+          `${stepSec}s • ${phaseText} • Batas provider: ${formatClockWIB(nextBucketSec)} WIB`;
+        lastCandleBucket = currentBucket;
+        lastCountdownPeriod = stepSec;
+      }
 
       if (needsIndicatorRecalc && (nowMs - lastHeavyCalcMs) >= INDICATOR_REFRESH_MS && currentCandles.length) {
         lastHeavyCalcMs = nowMs;
@@ -1873,9 +2016,12 @@
         document.getElementById('marketSessionBadge').textContent = '🇮🇩 IDX MARKET';
         document.getElementById('sessionClockText').textContent = `${jkt} WIB`;
       } else if (currentMarketType === 'METAL') {
-        const utc = now.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false });
-        document.getElementById('marketSessionBadge').textContent = '🪙 SPOT METAL (XAU/USD)';
-        document.getElementById('sessionClockText').textContent = `${utc} UTC • OTC`;
+        const providerNowMs = getEstimatedProviderNowMs();
+        const utc = providerNowMs
+          ? new Date(providerNowMs).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false })
+          : 'menunggu timestamp provider';
+        document.getElementById('marketSessionBadge').textContent = '🪙 XAU/USD • PROVIDER TIME';
+        document.getElementById('sessionClockText').textContent = `${utc} UTC`;
       } else {
         const ny = now.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false });
         document.getElementById('marketSessionBadge').textContent = '🇺🇸 US MARKET';
@@ -1884,6 +2030,9 @@
     }
 
     function stopAllLiveFeeds() {
+      twelveDataStreamIntentionalClose = true;
+      if (twelveDataReconnectTimer) { clearTimeout(twelveDataReconnectTimer); twelveDataReconnectTimer = null; }
+      if (twelveDataWs) { try { twelveDataWs.close(1000, 'Terminal changed market'); } catch (_) {} twelveDataWs = null; }
       if (finnhubWs) { try { finnhubWs.onclose = null; finnhubWs.close(); } catch (_) {} finnhubWs = null; }
       if (exchangeWsReconnectTimer) { clearTimeout(exchangeWsReconnectTimer); exchangeWsReconnectTimer = null; }
       if (exchangeWs) { try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {} exchangeWs = null; }
@@ -1896,6 +2045,10 @@
       lastProcessedPublicQuoteTimestamp = 0;
       lastProcessedPublicQuotePrice = null;
       publicMarketPollMode = false;
+      lastProviderTickTsMs = 0;
+      lastProviderTickPerfMs = 0;
+      lastProviderTickAgeMs = null;
+      xauStreamHasTick = false;
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
@@ -1988,16 +2141,21 @@
       if(raw){const clean=raw.toUpperCase().replace(/[^A-Z0-9^._]/g,'');if(clean){symbol=clean;market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;}}
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
-      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;lastProcessedPublicQuoteTimestamp=0;lastProcessedPublicQuotePrice=null;loggedHistoryStatusFor='';
+      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;lastProcessedPublicQuoteTimestamp=0;lastProcessedPublicQuotePrice=null;lastProviderTickTsMs=0;lastProviderTickPerfMs=0;lastProviderTickAgeMs=null;xauStreamHasTick=false;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
       document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN MARKET DATA';
       document.getElementById('connInfo').textContent='Mengambil candle OHLC dan quote dari provider yang sesuai. Tanpa data demo.';
       const loaded=await fetchPublicYahooHistory(seq,market,symbol);
       if(seq!==requestSeq)return;
-      if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Data Twelve Data tidak berhasil dimuat. Tidak ada fallback Yahoo, Binance, atau candle simulasi.';seedInitialCandles();}
+      if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Histori OHLC belum tersedia. Tidak ada fallback Yahoo, Binance, atau candle simulasi.';seedInitialCandles();}
+      if(market==='METAL'&&['XAU','GOLD','XAUUSD','XAU/USD'].includes(String(symbol).toUpperCase())) {
+        connectTwelveDataStream(seq);
+        document.getElementById('lastUpdated').textContent='Menunggu tick WebSocket bertimestamp provider...';
+      } else {
+        document.getElementById('lastUpdated').textContent='Pemeriksaan sumber selesai.';
+      }
       fetchLiveMarketNews(market,symbol);
-      document.getElementById('lastUpdated').textContent='Pemeriksaan sumber: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
     }
 
         symbolSelect.addEventListener('change', () => {
