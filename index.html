@@ -686,8 +686,8 @@
 
       <select id="symbolSelect">
         <optgroup label="Metals (Gold & Silver)">
-          <option value="METAL:XAU" selected>GOLD / XAU (Spot / Live)</option>
-          <option value="METAL:XAG">SILVER / XAG</option>
+          <option value="METAL:XAU" selected>GOLD / XAU (COMEX Futures Proxy)</option>
+          <option value="METAL:XAG">SILVER / XAG (COMEX Futures Proxy)</option>
         </optgroup>
         <optgroup label="Crypto (Multi-Feed 1s)">
           <option value="CRYPTO:BTCUSDT">BTC / USDT</option>
@@ -834,7 +834,7 @@
     <div class="sidebar">
       <div class="card">
         <div class="section-title">🌐 Koneksi Data Pasar Publik</div>
-        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Tanpa API key. Crypto menggunakan Binance Public API. Metal dan saham memakai histori publik Yahoo Finance jika dapat diakses; data dapat tertunda dan bukan feed resmi bursa.</div>
+        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Tanpa API key. Crypto menggunakan Binance Public API. Metal memakai kontrak futures COMEX GC=F/SI=F sebagai proxy (bukan harga spot XAU/XAG); saham memakai histori publik Yahoo Finance. Data dapat tertunda dan bukan feed resmi bursa.</div>
         <div class="news-item" style="margin-top:10px;">Tidak ada candle buatan. Jika sumber gagal, terminal menunggu data asli.</div>
         <input id="apiKey" type="password" value="" style="display:none" aria-hidden="true" />
         <input id="twelveDataKey" type="text" value="" style="display:none" aria-hidden="true" />
@@ -1439,7 +1439,7 @@
         document.getElementById('latency').textContent='Sumber tertunda';
         document.getElementById('latency').className='warn';
         document.getElementById('lastUpdated').textContent='Data publik diperiksa: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
-        currentSourceLabel='YAHOO FINANCE PUBLIC HISTORY — '+payload.ticker+' (UNOFFICIAL / DELAY POSSIBLE)';
+        currentSourceLabel='YAHOO FINANCE PUBLIC HISTORY — '+payload.ticker+(marketType==='METAL'?' (COMEX FUTURES PROXY; NOT SPOT)':' (UNOFFICIAL / DELAY POSSIBLE)');
         publicMarketPollMode=true;
         document.getElementById('feedBadge').textContent='● DATA PUBLIK • POLL 30S';
         document.getElementById('connInfo').innerHTML='<span class="warn">Sumber: Yahoo Finance publik. Histori dan quote dapat tertunda, bukan tick bursa 1 detik. Pembaruan diperiksa setiap 30 detik saat halaman aktif.</span>';
