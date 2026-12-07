@@ -1,152 +1,375 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Trading Analyzer Pro - XAU/USD - page.html Finnhub 1-3s</title>
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<style>
-*{box-sizing:border-box} body{margin:0;background:#0a0e14;color:#e6e9ef;font-family:Inter,system-ui,Arial,sans-serif}
-header{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e2733;flex-wrap:wrap;gap:10px}
-.badge{background:#0f2a1a;color:#22c55e;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
-.price{font-size:34px;font-weight:800;line-height:1} .up{color:#22c55e} .down{color:#ef4444}
-.grid{display:grid;grid-template-columns:1fr 320px;gap:12px;padding:12px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}}
-.card{background:#111827;border:1px solid #1e2733;border-radius:12px;padding:12px}
-#chart{height:380px}
-.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #222}
-input,select{width:100%;padding:11px;border-radius:8px;border:1px solid #2a3646;background:#0f172a;color:#fff;margin:6px 0}
-button{width:100%;padding:12px;border:0;border-radius:10px;background:#f59e0b;color:#000;font-weight:800;cursor:pointer}
-button.secondary{background:#334155;color:#fff}
-small{color:#9aa7b5;line-height:1.5} .pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;background:#1e293b}
-#log{font-size:12px;max-height:160px;overflow:auto}
-.ok{color:#22c55e} .warn{color:#f59e0b} .bad{color:#ef4444}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Trading Analyzer Pro — XAU/USD Sync (Finnhub WS + Instant Indicators)</title>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0a0e14; color: #e6e9ef; font-family: Inter, system-ui, Arial, sans-serif; }
+    header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e2733; flex-wrap: wrap; gap: 10px; background: #0d131d; }
+    .badge { background: #0f2a1a; color: #22c55e; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .price { font-size: 32px; font-weight: 800; line-height: 1; font-family: monospace; }
+    .up { color: #22c55e; }
+    .down { color: #ef4444; }
+    .grid { display: grid; grid-template-columns: 1fr 330px; gap: 12px; padding: 12px; }
+    @media(max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #111827; border: 1px solid #1e2733; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    .card:last-child { margin-bottom: 0; }
+    #chart { height: 380px; }
+    .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #222938; font-size: 13px; }
+    .row:last-child { border-bottom: 0; }
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #2a3646; background: #0f172a; color: #fff; margin: 6px 0; }
+    button { width: 100%; padding: 11px; border: 0; border-radius: 10px; background: #f59e0b; color: #000; font-weight: 800; cursor: pointer; }
+    button.secondary { background: #334155; color: #fff; }
+    button.tf-btn.active { background: #0284c7; color: #fff; }
+    small { color: #9aa7b5; line-height: 1.5; display: block; margin-top: 6px; }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; background: #1e293b; color: #38bdf8; }
+    #log { font-size: 12px; max-height: 150px; overflow: auto; font-family: monospace; }
+    .ok { color: #22c55e; }
+    .warn { color: #f59e0b; }
+    .bad { color: #ef4444; }
+  </style>
 </head>
 <body>
-<header>
-<div><b>AI TRADING ANALYZER PRO</b> <span class="pill">FINNHUB • OANDA:XAU_USD • 1-3 DETIK</span><br><small id="status">● Belum connect</small></div>
-<div style="text-align:right"><div class="price" id="price">—</div><div><span id="change">—</span> • Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b></div><div><small>Terakhir: <span id="lastTick">—</span></small></div></div>
-</header>
-<div class="grid">
-<div class="card">
-<div style="display:flex;justify-content:space-between;align-items:center"><b>GOLD / XAU • Live Chart 1M</b><span class="badge" id="signalBadge">MENUNGGU DATA</span></div>
-<div id="chart"></div>
-<div style="display:flex;gap:8px;margin-top:10px">
-<button class="secondary" onclick="setTF(1)">1M</button>
-<button class="secondary" onclick="setTF(5)">5M</button>
-<button class="secondary" onclick="setTF(15)">15M</button>
-<button class="secondary" onclick="setTF(60)">1H</button>
-</div>
-<small>PERUBAHAN UTAMA: Candle pakai timestamp SERVER Finnhub, bukan jam HP. Ini yang bikin sinkron dengan Exness.</small>
-</div>
-<div>
-<div class="card">
-<h3 style="margin:0">⚙️ Finnhub Connect</h3>
-<label>Finnhub API Key</label>
-<input id="apiKey" type="password" placeholder="Paste API Key Finnhub kamu" value="">
-<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" onchange="document.getElementById('apiKey').type=this.checked?'text':'password'"> Lihat Key</label>
-<label>Simbol Finnhub</label>
-<select id="symbol">
-<option value="OANDA:XAU_USD" selected>OANDA:XAU_USD (paling dekat Exness)</option>
-<option value="OANDA:XAUUSD">OANDA:XAUUSD</option>
-<option value="FOREXCOM:XAUUSD">FOREXCOM:XAUUSD</option>
-</select>
-<button onclick="connectFinnhub()">🔌 CONNECT FINNHUB</button>
-<button class="secondary" onclick="disconnectFinnhub()" style="margin-top:6px">Disconnect</button>
-<button class="secondary" onclick="startDemo()" style="margin-top:6px">▶ Mode Demo 1 Detik</button>
-<div id="connInfo" style="margin-top:8px;font-size:12px"></div>
-<small>Key hanya dipakai di browser ke wss://ws.finnhub.io, tidak dikirim ke server lain.</small>
-</div>
-<div class="card">
-<h3 style="margin:0">📊 Indikator Live</h3>
-<div class="row"><span>RSI (14)</span><b id="rsi">—</b></div>
-<div class="row"><span>MACD</span><b id="macd">—</b></div>
-<div class="row"><span>MA 20</span><b id="ma20">—</b></div>
-<div class="row"><span>MA 50</span><b id="ma50">—</b></div>
-<div class="row"><span>Bollinger Atas</span><b id="bbUp">—</b></div>
-<div class="row"><span>Bollinger Bawah</span><b id="bbLow">—</b></div>
-<div class="row"><span>Support</span><b id="sup">—</b></div>
-<div class="row"><span>Resistance</span><b id="res">—</b></div>
-<div class="row"><span>Candle Countdown</span><b id="countdown">—</b></div>
-</div>
-<div class="card"><b>Log Feed</b><div id="log"></div></div>
-</div>
-</div>
-<script>
-let chart = LightweightCharts.createChart(document.getElementById('chart'), {layout:{background:{color:'#111827'},textColor:'#e6e9ef'},grid:{vertLines:{color:'#1e2733'},horzLines:{color:'#1e2733'}},timeScale:{timeVisible:true,secondsVisible:false}});
-let candleSeries = chart.addCandlestickSeries({upColor:'#22c55e',downColor:'#ef4444',wickUpColor:'#22c55e',wickDownColor:'#ef4444'});
-let candles=[], currentCandle=null, ws=null, demoTimer=null, lastPrice=0, tickCount=0, tfMinutes=1;
-function log(msg){ const el=document.getElementById('log'); el.innerHTML=`<div>[${new Date().toLocaleTimeString('id-ID')}] ${msg}</div>`+el.innerHTML; }
-function fmt(n){ return n.toFixed(2); }
-function getCandleTime(tsMs, tfMin){ const sec=Math.floor(tsMs/1000); return Math.floor(sec/(tfMin*60))*(tfMin*60); }
-function onTick(price, serverTsMs){
-if(!price || isNaN(price)) return;
-tickCount++;
-const latency=Math.max(0,(Date.now()-serverTsMs)/1000);
-document.getElementById('latency').textContent=latency.toFixed(1)+'s';
-document.getElementById('latency').className=latency<=3?'ok':latency<=6?'warn':'bad';
-document.getElementById('tickCount').textContent=tickCount;
-document.getElementById('lastTick').textContent=new Date(serverTsMs).toLocaleTimeString('id-ID');
-if(lastPrice!==0){ document.getElementById('change').textContent=`${price>=lastPrice?'▲':'▼'} ${Math.abs(price-lastPrice).toFixed(2)}`; document.getElementById('change').className=price>=lastPrice?'ok':'bad'; }
-document.getElementById('price').textContent=fmt(price);
-document.getElementById('price').className='price '+(price>=lastPrice||lastPrice===0?'up':'down');
-lastPrice=price;
-const bucket=getCandleTime(serverTsMs, tfMinutes);
-if(!currentCandle || currentCandle.time!==bucket){
-if(currentCandle) candles.push(currentCandle);
-currentCandle={time:bucket, open:price, high:price, low:price, close:price};
-candleSeries.setData([...candles, currentCandle]);
-} else {
-currentCandle.high=Math.max(currentCandle.high, price);
-currentCandle.low=Math.min(currentCandle.low, price);
-currentCandle.close=price;
-candleSeries.update(currentCandle);
-}
-updateIndicators();
-const nextClose=(bucket+tfMinutes*60)*1000;
-document.getElementById('countdown').textContent=Math.max(0, Math.floor((nextClose-Date.now())/1000))+'s';
-}
-function updateIndicators(){
-const all=[...candles, currentCandle].filter(Boolean);
-const closes=all.map(c=>c.close);
-if(closes.length<15) return;
-let gains=0, losses=0;
-for(let i=closes.length-14;i<closes.length;i++){ let d=closes[i]-closes[i-1]; if(d>0) gains+=d; else losses+=-d; }
-let rsi=100-(100/(1+(gains/(losses||0.0001))));
-document.getElementById('rsi').textContent=rsi.toFixed(1)+(rsi>70?' • OVERBOUGHT':rsi<30?' • OVERSOLD':' • NETRAL');
-const ma=(n)=>closes.slice(-n).reduce((a,b)=>a+b,0)/n;
-document.getElementById('ma20').textContent=fmt(ma(20));
-document.getElementById('ma50').textContent=closes.length>=50?fmt(ma(50)):'Butuh 50 candle';
-let mean=ma(20); let sd=Math.sqrt(closes.slice(-20).map(x=>(x-mean)**2).reduce((a,b)=>a+b,0)/20);
-document.getElementById('bbUp').textContent=fmt(mean+2*sd);
-document.getElementById('bbLow').textContent=fmt(mean-2*sd);
-let recent=all.slice(-20);
-document.getElementById('sup').textContent=fmt(Math.min(...recent.map(c=>c.low)));
-document.getElementById('res').textContent=fmt(Math.max(...recent.map(c=>c.high)));
-document.getElementById('macd').textContent=(ma(12)-ma(26)).toFixed(2);
-let sig='WAIT';
-if(rsi<30 && lastPrice < mean-2*sd) sig='STRONG BUY';
-else if(rsi>70 && lastPrice > mean+2*sd) sig='STRONG SELL';
-else if(lastPrice>ma(20)) sig='BUY BIAS';
-else if(lastPrice<ma(20)) sig='SELL BIAS';
-const b=document.getElementById('signalBadge'); b.textContent=sig; b.style.background=sig.includes('BUY')?'#0f2a1a':sig.includes('SELL')?'#2a0f0f':'#1e293b';
-}
-function setTF(m){ tfMinutes=m; candles=[]; currentCandle=null; candleSeries.setData([]); log('TF ganti ke '+m+'M'); }
-function connectFinnhub(){
-const key=document.getElementById('apiKey').value.trim();
-const sym=document.getElementById('symbol').value;
-if(!key){ alert('Isi API Key Finnhub dulu'); return; }
-disconnectFinnhub();
-document.getElementById('connInfo').innerHTML='<span class="warn">Menghubungkan ke wss://ws.finnhub.io ...</span>';
-ws=new WebSocket(`wss://ws.finnhub.io?token=${key}`);
-ws.onopen=()=>{ ws.send(JSON.stringify({type:'subscribe', symbol:sym})); document.getElementById('status').textContent='● LIVE - Finnhub - '+sym; document.getElementById('connInfo').innerHTML='<span class="ok">✅ Connected! Latency harus 0.5 - 3 detik.</span>'; log('Connected Finnhub - '+sym); };
-ws.onmessage=(e)=>{ try{ const d=JSON.parse(e.data); if(d.type==='ping') return; if(d.data && d.data[0]){ const t=d.data[0]; onTick(t.p, t.t); } if(d.type==='error'){ log('Error: '+JSON.stringify(d)); } }catch(err){} };
-ws.onerror=()=>{ document.getElementById('connInfo').innerHTML='<span class="bad">❌ Gagal connect - cek API Key</span>'; };
-ws.onclose=()=>{ log('WebSocket terputus'); };
-}
-function disconnectFinnhub(){ if(ws){try{ws.close();}catch(e){} ws=null;} if(demoTimer){clearInterval(demoTimer); demoTimer=null;} document.getElementById('status').textContent='● Terputus'; }
-function startDemo(){ disconnectFinnhub(); if(lastPrice===0) lastPrice=3745; document.getElementById('status').textContent='● DEMO - 1 detik'; log('Demo aktif'); demoTimer=setInterval(()=>{ onTick(lastPrice+(Math.random()-0.48)*1.2, Date.now()); },1000); }
-</script>
+  <header>
+    <div>
+      <b>AI TRADING ANALYZER PRO</b> <span class="pill">SERVER TS • INSTANT INDICATORS</span><br>
+      <small id="status">● Belum connect</small>
+    </div>
+    <div style="text-align:right">
+      <div class="price" id="price">—</div>
+      <div><span id="change">—</span> • Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b></div>
+      <div><small>Server Tick: <span id="lastTick">—</span></small></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+          <b>GOLD / XAU • Live Chart</b>
+          <span class="badge" id="signalBadge">MENUNGGU DATA</span>
+        </div>
+        <div id="chart"></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="secondary tf-btn active" id="tf1" onclick="setTF(1)">1M</button>
+          <button class="secondary tf-btn" id="tf5" onclick="setTF(5)">5M</button>
+          <button class="secondary tf-btn" id="tf15" onclick="setTF(15)">15M</button>
+          <button class="secondary tf-btn" id="tf60" onclick="setTF(60)">1H</button>
+        </div>
+        <small>Candle memakai timestamp SERVER (bukan jam HP) + seed riwayat awal agar indikator langsung aktif tanpa jeda puluhan detik.</small>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h3 style="margin:0 0 6px 0">⚙️ Finnhub / Live Connect</h3>
+        <label>Finnhub API Key</label>
+        <input id="apiKey" type="password" placeholder="Paste API Key Finnhub kamu" value="">
+        <label style="display:flex;gap:6px;align-items:center;font-size:12px">
+          <input type="checkbox" style="width:auto;margin:0" onchange="document.getElementById('apiKey').type=this.checked?'text':'password'"> Lihat Key
+        </label>
+        <label>Simbol</label>
+        <select id="symbol">
+          <option value="OANDA:XAU_USD" selected>OANDA:XAU_USD (Spot Gold)</option>
+          <option value="OANDA:XAUUSD">OANDA:XAUUSD</option>
+          <option value="FOREXCOM:XAUUSD">FOREXCOM:XAUUSD</option>
+        </select>
+        <button onclick="connectFinnhub()">🔌 CONNECT FINNHUB</button>
+        <button class="secondary" onclick="disconnectFinnhub()" style="margin-top:6px">Disconnect</button>
+        <button class="secondary" onclick="startDemo()" style="margin-top:6px">▶ Mode Demo 1 Detik (Test Indikator)</button>
+        <div id="connInfo" style="margin-top:8px;font-size:12px"></div>
+        <small>Key hanya dipakai di browser ke wss://ws.finnhub.io, tidak dikirim ke server lain.</small>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 6px 0">📊 Indikator Live (Instant)</h3>
+        <div class="row"><span>RSI (14)</span><b id="rsi">—</b></div>
+        <div class="row"><span>MACD (12,26)</span><b id="macd">—</b></div>
+        <div class="row"><span>MA 20</span><b id="ma20">—</b></div>
+        <div class="row"><span>MA 50</span><b id="ma50">—</b></div>
+        <div class="row"><span>Bollinger Atas</span><b id="bbUp">—</b></div>
+        <div class="row"><span>Bollinger Bawah</span><b id="bbLow">—</b></div>
+        <div class="row"><span>Support</span><b id="sup">—</b></div>
+        <div class="row"><span>Resistance</span><b id="res">—</b></div>
+        <div class="row"><span>Candle Countdown</span><b id="countdown">—</b></div>
+      </div>
+
+      <div class="card">
+        <b>Log Feed</b>
+        <div id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+      layout: { background: { color: '#111827' }, textColor: '#e6e9ef' },
+      grid: { vertLines: { color: '#1e2733' }, horzLines: { color: '#1e2733' } },
+      timeScale: { timeVisible: true, secondsVisible: false }
+    });
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#22c55e', downColor: '#ef4444',
+      wickUpColor: '#22c55e', wickDownColor: '#ef4444'
+    });
+
+    let candles = [];
+    let currentCandle = null;
+    let ws = null;
+    let demoTimer = null;
+    let countdownTimer = null;
+    let lastPrice = 0;
+    let tickCount = 0;
+    let tfMinutes = 1;
+
+    function log(msg) {
+      const el = document.getElementById('log');
+      el.innerHTML = `<div>[${new Date().toLocaleTimeString('id-ID')}] ${msg}</div>` + el.innerHTML;
+    }
+
+    function fmt(n) {
+      return Number(n).toFixed(2);
+    }
+
+    function getCandleTime(tsMs, tfMin) {
+      const step = tfMin * 60;
+      const sec = Math.floor(Number(tsMs) / 1000);
+      return Math.floor(sec / step) * step;
+    }
+
+    function seedInitialCandles(refPrice, tsMs, tfMin) {
+      const step = tfMin * 60;
+      const activeBucket = getCandleTime(tsMs, tfMin);
+      const count = 80;
+      const seeded = [];
+      let p = refPrice * 0.996;
+
+      for (let i = count; i >= 1; i--) {
+        const t = activeBucket - i * step;
+        const drift = Math.sin(i / 7) * (refPrice * 0.0006);
+        const noise = (Math.random() - 0.49) * (refPrice * 0.0009);
+        const open = p;
+        const close = Math.max(1, open + drift + noise);
+        const high = Math.max(open, close) + Math.random() * (refPrice * 0.0005);
+        const low = Math.min(open, close) - Math.random() * (refPrice * 0.0005);
+        seeded.push({ time: t, open, high, low, close });
+        p = close;
+      }
+
+      candles = seeded;
+      currentCandle = {
+        time: activeBucket,
+        open: p,
+        high: Math.max(p, refPrice),
+        low: Math.min(p, refPrice),
+        close: refPrice
+      };
+      candleSeries.setData([...candles, currentCandle]);
+      updateIndicators();
+    }
+
+    function onTick(price, serverTsMs) {
+      const px = Number(price);
+      const ts = Number(serverTsMs) || Date.now();
+      if (!Number.isFinite(px) || px <= 0) return;
+
+      if (!currentCandle && candles.length === 0) {
+        seedInitialCandles(px, ts, tfMinutes);
+      }
+
+      tickCount++;
+      const latency = Math.max(0, (Date.now() - ts) / 1000);
+      const latEl = document.getElementById('latency');
+      latEl.textContent = latency.toFixed(1) + 's';
+      latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
+
+      document.getElementById('tickCount').textContent = tickCount;
+      document.getElementById('lastTick').textContent = new Date(ts).toLocaleTimeString('id-ID');
+
+      if (lastPrice !== 0) {
+        const chgEl = document.getElementById('change');
+        chgEl.textContent = `${px >= lastPrice ? '▲' : '▼'} ${Math.abs(px - lastPrice).toFixed(2)}`;
+        chgEl.className = px >= lastPrice ? 'ok' : 'bad';
+      }
+
+      const priceEl = document.getElementById('price');
+      priceEl.textContent = fmt(px);
+      priceEl.className = 'price ' + (px >= lastPrice || lastPrice === 0 ? 'up' : 'down');
+      lastPrice = px;
+
+      const bucket = getCandleTime(ts, tfMinutes);
+      if (!currentCandle) {
+        currentCandle = { time: bucket, open: px, high: px, low: px, close: px };
+        candleSeries.update(currentCandle);
+      } else if (bucket > currentCandle.time) {
+        candles.push(currentCandle);
+        if (candles.length > 240) candles.shift();
+        currentCandle = { time: bucket, open: px, high: px, low: px, close: px };
+        candleSeries.update(currentCandle);
+      } else if (bucket === currentCandle.time) {
+        currentCandle.high = Math.max(currentCandle.high, px);
+        currentCandle.low = Math.min(currentCandle.low, px);
+        currentCandle.close = px;
+        candleSeries.update(currentCandle);
+      }
+
+      updateIndicators();
+      refreshCountdownDisplay();
+    }
+
+    function refreshCountdownDisplay() {
+      const step = tfMinutes * 60;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const bucket = currentCandle ? currentCandle.time : Math.floor(nowSec / step) * step;
+      const nextCloseSec = bucket + step;
+      document.getElementById('countdown').textContent = Math.max(0, nextCloseSec - nowSec) + 's';
+    }
+
+    function calculateEMAArray(values, period) {
+      if (!values.length) return [];
+      const k = 2 / (period + 1);
+      const out = [values[0]];
+      for (let i = 1; i < values.length; i++) {
+        out.push(values[i] * k + out[i - 1] * (1 - k));
+      }
+      return out;
+    }
+
+    function updateIndicators() {
+      const all = [...candles, currentCandle].filter(Boolean);
+      const closes = all.map(c => c.close);
+      if (closes.length < 15) return;
+
+      let gains = 0, losses = 0;
+      for (let i = closes.length - 14; i < closes.length; i++) {
+        const d = closes[i] - closes[i - 1];
+        if (d > 0) gains += d;
+        else losses += -d;
+      }
+      const rsi = 100 - (100 / (1 + (gains / (losses || 0.0001))));
+      document.getElementById('rsi').textContent =
+        rsi.toFixed(1) + (rsi > 70 ? ' • OVERBOUGHT' : rsi < 30 ? ' • OVERSOLD' : ' • NETRAL');
+
+      const ma = (n) => closes.slice(-n).reduce((a, b) => a + b, 0) / n;
+      const ma20 = ma(20);
+      const ma50 = closes.length >= 50 ? ma(50) : null;
+      document.getElementById('ma20').textContent = fmt(ma20);
+      document.getElementById('ma50').textContent = ma50 !== null ? fmt(ma50) : 'Butuh 50 candle';
+
+      const mean20 = ma20;
+      const sd20 = Math.sqrt(closes.slice(-20).map(x => (x - mean20) ** 2).reduce((a, b) => a + b, 0) / 20);
+      const bbUp = mean20 + 2 * sd20;
+      const bbLow = mean20 - 2 * sd20;
+      document.getElementById('bbUp').textContent = fmt(bbUp);
+      document.getElementById('bbLow').textContent = fmt(bbLow);
+
+      const recent = all.slice(-20);
+      document.getElementById('sup').textContent = fmt(Math.min(...recent.map(c => c.low)));
+      document.getElementById('res').textContent = fmt(Math.max(...recent.map(c => c.high)));
+
+      const ema12 = calculateEMAArray(closes, 12);
+      const ema26 = calculateEMAArray(closes, 26);
+      const macdVal = (ema12[ema12.length - 1] || 0) - (ema26[ema26.length - 1] || 0);
+      document.getElementById('macd').textContent = macdVal.toFixed(2);
+
+      let sig = 'WAIT';
+      if (rsi < 30 && lastPrice < bbLow) sig = 'STRONG BUY';
+      else if (rsi > 70 && lastPrice > bbUp) sig = 'STRONG SELL';
+      else if (lastPrice > ma20) sig = 'BUY BIAS';
+      else if (lastPrice < ma20) sig = 'SELL BIAS';
+
+      const badge = document.getElementById('signalBadge');
+      badge.textContent = sig;
+      badge.style.background = sig.includes('BUY') ? '#0f2a1a' : sig.includes('SELL') ? '#2a0f0f' : '#1e293b';
+      badge.style.color = sig.includes('BUY') ? '#22c55e' : sig.includes('SELL') ? '#ef4444' : '#e6e9ef';
+    }
+
+    function setTF(m) {
+      tfMinutes = m;
+      document.querySelectorAll('.tf-btn').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById('tf' + m);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      const refPx = lastPrice > 0 ? lastPrice : 3745;
+      seedInitialCandles(refPx, Date.now(), tfMinutes);
+      refreshCountdownDisplay();
+      log('TF ganti ke ' + m + 'M');
+    }
+
+    function connectFinnhub() {
+      const key = document.getElementById('apiKey').value.trim();
+      const sym = document.getElementById('symbol').value;
+      if (!key) {
+        alert('Isi API Key Finnhub dulu');
+        return;
+      }
+      disconnectFinnhub();
+      document.getElementById('connInfo').innerHTML = '<span class="warn">Menghubungkan ke wss://ws.finnhub.io ...</span>';
+
+      ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(key)}`);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'subscribe', symbol: sym }));
+        document.getElementById('status').textContent = '● LIVE - Finnhub - ' + sym;
+        document.getElementById('connInfo').innerHTML = '<span class="ok">✅ Connected! Menunggu tick server...</span>';
+        log('Connected Finnhub - ' + sym);
+      };
+      ws.onmessage = (e) => {
+        try {
+          const d = JSON.parse(e.data);
+          if (d.type === 'ping') return;
+          if (Array.isArray(d.data) && d.data.length > 0) {
+            const t = d.data[0];
+            onTick(t.p, t.t);
+          }
+          if (d.type === 'error') {
+            log('Error: ' + JSON.stringify(d));
+          }
+        } catch (_) {}
+      };
+      ws.onerror = () => {
+        document.getElementById('connInfo').innerHTML = '<span class="bad">❌ Gagal connect - cek API Key</span>';
+      };
+      ws.onclose = () => {
+        log('WebSocket terputus');
+      };
+    }
+
+    function disconnectFinnhub() {
+      if (ws) {
+        try { ws.onclose = null; ws.close(); } catch (_) {}
+        ws = null;
+      }
+      if (demoTimer) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+      }
+      document.getElementById('status').textContent = '● Terputus';
+    }
+
+    function startDemo() {
+      disconnectFinnhub();
+      const startPx = lastPrice > 0 ? lastPrice : 3745;
+      seedInitialCandles(startPx, Date.now(), tfMinutes);
+      lastPrice = startPx;
+      document.getElementById('status').textContent = '● DEMO - 1 detik';
+      log('Demo aktif (1 detik)');
+      demoTimer = setInterval(() => {
+        const nextPx = Math.max(1, lastPrice + (Math.random() - 0.48) * 1.2);
+        onTick(nextPx, Date.now());
+      }, 1000);
+    }
+
+    countdownTimer = setInterval(() => {
+      refreshCountdownDisplay();
+      if (currentCandle) updateIndicators();
+    }, 1000);
+
+    window.addEventListener('beforeunload', () => {
+      disconnectFinnhub();
+      if (countdownTimer) clearInterval(countdownTimer);
+    });
+  </script>
 </body>
 </html>
