@@ -1361,21 +1361,21 @@
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
         currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
-        let quotePrice=lastCandle.close,quoteTime=lastCandle.time,quoteSource='Twelve Data candle close',quoteChange=null,quotePercent=null;
+        let quotePrice=lastCandle.close,quoteTime=lastCandle.time,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteChange=null,quotePercent=null;
         try{
           const qp=new URLSearchParams({market:marketType,symbol}),qr=await fetch('/api/market-quote?'+qp.toString(),{cache:'no-store'}),qd=await qr.json().catch(()=>({}));
-          if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||lastCandle.time;quoteSource=(qd.provider||'Market data')+' quote';quoteChange=qd.change;quotePercent=qd.percentChange;}
+          if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||lastCandle.time;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteChange=qd.change;quotePercent=qd.percentChange;}
           else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
         }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
         lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
         document.getElementById('lastTick').textContent=formatClockWIB(quoteTime)+' WIB';
-        document.getElementById('latency').textContent=quoteSource.endsWith('quote')?quoteSource:'Close candle Twelve Data';
-        document.getElementById('latency').className=quoteSource.endsWith('quote')?'ok':'warn';
+        document.getElementById('latency').textContent=quoteAvailable?quoteSource:'Close candle Twelve Data';
+        document.getElementById('latency').className=quoteAvailable?'ok':'warn';
         document.getElementById('lastUpdated').textContent='Data diperiksa: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
-        currentSourceLabel='TWELVE DATA OHLC + '+(quoteSource.endsWith('quote')?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
+        currentSourceLabel='TWELVE DATA OHLC + '+(quoteAvailable?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
         publicMarketPollMode=true;
-        document.getElementById('feedBadge').textContent=quoteSource==='Finnhub quote'?'● TWELVE DATA + FINNHUB':quoteSource==='Twelve Data quote'?'● TWELVE DATA OHLC + PRICE':'● TWELVE DATA OHLC • CLOSE';
-        document.getElementById('connInfo').textContent=quoteSource.endsWith('quote')?'Histori OHLC dari Twelve Data. Harga terakhir dari '+quoteSource+'. Pembaruan mengikuti polling aplikasi; bukan jaminan tick 1 detik.':'Histori dan harga close dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
+        document.getElementById('feedBadge').textContent=quoteAvailable?'● TWELVE DATA + '+quoteSource.toUpperCase():'● TWELVE DATA OHLC • CLOSE';
+        document.getElementById('connInfo').textContent=quoteAvailable?'Histori OHLC dari Twelve Data. Harga terakhir dari '+quoteSource+'. Keterlambatan mengikuti hak akses provider ('+(qd.dataDelay||'tidak diketahui')+'). Refresh aplikasi 30 detik, bukan tick 1 detik.':'Histori dan harga close dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
         renderHeavyIndicators(currentCandles,marketType,symbol,intervalSelect.value,currentSourceLabel);
         if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed('Twelve Data '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dimuat.');}
         else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
