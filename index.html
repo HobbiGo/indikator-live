@@ -728,7 +728,7 @@
   </header>
 
   <div class="dyor-banner">
-    ⚠️ MODE DEMO ADALAH SIMULASI. DATA LIVE HANYA DITAMPILKAN SAAT SUMBER ASLI TERHUBUNG. ⚠️
+    DATA PASAR ASLI SAJA • Tanpa API key • Tidak ada candle simulasi.
   </div>
 
   <div class="status-bar">
@@ -833,32 +833,11 @@
 
     <div class="sidebar">
       <div class="card">
-        <div class="section-title">⚙️ Finnhub WebSocket & Metals Feed</div>
-        <label style="font-size:0.75rem;color:var(--text-muted);">Finnhub API Key (tersimpan di browser; jangan gunakan key rahasia untuk aplikasi publik)</label>
-        <input id="apiKey" type="password" placeholder="Paste API Key Finnhub kamu di sini..." value="" />
-        <label style="display:flex;gap:6px;align-items:center;font-size:0.75rem;color:var(--text-muted);margin-top:6px;">
-          <input type="checkbox" style="width:auto;" onchange="document.getElementById('apiKey').type=this.checked?'text':'password'" />
-          Lihat API Key
-        </label>
-
-        <label style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;display:block;">Twelve Data API Key (opsional; penggunaan browser membuat key terlihat oleh pemilik perangkat)</label>
-        <input id="twelveDataKey" type="text" placeholder="Opsional: Twelve Data API Key..." value="" style="width:100%;margin-top:4px;" />
-
-        <label style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;display:block;">Simbol Finnhub WS (XAU/USD)</label>
-        <select id="finnhubSymbol" style="width:100%;margin-top:4px;">
-          <option value="OANDA:XAU_USD" selected>OANDA:XAU_USD (Spot Gold)</option>
-          <option value="OANDA:XAUUSD">OANDA:XAUUSD</option>
-          <option value="FOREXCOM:XAUUSD">FOREXCOM:XAUUSD</option>
-        </select>
-
-        <div class="form-grid-2">
-          <button type="button" class="btn-amber" onclick="connectFinnhub()">🔌 Connect Finnhub</button>
-          <button type="button" class="btn-secondary" onclick="disconnectFinnhub()">Disconnect</button>
-        </div>
-        <button type="button" class="btn-secondary" onclick="startDemo()" style="width:100%;margin-top:8px;">
-          ▶ Mode Demo 1 Detik (Simulasi Simbol Aktif)
-        </button>
-        <div id="connInfo" style="margin-top:8px;font-size:0.76rem;"></div>
+        <div class="section-title">🌐 Koneksi Data Pasar Publik</div>
+        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Tanpa API key. Crypto menggunakan Binance Public API. Metal dan saham memakai histori publik Yahoo Finance jika dapat diakses; data dapat tertunda dan bukan feed resmi bursa.</div>
+        <div class="news-item" style="margin-top:10px;">Tidak ada candle buatan. Jika sumber gagal, terminal menunggu data asli.</div>
+        <input id="apiKey" type="password" value="" style="display:none" aria-hidden="true" />
+        <input id="twelveDataKey" type="text" value="" style="display:none" aria-hidden="true" />
       </div>
 
       <div class="card">
@@ -1410,120 +1389,36 @@
       return (sym || 'BTC').toUpperCase().replace(/USDT$/, '').replace(/USD$/, '');
     }
 
-    async function fetchCryptoSpotPriceMultiSource(baseCoin) {
-      const idMap = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', BNB: 'binancecoin', XRP: 'ripple', ADA: 'cardano', DOGE: 'dogecoin' };
-      const cgId = idMap[baseCoin] || baseCoin.toLowerCase();
-
-      // 1. CoinGecko
-      try {
-        const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgId)}&vs_currencies=usd`);
-        const d = await res.json();
-        const px = Number(d?.[cgId]?.usd);
-        if (Number.isFinite(px) && px > 0) return { price: px, source: 'COINGECKO' };
-      } catch (_) {}
-
-      // 2. CryptoCompare
-      try {
-        const res = await fetch(`https://min-api.cryptocompare.com/data/price?fsym=${encodeURIComponent(baseCoin)}&tsyms=USD`);
-        const d = await res.json();
-        const px = Number(d?.USD);
-        if (Number.isFinite(px) && px > 0) return { price: px, source: 'CRYPTOCOMPARE' };
-      } catch (_) {}
-
-      // 3. CoinCap
-      try {
-        const res = await fetch(`https://api.coincap.io/v2/assets/${encodeURIComponent(cgId)}`);
-        const d = await res.json();
-        const px = Number(d?.data?.priceUsd);
-        if (Number.isFinite(px) && px > 0) return { price: px, source: 'COINCAP' };
-      } catch (_) {}
-
-      return null;
+    function yahooTickerFor(marketType,symbol){
+      if(marketType==='METAL')return symbol==='XAG'?'XAGUSD=X':'XAUUSD=X';
+      if(marketType==='IDX')return symbol==='^JKSE'||symbol.includes('JKSE')?'^JKSE':(symbol.endsWith('.JK')?symbol:symbol+'.JK');
+      return symbol;
     }
-
-    async function fetchCryptoHistoryFallback(baseCoin, interval) {
-      let endpoint = 'histominute';
-      let aggregate = 1;
-      if (interval === '5m') { endpoint = 'histominute'; aggregate = 5; }
-      else if (interval === '15m') { endpoint = 'histominute'; aggregate = 15; }
-      else if (interval === '1h') { endpoint = 'histohour'; aggregate = 1; }
-      else if (interval === '4h') { endpoint = 'histohour'; aggregate = 4; }
-      else if (interval === '1d') { endpoint = 'histoday'; aggregate = 1; }
-
-      try {
-        const url = `https://min-api.cryptocompare.com/data/v2/${endpoint}?fsym=${encodeURIComponent(baseCoin)}&tsym=USD&limit=500&aggregate=${aggregate}`;
-        const res = await fetch(url);
-        const d = await res.json();
-        const arr = d?.Data?.Data;
-        if (Array.isArray(arr) && arr.length > 0) {
-          return normalizeCandleSeries(arr.map(item => ({
-            time: item.time,
-            open: item.open,
-            high: item.high,
-            low: item.low,
-            close: item.close,
-            volume: item.volumefrom || item.volumeto || 1
-          })));
-        }
-      } catch (_) {}
-      return [];
-    }
-
-    async function fetchMetalsHistoryProvider(seq, symbol = 'XAU') {
-      const tdKey = getSavedTwelveDataKey();
-      const statusKey = `METALS_${symbol}_${intervalSelect.value}`;
-
-      if (tdKey) {
-        const tdIntervalMap = { '1m': '1min', '5m': '5min', '15m': '15min', '1h': '1h', '4h': '4h', '1d': '1day' };
-        const tdInterval = tdIntervalMap[intervalSelect.value] || '1min';
-        const pairSym = symbol === 'XAG' ? 'XAG/USD' : 'XAU/USD';
-        try {
-          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pairSym)}&interval=${encodeURIComponent(tdInterval)}&outputsize=180&apikey=${encodeURIComponent(tdKey)}`;
-          const res = await fetch(url);
-          const d = await res.json();
-          if (seq !== requestSeq || currentMarketType !== 'METAL') return false;
-          if (d && Array.isArray(d.values) && d.values.length > 0) {
-            const mapped = d.values.slice().reverse().map(row => {
-              const epoch = Math.floor(new Date(row.datetime.replace(' ', 'T') + 'Z').getTime() / 1000);
-              return {
-                time: epoch,
-                open: parseFloat(row.open),
-                high: parseFloat(row.high),
-                low: parseFloat(row.low),
-                close: parseFloat(row.close),
-                volume: parseFloat(row.volume || '1')
-              };
-            });
-            currentCandles = normalizeCandleSeries(mapped);
-            if (currentCandles.length > 0) {
-              candleSeries.setData(currentCandles);
-              lastPrice = currentCandles[currentCandles.length - 1].close;
-              livePriceEl.textContent = formatPricePrefix(lastPrice, 'METAL');
-              currentSourceLabel = `TWELVEDATA ${pairSym}`;
-              renderHeavyIndicators(currentCandles, 'METAL', symbol, intervalSelect.value, currentSourceLabel);
-              chart.priceScale('right').applyOptions({ autoScale: true });
-              chart.timeScale().fitContent();
-              macdChart.timeScale().fitContent();
-              logFeed(`Twelve Data ${pairSym} loaded: ${currentCandles.length} candle`);
-              return true;
-            }
-          }
-        } catch (e) {
-          if (seq === requestSeq && loggedHistoryStatusFor !== statusKey) {
-            loggedHistoryStatusFor = statusKey;
-            logFeed(`Twelve Data ${symbol} gagal (${e.message}) - mencoba spot fallback`);
-          }
-        }
+    async function fetchPublicYahooHistory(seq,marketType,symbol){
+      const tf=intervalSelect.value,ticker=yahooTickerFor(marketType,symbol),use4h=tf==='4h',providerInterval=use4h?'1h':tf;
+      const range=tf==='1m'?'5d':(tf==='5m'||tf==='15m')?'1mo':(tf==='1h'||tf==='4h')?'2y':'5y';
+      let payload=null,errorText='';
+      for(const host of ['query1.finance.yahoo.com','query2.finance.yahoo.com']){
+        try{const response=await fetch(`https://${host}/v8/finance/chart/${encodeURIComponent(ticker)}?range=${range}&interval=${providerInterval}&events=div%2Csplits`,{cache:'no-store'});
+          if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!data?.chart?.result?.[0])throw new Error(data?.chart?.error?.description||'Histori kosong');payload=data;break;
+        }catch(e){errorText=e.message||'Fetch gagal';}
       }
-
-      if (loggedHistoryStatusFor !== statusKey) {
-        loggedHistoryStatusFor = statusKey;
-        logFeed(`Histori ${symbol}/USD belum tersedia dari penyedia data. Tidak memakai harga acuan atau candle buatan.`);
-      }
-      return false;
+      if(seq!==requestSeq||!payload?.chart?.result?.[0]){if(seq===requestSeq)logFeed(`Histori ${ticker} tidak tersedia: ${errorText||'data kosong'}`);return false;}
+      const result=payload.chart.result[0],q=result.indicators?.quote?.[0]||{};
+      let rows=(result.timestamp||[]).map((t,i)=>({time:Number(t),open:Number(q.open?.[i]),high:Number(q.high?.[i]),low:Number(q.low?.[i]),close:Number(q.close?.[i]),volume:Number(q.volume?.[i]||0)}))
+        .filter(c=>Number.isFinite(c.time)&&Number.isFinite(c.open)&&Number.isFinite(c.high)&&Number.isFinite(c.low)&&Number.isFinite(c.close)&&c.open>0&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close));
+      if(use4h&&rows.length){const grouped=new Map();for(const c of rows){const t=Math.floor(c.time/14400)*14400,old=grouped.get(t);if(!old)grouped.set(t,{...c,time:t});else{old.high=Math.max(old.high,c.high);old.low=Math.min(old.low,c.low);old.close=c.close;old.volume+=c.volume||0;}}rows=Array.from(grouped.values());}
+      currentCandles=normalizeCandleSeries(rows);if(!currentCandles.length)return false;
+      candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});lastPrice=currentCandles[currentCandles.length-1].close;
+      livePriceEl.textContent=formatPricePrefix(lastPrice,marketType);currentSourceLabel=`YAHOO FINANCE HISTORICAL — ${ticker} (UNOFFICIAL / MAY BE DELAYED)`;
+      document.getElementById('feedBadge').textContent='● HISTORI PUBLIK • BUKAN TICK LIVE';
+      document.getElementById('connInfo').innerHTML='<span class="warn">Histori publik dimuat. Yahoo Finance bukan feed bursa resmi dan data dapat tertunda; harga tidak diberi label real-time.</span>';
+      renderHeavyIndicators(currentCandles,marketType,symbol,tf,currentSourceLabel);chart.timeScale().fitContent();macdChart.timeScale().fitContent();
+      logFeed(`Histori ${ticker}: ${currentCandles.length} candle dari Yahoo Finance (tidak resmi / dapat tertunda)`);return true;
     }
+    async function fetchMetalsHistoryProvider(seq,symbol='XAU'){return fetchPublicYahooHistory(seq,'METAL',symbol);}
 
-    function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
+        function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
       if (!candles.length) return null;
       if (candles.length < 200) {
         ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
@@ -1752,9 +1647,7 @@
       if (!Number.isFinite(px) || px <= 0) return;
 
       const stepSec = getSyncedStepSeconds();
-      if (!currentCandles.length) {
-        seedInitialCandles(px, ts, stepSec, currentMarketType);
-      }
+      if (!currentCandles.length) seedInitialCandles();
 
       tickCount++;
       tickCountThisSec++;
@@ -1786,13 +1679,14 @@
         updatedC = { time: bucket, open: px, high: px, low: px, close: px, volume: qty || 0 };
         currentCandles = [updatedC];
         candleSeries.setData(currentCandles);
+      } else if (bucket < lastC.time) {
+        return;
       } else if (bucket > lastC.time) {
-        const openPx = lastC.close;
         updatedC = {
           time: bucket,
-          open: openPx,
-          high: Math.max(openPx, px),
-          low: Math.min(openPx, px),
+          open: px,
+          high: px,
+          low: px,
           close: px,
           volume: qty || 0
         };
@@ -1957,30 +1851,23 @@
       return true;
     }
 
-    function startCryptoFallbackPoller(baseCoin, seq) {
-      if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
-      let wsFailedOnce = false;
-
-      const pollOnce = async () => {
-        if (seq !== requestSeq || currentMarketType !== 'CRYPTO') return;
-        const spot = await fetchCryptoSpotPriceMultiSource(baseCoin);
-        if (seq !== requestSeq || currentMarketType !== 'CRYPTO') return;
-        if (spot && spot.price > 0) {
-          currentSourceLabel = `${baseCoin}/USD (${spot.source})`;
-          document.getElementById('feedBadge').textContent = `● ${baseCoin} ${spot.source} LIVE`;
-          onTick(spot.price, Date.now(), 1);
-          if (!wsFailedOnce) {
-            wsFailedOnce = true;
-            logFeed(`Binance diblokir/gagal — memakai harga live ${spot.source} untuk ${baseCoin}/USD (${formatPricePrefix(spot.price, 'CRYPTO')})`);
-          }
-        }
-      };
-
-      pollOnce();
-      cryptoPollTimer = setInterval(pollOnce, 5000);
+    function startCryptoFallbackPoller(baseCoin,seq){
+      if(cryptoPollTimer){clearInterval(cryptoPollTimer);cryptoPollTimer=null;}
+      const symbol=currentSymbol.toUpperCase();let lastId=null,busy=false;
+      const poll=async()=>{if(busy||seq!==requestSeq||currentMarketType!=='CRYPTO')return;busy=true;
+        try{let rows=null,errorText='';for(const host of ['data-api.binance.vision','api.binance.com']){
+          try{const response=await fetch(`https://${host}/api/v3/trades?symbol=${encodeURIComponent(symbol)}&limit=1`,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(Array.isArray(data)&&data.length){rows=data;break;}throw new Error('Trade kosong');}
+          catch(e){errorText=e.message||'Fetch gagal';}}
+          if(seq!==requestSeq||currentMarketType!=='CRYPTO')return;
+          if(rows?.[0]){const trade=rows[0];if(trade.id!==lastId){lastId=trade.id;onTick(Number(trade.price),Number(trade.time),Number(trade.qty||0));}
+            document.getElementById('feedBadge').textContent='● BINANCE PUBLIC REST • TRADE POLL';
+            document.getElementById('connInfo').innerHTML='<span class="ok">Trade asli Binance melalui polling REST. Frekuensi mengikuti trade baru dan jaringan; bukan tick 1 detik terjamin.</span>';
+          }else{document.getElementById('feedBadge').textContent='● BINANCE DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Polling Binance gagal: '+errorText;}
+        }finally{busy=false;}};
+      poll();cryptoPollTimer=setInterval(poll,1000);logFeed(`WebSocket gagal; polling trade Binance asli untuk ${symbol}, tanpa tick buatan.`);
     }
 
-    function connectExchangeTradeStream(wsSymbol, seq) {
+        function connectExchangeTradeStream(wsSymbol, seq) {
       const baseCoin = extractCoinBase(wsSymbol);
       const streamName = `${wsSymbol.toLowerCase()}@trade`;
       if (activeExchangeStream === streamName && exchangeWs && exchangeWs.readyState === WebSocket.OPEN) return;
@@ -2032,53 +1919,6 @@
       };
     }
 
-    function getBasePriceForSymbol(marketType, symbol) {
-      const base = extractCoinBase(symbol);
-      if (marketType === 'METAL') return symbol === 'XAG' ? 31.5 : 3758.35;
-      if (marketType === 'CRYPTO') {
-        if (base === 'BTC') return 96500;
-        if (base === 'ETH') return 3650;
-        if (base === 'SOL') return 225;
-        if (base === 'BNB') return 710;
-        return 100;
-      }
-      if (symbol === 'SPY') return 590;
-      if (symbol === 'NVDA') return 140;
-      if (symbol === 'AAPL') return 235;
-      if (symbol === 'TSLA') return 350;
-      if (symbol === 'BBCA') return 10200;
-      if (symbol === 'BBRI') return 4450;
-      if (symbol === 'BMRI') return 6350;
-      if (symbol.includes('JKSE')) return 7350;
-      return 100;
-    }
-
-    function startDemo() {
-      requestSeq++;
-      stopAllLiveFeeds();
-      const basePx = getBasePriceForSymbol(currentMarketType, currentSymbol);
-      activeBucketSeconds = getSyncedStepSeconds();
-      currentSourceLabel = `DEMO 1S (${currentSymbol})`;
-      document.getElementById('displayPair').textContent = formatDisplayPair(currentMarketType, currentSymbol);
-      document.getElementById('marketTypeTag').textContent = `DEMO ${currentMarketType}`;
-      document.getElementById('feedBadge').textContent = '● DEMO 1S ACTIVE';
-      shouldResetZoomNextRender = true;
-      seedInitialCandles(basePx, Date.now(), activeBucketSeconds, currentMarketType);
-      lastPrice = basePx;
-      livePriceEl.textContent = formatPricePrefix(basePx, currentMarketType);
-      logFeed(`Mode Demo 1 Detik aktif untuk ${currentSymbol} (base ${formatPricePrefix(basePx, currentMarketType)})`);
-      demoTimer = setInterval(() => {
-        const volStep = currentMarketType === 'IDX'
-          ? Math.max(5, Math.round(lastPrice * 0.0006))
-          : Math.max(0.01, lastPrice * 0.00025);
-        const nextPx = Math.max(
-          currentMarketType === 'IDX' ? 25 : 0.01,
-          lastPrice + (Math.random() - 0.48) * volStep * 2
-        );
-        onTick(nextPx, Date.now(), 120);
-      }, 1000);
-    }
-
     async function fetchLiveMarketNews(marketType, symbol = '') {
       const newsListEl = document.getElementById('marketNewsList');
       const sourceLabelEl = document.getElementById('newsSourceLabel');
@@ -2106,149 +1946,36 @@
       return 'US';
     }
 
-    async function runFullAnalysis(resetZoom = false) {
-      requestSeq++;
-      const seq = requestSeq;
-      if (resetZoom) shouldResetZoomNextRender = true;
-
-      const rawSearch = (customSearchInput.value || '').trim();
-      const forcedCat = searchMarketType.value;
-
-      let marketType = currentMarketType;
-      let symbol = currentSymbol;
-
-      if (rawSearch) {
-        const clean = rawSearch.toUpperCase().replace(/[^A-Z0-9^._]/g, '');
-        if (clean) {
-          symbol = clean;
-          marketType = forcedCat === 'AUTO' ? detectMarketTypeAuto(clean) : forcedCat;
-        }
-      } else {
-        const [selCat, selSym] = symbolSelect.value.split(':');
-        marketType = selCat;
-        symbol = selSym;
+    async function runFullAnalysis(resetZoom=false){
+      requestSeq++;const seq=requestSeq;if(resetZoom)shouldResetZoomNextRender=true;
+      const raw=(customSearchInput.value||'').trim(),forced=searchMarketType.value;let market=currentMarketType,symbol=currentSymbol;
+      if(raw){const clean=raw.toUpperCase().replace(/[^A-Z0-9^._]/g,'');if(clean){symbol=clean;market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;}}
+      else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
+      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;loggedHistoryStatusFor='';
+      currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
+      activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
+      document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN SUMBER PUBLIK';
+      document.getElementById('connInfo').textContent='Mengambil histori asli. Tanpa API key, harga acuan, atau candle simulasi.';
+      if(market==='CRYPTO'){
+        const cryptoSymbol=symbol.endsWith('USDT')?symbol:symbol+'USDT';currentSymbol=cryptoSymbol;currentSourceLabel='BINANCE PUBLIC — '+cryptoSymbol;let loaded=false,lastError='';
+        for(const host of ['api.binance.com','data-api.binance.vision']){
+          try{const response=await fetch(`https://${host}/api/v3/klines?symbol=${encodeURIComponent(cryptoSymbol)}&interval=${encodeURIComponent(intervalSelect.value)}&limit=500`,{cache:'no-store'});
+            if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(seq!==requestSeq)return;
+            if(Array.isArray(data)&&data.length){const rows=normalizeCandleSeries(data.map(d=>({time:Math.floor(Number(d[0])/1000),open:Number(d[1]),high:Number(d[2]),low:Number(d[3]),close:Number(d[4]),volume:Number(d[5])})));
+              if(rows.length){currentCandles=rows;candleSeries.setData(rows);chart.priceScale('right').applyOptions({autoScale:true});lastPrice=rows[rows.length-1].close;livePriceEl.textContent=formatPricePrefix(lastPrice,market);
+                renderHeavyIndicators(rows,market,cryptoSymbol,intervalSelect.value,currentSourceLabel);chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;loaded=true;
+                document.getElementById('feedBadge').textContent=`● BINANCE HISTORI • ${rows.length} CANDLE`;document.getElementById('connInfo').innerHTML='<span class="ok">Histori OHLC asli Binance dimuat. Harga histori bukan tick live.</span>';logFeed(`Histori ${cryptoSymbol} dari ${host}: ${rows.length} candle`);break;}}
+          }catch(e){lastError=e.message||'request gagal';}}
+        if(seq!==requestSeq)return;if(!loaded){document.getElementById('feedBadge').textContent='● CRYPTO HISTORY UNAVAILABLE';document.getElementById('connInfo').innerHTML='<span class="bad">Histori Binance gagal: '+(lastError||'data kosong')+'. Tidak mengganti dengan harga dari exchange lain.</span>';seedInitialCandles();}
+        connectExchangeTradeStream(cryptoSymbol,seq);
+      }else{
+        const loaded=await fetchPublicYahooHistory(seq,market,symbol);if(seq!==requestSeq)return;
+        if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent=market==='METAL'?'● METAL HISTORY UNAVAILABLE':market==='IDX'?'● IDX HISTORY UNAVAILABLE':'● US HISTORY UNAVAILABLE';livePriceEl.textContent='—';document.getElementById('connInfo').innerHTML='<span class="warn">Histori asli tidak berhasil diambil. Yahoo Finance tidak resmi dan dapat tertunda; tidak ada data simulasi yang ditampilkan.</span>';seedInitialCandles();}
       }
-
-      stopAllLiveFeeds();
-      activeSignalState.key = '';
-      currentCandles = [];
-      candleSeries.setData([]);
-      lastPrice = 0;
-      tickCount = 0;
-      loggedHistoryStatusFor = '';
-
-      currentMarketType = marketType;
-      currentSymbol = symbol;
-      document.getElementById('displayPair').textContent = formatDisplayPair(marketType, symbol);
-      document.getElementById('marketTypeTag').textContent = marketType;
-      updateMarketSessionClock();
-
-      const nowMs = Date.now();
-      const tfSec = getIntervalSeconds(intervalSelect.value);
-      activeBucketSeconds = tfSec;
-      customIntervalSecInput.value = tfSec;
-
-      if (marketType === 'CRYPTO') {
-        const cSym = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
-        const baseCoin = extractCoinBase(cSym);
-        currentSymbol = cSym;
-        currentSourceLabel = `${cSym} LIVE`;
-        document.getElementById('feedBadge').textContent = `● ${baseCoin} SYNCING...`;
-
-        let loadedFromApi = false;
-        try {
-          const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${cSym}&interval=${intervalSelect.value}&limit=200`);
-          const raw = await res.json();
-          if (seq !== requestSeq) return;
-          if (Array.isArray(raw) && raw.length > 0) {
-            currentCandles = normalizeCandleSeries(raw.map(d => ({
-              time: Math.floor(d[0] / 1000),
-              open: parseFloat(d[1]),
-              high: parseFloat(d[2]),
-              low: parseFloat(d[3]),
-              close: parseFloat(d[4]),
-              volume: parseFloat(d[5])
-            })));
-            candleSeries.setData(currentCandles);
-            chart.priceScale('right').applyOptions({ autoScale: true });
-            lastPrice = currentCandles[currentCandles.length - 1].close;
-            livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
-            renderHeavyIndicators(currentCandles, marketType, cSym, intervalSelect.value, currentSourceLabel);
-            if (shouldResetZoomNextRender) {
-              chart.timeScale().fitContent();
-              macdChart.timeScale().fitContent();
-              shouldResetZoomNextRender = false;
-            }
-            loadedFromApi = true;
-          }
-        } catch (e) {
-          if (seq === requestSeq) logFeed(`Binance klines gagal (${e.message}) - mencoba CryptoCompare history`);
-        }
-
-        if (seq === requestSeq && !loadedFromApi) {
-          const ccCandles = await fetchCryptoHistoryFallback(baseCoin, intervalSelect.value);
-          if (seq === requestSeq && ccCandles.length > 0) {
-            currentCandles = ccCandles;
-            currentSourceLabel = `${baseCoin}/USD CRYPTOCOMPARE`;
-            candleSeries.setData(currentCandles);
-            chart.priceScale('right').applyOptions({ autoScale: true });
-            lastPrice = currentCandles[currentCandles.length - 1].close;
-            livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
-            renderHeavyIndicators(currentCandles, marketType, cSym, intervalSelect.value, currentSourceLabel);
-            chart.timeScale().fitContent();
-            macdChart.timeScale().fitContent();
-            shouldResetZoomNextRender = false;
-            loadedFromApi = true;
-            logFeed(`History ${baseCoin} dimuat dari CryptoCompare (${currentCandles.length} candle)`);
-          }
-        }
-
-        if (seq === requestSeq && !loadedFromApi) {
-          const spot = await fetchCryptoSpotPriceMultiSource(baseCoin);
-          if (seq !== requestSeq) return;
-          if (spot && spot.price > 0) {
-            currentSourceLabel = `${baseCoin}/USD (${spot.source} spot reference)`;
-            document.getElementById('feedBadge').textContent = `● ${baseCoin} SPOT REF — MENUNGGU TRADE STREAM`;
-            lastPrice = spot.price;
-            livePriceEl.textContent = formatPricePrefix(spot.price, 'CRYPTO');
-            logFeed(`Harga referensi spot ${spot.source}; bukan histori candle dan tidak digunakan untuk mengisi candle masa lalu.`);
-          } else {
-            currentSourceLabel = `${baseCoin}/USD DATA UNAVAILABLE`;
-            document.getElementById('feedBadge').textContent = `● ${baseCoin} DATA TIDAK TERSEDIA`;
-            livePriceEl.textContent = '—';
-            logFeed(`Tidak ada histori/spot ${baseCoin} dari sumber data. Menunggu koneksi yang valid.`);
-          }
-        }
-
-        if (seq === requestSeq) {
-          connectExchangeTradeStream(cSym, seq);
-        }
-      } else if (marketType === 'METAL') {
-        currentSourceLabel = `${symbol} SPOT`;
-        const ok = await fetchMetalsHistoryProvider(seq, symbol);
-        if (seq === requestSeq && !ok) {
-          currentSourceLabel = `${symbol} DATA BELUM TERSEDIA`;
-          livePriceEl.textContent = '—';
-          document.getElementById('feedBadge').textContent = '● METAL: MENUNGGU HISTORI ASLI';
-          seedInitialCandles();
-        }
-        if (seq === requestSeq) {
-          connectFinnhub(true);
-        }
-      } else {
-        currentSourceLabel = `${symbol} DATA BELUM TERHUBUNG`;
-        document.getElementById('feedBadge').textContent = marketType === 'IDX' ? '● IDX: MENUNGGU FEED BERLISENSI' : '● US: MENUNGGU FEED';
-        livePriceEl.textContent = '—';
-        document.getElementById('lastUpdated').textContent = 'Tidak ada data real-time yang terhubung';
-        seedInitialCandles();
-        document.getElementById('connInfo').innerHTML = '<span class="warn">Feed saham ini belum dikonfigurasi. Harga simulasi tidak ditampilkan sebagai data pasar.</span>';
-      }
-
-      fetchLiveMarketNews(marketType, symbol);
-      document.getElementById('lastUpdated').textContent = `Update: ${formatClockWIB(Math.floor(Date.now() / 1000))} WIB`;
+      fetchLiveMarketNews(market,symbol);document.getElementById('lastUpdated').textContent='Pemeriksaan sumber: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
     }
 
-    symbolSelect.addEventListener('change', () => {
+        symbolSelect.addEventListener('change', () => {
       customSearchInput.value = '';
       runFullAnalysis(true);
     });
