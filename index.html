@@ -1337,11 +1337,14 @@
           if (candles[k].low <= candles[i].low) lowOk = false;
           if (candles[k].high >= candles[i].high) highOk = false;
         }
-        const hVal = macdInfo.histogram[i] || 0;
+        const hVal = macdInfo.histogram[i];
+        if (!Number.isFinite(hVal)) continue;
+        // Confirmation is only known after lookback bars; mark the confirmation bar to avoid backpainting.
+        const confirmedAt = candles[i + lookback].time;
         if (lowOk && hVal >= -0.05) {
-          markers.push({ time: candles[i].time, position: 'belowBar', color: '#10B981', shape: 'arrowUp', text: 'Buy' });
+          markers.push({ time: confirmedAt, position: 'belowBar', color: '#10B981', shape: 'arrowUp', text: 'Pivot confirmed' });
         } else if (highOk && hVal <= 0.05) {
-          markers.push({ time: candles[i].time, position: 'aboveBar', color: '#F43F5E', shape: 'arrowDown', text: 'Sell' });
+          markers.push({ time: confirmedAt, position: 'aboveBar', color: '#F43F5E', shape: 'arrowDown', text: 'Pivot confirmed' });
         }
       }
       return markers.slice(-16);
@@ -1426,37 +1429,6 @@
 
     function extractCoinBase(sym) {
       return (sym || 'BTC').toUpperCase().replace(/USDT$/, '').replace(/USD$/, '');
-    }
-
-    async function fetchCryptoSpotPriceMultiSource(baseCoin) {
-      const idMap = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', BNB: 'binancecoin', XRP: 'ripple', ADA: 'cardano', DOGE: 'dogecoin' };
-      const cgId = idMap[baseCoin] || baseCoin.toLowerCase();
-
-      // 1. CoinGecko
-      try {
-        const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgId)}&vs_currencies=usd`);
-        const d = await res.json();
-        const px = Number(d?.[cgId]?.usd);
-        if (Number.isFinite(px) && px > 0) return { price: px, source: 'COINGECKO' };
-      } catch (_) {}
-
-      // 2. CryptoCompare
-      try {
-        const res = await fetch(`https://min-api.cryptocompare.com/data/price?fsym=${encodeURIComponent(baseCoin)}&tsyms=USD`);
-        const d = await res.json();
-        const px = Number(d?.USD);
-        if (Number.isFinite(px) && px > 0) return { price: px, source: 'CRYPTOCOMPARE' };
-      } catch (_) {}
-
-      // 3. CoinCap
-      try {
-        const res = await fetch(`https://api.coincap.io/v2/assets/${encodeURIComponent(cgId)}`);
-        const d = await res.json();
-        const px = Number(d?.data?.priceUsd);
-        if (Number.isFinite(px) && px > 0) return { price: px, source: 'COINCAP' };
-      } catch (_) {}
-
-      return null;
     }
 
     async function fetchMetalsHistoryProvider(seq, symbol = 'XAU') {
@@ -2103,7 +2075,7 @@ tickCount++;
             loadedFromApi = true;
           }
         } catch (e) {
-          if (seq === requestSeq) logFeed(`Binance klines gagal (${e.message}) - mencoba CryptoCompare history`);
+          if (seq === requestSeq) logFeed(`Binance klines gagal (${e.message}); tidak memakai histori dari exchange lain.`);
         }
 
         if (seq === requestSeq && !loadedFromApi) {
@@ -2113,12 +2085,6 @@ tickCount++;
           logFeed("Binance OHLC tidak tersedia untuk " + baseCoin + "; tidak mencampur candle dari venue lain.");
         }
 
-        if (seq === requestSeq && !loadedFromApi) {
-          currentSourceLabel = `${baseCoin}/USD DATA UNAVAILABLE`;
-          document.getElementById("feedBadge").textContent = `● ${baseCoin} DATA TIDAK TERSEDIA`;
-          livePriceEl.textContent = "—";
-          logFeed(`Tidak ada histori candle asli ${baseCoin}; harga referensi spot tidak digunakan sebagai tick atau candle.`);
-        }
 
         if (seq === requestSeq) {
           connectExchangeTradeStream(cSym, seq);
