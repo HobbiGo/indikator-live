@@ -727,10 +727,6 @@
     </div>
   </header>
 
-  <div class="dyor-banner">
-    ⚠️ MODE DEMO ADALAH SIMULASI. DATA LIVE HANYA DITAMPILKAN SAAT SUMBER ASLI TERHUBUNG. ⚠️
-  </div>
-
   <div class="status-bar">
     <div>
       <span class="badge badge-live" id="feedBadge">● REAL-TIME 1S</span>
@@ -855,9 +851,6 @@
           <button type="button" class="btn-amber" onclick="connectFinnhub()">🔌 Connect Finnhub</button>
           <button type="button" class="btn-secondary" onclick="disconnectFinnhub()">Disconnect</button>
         </div>
-        <button type="button" class="btn-secondary" onclick="startDemo()" style="width:100%;margin-top:8px;">
-          ▶ Mode Demo 1 Detik (Simulasi Simbol Aktif)
-        </button>
         <div id="connInfo" style="margin-top:8px;font-size:0.76rem;"></div>
       </div>
 
@@ -974,8 +967,6 @@
     let exchangeWsReconnectTimer = null;
     let activeExchangeStream = '';
     let cryptoPollTimer = null;
-    let demoTimer = null;
-
     let lastPrice = 0;
     let tickCount = 0;
     let tickCountThisSec = 0;
@@ -1393,7 +1384,7 @@
       document.getElementById('nextIndVal').innerHTML = `${n.prob}% ${n.pill}`;
     }
 
-    function seedInitialCandles() {
+    function clearMarketDataState() {
       currentCandles = [];
       candleSeries.setData([]);
       ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
@@ -1752,11 +1743,9 @@
       if (!Number.isFinite(px) || px <= 0) return;
 
       const stepSec = getSyncedStepSeconds();
-      if (!currentCandles.length) {
-        seedInitialCandles(px, ts, stepSec, currentMarketType);
-      }
+      if (!Number.isFinite(ts) || ts <= 0) return;
 
-      tickCount++;
+tickCount++;
       tickCountThisSec++;
 
       const latency = Math.max(0, (Date.now() - ts) / 1000);
@@ -1889,7 +1878,6 @@
       if (exchangeWs) { try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {} exchangeWs = null; }
       activeExchangeStream = '';
       if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
-      if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
     function disconnectFinnhub() {
@@ -1905,14 +1893,13 @@
       if (!key) {
         if (!silentIfNoKey) alert('Masukkan Finnhub API Key terlebih dahulu');
         document.getElementById('feedBadge').textContent = '● FINNHUB BELUM TERHUBUNG';
-        document.getElementById('connInfo').innerHTML = '<span class="warn">API Key kosong — tidak ada data live. Mode demo hanya simulasi dan tidak mewakili pasar.</span>';
+        document.getElementById('connInfo').innerHTML = '<span class="warn">API Key kosong — tidak ada data live. Tidak ada data live: API Key belum diisi.</span>';
         return false;
       }
       saveFinnhubKey(key);
       requestSeq++;
       const seq = requestSeq;
       if (finnhubWs) { try { finnhubWs.onclose = null; finnhubWs.close(); } catch (_) {} finnhubWs = null; }
-      if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
       tickCount = 0;
       loggedHistoryStatusFor = '';
       activeBucketSeconds = getSyncedStepSeconds();
@@ -1928,8 +1915,8 @@
       finnhubWs.onopen = () => {
         if (seq !== requestSeq) return;
         finnhubWs.send(JSON.stringify({ type: 'subscribe', symbol: sym }));
-        document.getElementById('feedBadge').textContent = '● FINNHUB LIVE 1S';
-        document.getElementById('connInfo').innerHTML = '<span class="ok">✅ Connected! Menunggu tick server Finnhub...</span>';
+        document.getElementById("feedBadge").textContent = "● FINNHUB CONNECTED — MENUNGGU TICK";
+        document.getElementById("connInfo").textContent = "Socket terhubung; menunggu tick valid pertama sebelum status LIVE."
         logFeed(`Subscribed ${sym}`);
       };
       finnhubWs.onmessage = (e) => {
@@ -1940,6 +1927,7 @@
           if (Array.isArray(d.data) && d.data.length > 0) {
             const t = d.data[0];
             onTick(t.p, t.t, t.v || 0);
+            document.getElementById("feedBadge").textContent = "● FINNHUB LIVE — TICK DITERIMA";
           }
           if (d.type === 'error') {
             logFeed('Finnhub Error: ' + JSON.stringify(d));
@@ -1957,27 +1945,11 @@
       return true;
     }
 
-    function startCryptoFallbackPoller(baseCoin, seq) {
+    function markCryptoFeedUnavailable(reason) {
       if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
-      let wsFailedOnce = false;
-
-      const pollOnce = async () => {
-        if (seq !== requestSeq || currentMarketType !== 'CRYPTO') return;
-        const spot = await fetchCryptoSpotPriceMultiSource(baseCoin);
-        if (seq !== requestSeq || currentMarketType !== 'CRYPTO') return;
-        if (spot && spot.price > 0) {
-          currentSourceLabel = `${baseCoin}/USD (${spot.source})`;
-          document.getElementById('feedBadge').textContent = `● ${baseCoin} ${spot.source} LIVE`;
-          onTick(spot.price, Date.now(), 1);
-          if (!wsFailedOnce) {
-            wsFailedOnce = true;
-            logFeed(`Binance diblokir/gagal — memakai harga live ${spot.source} untuk ${baseCoin}/USD (${formatPricePrefix(spot.price, 'CRYPTO')})`);
-          }
-        }
-      };
-
-      pollOnce();
-      cryptoPollTimer = setInterval(pollOnce, 5000);
+      document.getElementById("feedBadge").textContent = "● CRYPTO: DISCONNECTED";
+      document.getElementById("connInfo").textContent = "Exchange trade stream tidak tersedia. Tidak memakai fallback harga spot.";
+      logFeed(reason || "Menunggu koneksi exchange asli; tidak membuat candle sintetis.");
     }
 
     function connectExchangeTradeStream(wsSymbol, seq) {
@@ -1992,7 +1964,7 @@
       try {
         exchangeWs = new WebSocket(`wss://stream.binance.com:9443/ws/${streamName}`);
       } catch (_) {
-        startCryptoFallbackPoller(baseCoin, seq);
+        markCryptoFeedUnavailable("WebSocket exchange gagal atau ditutup; tidak memakai fallback harga spot.");
         return;
       }
 
@@ -2000,7 +1972,7 @@
         if (!opened && seq === requestSeq && activeExchangeStream === streamName) {
           try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {}
           exchangeWs = null;
-          startCryptoFallbackPoller(baseCoin, seq);
+          markCryptoFeedUnavailable("WebSocket exchange gagal atau ditutup; tidak memakai fallback harga spot.");
         }
       }, 3500);
 
@@ -2008,75 +1980,33 @@
         opened = true;
         clearTimeout(openGuard);
         if (seq !== requestSeq || activeExchangeStream !== streamName) return;
-        document.getElementById('feedBadge').textContent = `● ${wsSymbol.toUpperCase()} @TRADE 1S`;
-        logFeed(`Live stream ${streamName} aktif`);
+        document.getElementById("feedBadge").textContent = `● ${wsSymbol.toUpperCase()} CONNECTED — MENUNGGU TRADE`;
+        document.getElementById("connInfo").textContent = "Socket terhubung; status LIVE menunggu trade valid pertama.";
+        logFeed(`WebSocket ${streamName} terhubung.`);
       };
       exchangeWs.onmessage = (evt) => {
         if (seq !== requestSeq || activeExchangeStream !== streamName) return;
         try {
           const msg = JSON.parse(evt.data);
           if (msg && msg.p) {
-            if (Number.isFinite(Number(msg.T)) && Number(msg.T) > 0) onTick(parseFloat(msg.p), Number(msg.T), parseFloat(msg.q || '0'));
+            if (Number.isFinite(Number(msg.T)) && Number(msg.T) > 0) {
+              onTick(parseFloat(msg.p), Number(msg.T), parseFloat(msg.q || "0"));
+              document.getElementById("feedBadge").textContent = `● ${wsSymbol.toUpperCase()} LIVE — TRADE DITERIMA`;
+              document.getElementById("connInfo").textContent = "Trade exchange valid diterima.";
+            }
           }
         } catch (_) {}
       };
       exchangeWs.onerror = () => {
         clearTimeout(openGuard);
         if (seq !== requestSeq || activeExchangeStream !== streamName) return;
-        startCryptoFallbackPoller(baseCoin, seq);
+        markCryptoFeedUnavailable("WebSocket exchange gagal atau ditutup; tidak memakai fallback harga spot.");
       };
       exchangeWs.onclose = () => {
         clearTimeout(openGuard);
         if (seq !== requestSeq || activeExchangeStream !== streamName) return;
-        startCryptoFallbackPoller(baseCoin, seq);
+        markCryptoFeedUnavailable("WebSocket exchange gagal atau ditutup; tidak memakai fallback harga spot.");
       };
-    }
-
-    function getBasePriceForSymbol(marketType, symbol) {
-      const base = extractCoinBase(symbol);
-      if (marketType === 'METAL') return symbol === 'XAG' ? 31.5 : 3758.35;
-      if (marketType === 'CRYPTO') {
-        if (base === 'BTC') return 96500;
-        if (base === 'ETH') return 3650;
-        if (base === 'SOL') return 225;
-        if (base === 'BNB') return 710;
-        return 100;
-      }
-      if (symbol === 'SPY') return 590;
-      if (symbol === 'NVDA') return 140;
-      if (symbol === 'AAPL') return 235;
-      if (symbol === 'TSLA') return 350;
-      if (symbol === 'BBCA') return 10200;
-      if (symbol === 'BBRI') return 4450;
-      if (symbol === 'BMRI') return 6350;
-      if (symbol.includes('JKSE')) return 7350;
-      return 100;
-    }
-
-    function startDemo() {
-      requestSeq++;
-      stopAllLiveFeeds();
-      const basePx = getBasePriceForSymbol(currentMarketType, currentSymbol);
-      activeBucketSeconds = getSyncedStepSeconds();
-      currentSourceLabel = `DEMO 1S (${currentSymbol})`;
-      document.getElementById('displayPair').textContent = formatDisplayPair(currentMarketType, currentSymbol);
-      document.getElementById('marketTypeTag').textContent = `DEMO ${currentMarketType}`;
-      document.getElementById('feedBadge').textContent = '● DEMO 1S ACTIVE';
-      shouldResetZoomNextRender = true;
-      seedInitialCandles(basePx, Date.now(), activeBucketSeconds, currentMarketType);
-      lastPrice = basePx;
-      livePriceEl.textContent = formatPricePrefix(basePx, currentMarketType);
-      logFeed(`Mode Demo 1 Detik aktif untuk ${currentSymbol} (base ${formatPricePrefix(basePx, currentMarketType)})`);
-      demoTimer = setInterval(() => {
-        const volStep = currentMarketType === 'IDX'
-          ? Math.max(5, Math.round(lastPrice * 0.0006))
-          : Math.max(0.01, lastPrice * 0.00025);
-        const nextPx = Math.max(
-          currentMarketType === 'IDX' ? 25 : 0.01,
-          lastPrice + (Math.random() - 0.48) * volStep * 2
-        );
-        onTick(nextPx, Date.now(), 120);
-      }, 1000);
     }
 
     async function fetchLiveMarketNews(marketType, symbol = '') {
@@ -2204,20 +2134,10 @@
         }
 
         if (seq === requestSeq && !loadedFromApi) {
-          const spot = await fetchCryptoSpotPriceMultiSource(baseCoin);
-          if (seq !== requestSeq) return;
-          if (spot && spot.price > 0) {
-            currentSourceLabel = `${baseCoin}/USD (${spot.source} spot reference)`;
-            document.getElementById('feedBadge').textContent = `● ${baseCoin} SPOT REF — MENUNGGU TRADE STREAM`;
-            lastPrice = spot.price;
-            livePriceEl.textContent = formatPricePrefix(spot.price, 'CRYPTO');
-            logFeed(`Harga referensi spot ${spot.source}; bukan histori candle dan tidak digunakan untuk mengisi candle masa lalu.`);
-          } else {
-            currentSourceLabel = `${baseCoin}/USD DATA UNAVAILABLE`;
-            document.getElementById('feedBadge').textContent = `● ${baseCoin} DATA TIDAK TERSEDIA`;
-            livePriceEl.textContent = '—';
-            logFeed(`Tidak ada histori/spot ${baseCoin} dari sumber data. Menunggu koneksi yang valid.`);
-          }
+          currentSourceLabel = `${baseCoin}/USD DATA UNAVAILABLE`;
+          document.getElementById("feedBadge").textContent = `● ${baseCoin} DATA TIDAK TERSEDIA`;
+          livePriceEl.textContent = "—";
+          logFeed(`Tidak ada histori candle asli ${baseCoin}; harga referensi spot tidak digunakan sebagai tick atau candle.`);
         }
 
         if (seq === requestSeq) {
@@ -2230,7 +2150,7 @@
           currentSourceLabel = `${symbol} DATA BELUM TERSEDIA`;
           livePriceEl.textContent = '—';
           document.getElementById('feedBadge').textContent = '● METAL: MENUNGGU HISTORI ASLI';
-          seedInitialCandles();
+          clearMarketDataState();
         }
         if (seq === requestSeq) {
           connectFinnhub(true);
@@ -2240,7 +2160,7 @@
         document.getElementById('feedBadge').textContent = marketType === 'IDX' ? '● IDX: MENUNGGU FEED BERLISENSI' : '● US: MENUNGGU FEED';
         livePriceEl.textContent = '—';
         document.getElementById('lastUpdated').textContent = 'Tidak ada data real-time yang terhubung';
-        seedInitialCandles();
+        clearMarketDataState();
         document.getElementById('connInfo').innerHTML = '<span class="warn">Feed saham ini belum dikonfigurasi. Harga simulasi tidak ditampilkan sebagai data pasar.</span>';
       }
 
