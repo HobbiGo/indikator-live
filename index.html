@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Trading Analyzer Pro — Exact Candle Countdown & Low-Latency Exchange</title>
+  <title>AI Trading Analyzer Pro — Per-Second Tick Stream & Low-Latency Chart</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
@@ -119,7 +119,7 @@
       border-radius: 9px;
       font-size: 0.84rem;
       outline: none;
-      transition: all 0.18s ease;
+      transition: all 0.16s ease;
     }
 
     select:focus, input[type="number"]:focus {
@@ -338,6 +338,16 @@
       color: var(--teal);
     }
 
+    .tick-rate-pill {
+      font-family: monospace;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
     .indicator-toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -371,7 +381,7 @@
       background: #0F172A;
       color: var(--text-muted);
       border: 1px solid #26354D;
-      transition: all 0.16s ease;
+      transition: all 0.14s ease;
     }
 
     .ind-toggle-btn:hover {
@@ -440,7 +450,7 @@
     .pressure-buy-fill {
       height: 100%;
       background: linear-gradient(90deg, var(--teal), var(--green));
-      transition: width 0.2s ease;
+      transition: width 0.12s linear;
     }
 
     .pressure-note {
@@ -837,8 +847,8 @@
 
   <div class="status-bar">
     <div>
-      <span class="badge badge-live" id="feedBadge">● WS STREAM</span>
-      <span id="lastUpdated" style="margin-left: 8px;">Menghubungkan ke exchange...</span>
+      <span class="badge badge-live" id="feedBadge">● @TRADE 1S</span>
+      <span id="lastUpdated" style="margin-left: 8px;">Menghubungkan ke stream exchange...</span>
     </div>
     <div>
       <span class="badge badge-market" id="marketSessionBadge">MARKET: Mengecek...</span>
@@ -854,6 +864,7 @@
             <span id="displayPair">BTC/USDT</span>
             <span class="market-tag" id="marketTypeTag">CRYPTO</span>
             <span class="price-tag" id="livePrice">$0.00</span>
+            <span class="tick-rate-pill" id="tickRateBadge">0 tick/s</span>
           </div>
           <span style="font-size:0.73rem;color:var(--text-muted);">Klik tombol indikator di bawah untuk tampil/sembunyi bebas</span>
         </div>
@@ -1046,11 +1057,18 @@
     let cachedSR = { support: null, resistance: null };
     let currentCandles = [];
     let currentMarketType = 'CRYPTO';
-    let currentSourceLabel = 'BINANCE WS';
+    let currentSourceLabel = 'BINANCE @TRADE';
     let wsInstance = null;
     let wsReconnectTimer = null;
-    let wsActiveKey = '';
-    let lastRafTick = 0;
+    let wsActiveStream = '';
+
+    // Buffer tick per detik agar render 60fps tanpa block thread
+    let pendingTradePrice = null;
+    let pendingTradeQty = 0;
+    let pendingTradeTsSec = 0;
+    let tickCountThisSec = 0;
+    let lastHeavyCalcMs = 0;
+    let rafHandle = null;
 
     const customSearchInput = document.getElementById('customSearchInput');
     const searchMarketType = document.getElementById('searchMarketType');
@@ -1058,6 +1076,8 @@
     const intervalSelect = document.getElementById('intervalSelect');
     const customIntervalSecInput = document.getElementById('customIntervalSecInput');
     const resetIntervalSecBtn = document.getElementById('resetIntervalSecBtn');
+    const livePriceEl = document.getElementById('livePrice');
+    const tickRateBadgeEl = document.getElementById('tickRateBadge');
 
     const knownIDXSet = new Set([
       'BBCA','BBRI','BMRI','BBNI','ARTO','ADRO','PTBA','MEDC','AMMN','MDKA',
@@ -1398,7 +1418,7 @@
     let lastCandleBucket = null;
     let lastCountdownPeriod = null;
 
-    function advanceCustomCandleIfNeeded(bucketStartEpoch, stepSec) {
+    function advanceCandleBucketIfNeeded(bucketStartEpoch, stepSec) {
       if (!currentCandles.length) return;
       const lastC = currentCandles[currentCandles.length - 1];
       if (bucketStartEpoch > lastC.time) {
@@ -1409,7 +1429,7 @@
           high: px,
           low: px,
           close: px,
-          volume: 1000
+          volume: 0
         };
         currentCandles.push(newCandle);
         if (currentCandles.length > 240) currentCandles.shift();
@@ -1426,6 +1446,9 @@
       const nextBucketSec = (currentBucket + 1) * stepSec;
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
       const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
+
+      tickRateBadgeEl.textContent = `${tickCountThisSec} tick/s`;
+      tickCountThisSec = 0;
 
       document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
 
@@ -1445,11 +1468,7 @@
       lastCountdownPeriod = stepSec;
 
       if (bucketChanged) {
-        if (isCustom || currentMarketType === 'IDX' || currentMarketType === 'US') {
-          advanceCustomCandleIfNeeded(bucketStartSec, stepSec);
-        } else {
-          fetchMarketDataAndRender(false);
-        }
+        advanceCandleBucketIfNeeded(bucketStartSec, stepSec);
       }
 
       if (latestContext) {
@@ -1894,7 +1913,7 @@
               volume: parseFloat(d[5])
             })));
             if (clean.length > 0) {
-              return { source: 'BINANCE WS', candles: clean };
+              return { source: 'BINANCE @TRADE', candles: clean };
             }
           }
         } catch (_) {}
@@ -1914,7 +1933,7 @@
         const paxgRes = await fetchCryptoCandles('PAXGUSDT', interval);
         if (paxgRes.candles && paxgRes.candles.length > 0) {
           return {
-            source: paxgRes.source === 'BINANCE WS' ? 'GOLD / XAU WS' : 'GOLD / XAU PROXY',
+            source: paxgRes.source === 'BINANCE @TRADE' ? 'GOLD / XAU @TRADE' : 'GOLD / XAU PROXY',
             candles: paxgRes.candles
           };
         }
@@ -1995,12 +2014,8 @@
       };
     }
 
-    function renderIndicatorsAndMetrics(candles, marketType, symbol, interval, sourceLabel, resetZoom = false) {
+    function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
       if (!candles.length) return null;
-
-      currentCandles = candles;
-      currentMarketType = marketType;
-      currentSourceLabel = sourceLabel;
 
       const closes = candles.map(c => c.close);
       const currentPrice = closes[closes.length - 1];
@@ -2019,43 +2034,35 @@
       const resistance = Math.max(...recentCandles.map(c => c.high));
       const support = Math.min(...recentCandles.map(c => c.low));
 
-      chart.applyOptions({
-        priceFormat: {
-          type: 'price',
-          precision: marketType === 'IDX' ? 0 : 2,
-          minMove: marketType === 'IDX' ? 1 : 0.01
-        }
-      });
-
-      candleSeries.setData(candles);
-      ema20Series.setData(candles.map((c, i) => ({ time: c.time, value: ema20Arr[i] })));
-      ema50Series.setData(candles.map((c, i) => ({ time: c.time, value: ema50Arr[i] })));
-      ema200Series.setData(candles.map((c, i) => ({ time: c.time, value: ema200Arr[i] })));
+      if (indicatorState.ema20) {
+        ema20Series.setData(candles.map((c, i) => ({ time: c.time, value: ema20Arr[i] })));
+      }
+      if (indicatorState.ema50) {
+        ema50Series.setData(candles.map((c, i) => ({ time: c.time, value: ema50Arr[i] })));
+      }
+      if (indicatorState.ema200) {
+        ema200Series.setData(candles.map((c, i) => ({ time: c.time, value: ema200Arr[i] })));
+      }
 
       cachedMarkers = buildSwingBuySellMarkers(candles, macdInfo, 4);
       cachedSR = { support, resistance };
+      if (indicatorState.markers) {
+        candleSeries.setMarkers(cachedMarkers);
+      }
+      applySupportResistanceLines();
 
-      macdLineSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.macdLine[i] })));
-      macdSignalSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.signalLine[i] })));
-      macdHistSeries.setData(candles.map((c, i) => ({
-        time: c.time,
-        value: macdInfo.histogram[i],
-        color: (macdInfo.histogram[i] || 0) >= 0 ? 'rgba(16, 185, 129, 0.72)' : 'rgba(244, 63, 94, 0.72)'
-      })));
-
-      applyIndicatorVisibility();
+      if (indicatorState.macd) {
+        macdLineSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.macdLine[i] })));
+        macdSignalSeries.setData(candles.map((c, i) => ({ time: c.time, value: macdInfo.signalLine[i] })));
+        macdHistSeries.setData(candles.map((c, i) => ({
+          time: c.time,
+          value: macdInfo.histogram[i],
+          color: (macdInfo.histogram[i] || 0) >= 0 ? 'rgba(16, 185, 129, 0.72)' : 'rgba(244, 63, 94, 0.72)'
+        })));
+      }
 
       document.getElementById('macdSubSummary').textContent =
         `MACD ${macdInfo.lastMacd.toFixed(2)} | Sig ${macdInfo.lastSignal.toFixed(2)} | Hist ${macdInfo.lastHist.toFixed(2)}`;
-
-      if (shouldResetZoomNextRender || resetZoom) {
-        chart.timeScale().fitContent();
-        macdChart.timeScale().fitContent();
-        shouldResetZoomNextRender = false;
-      }
-
-      document.getElementById('livePrice').textContent = formatPricePrefix(currentPrice, marketType);
-      document.getElementById('lastUpdated').textContent = `Update: ${formatClockWIB(Math.floor(Date.now() / 1000))} WIB (${sourceLabel})`;
 
       const lastEma20 = ema20Arr[ema20Arr.length - 1];
       const lastEma50 = ema50Arr[ema50Arr.length - 1];
@@ -2139,57 +2146,127 @@
       return latestContext;
     }
 
-    function applyLiveKlineTick(marketType, wsSymbol, interval, klineObj) {
-      if (!currentCandles.length) return;
-      const stepSec = getActiveCountdownSeconds();
-      const isCustom = stepSec !== getIntervalSeconds(interval);
-      const rawT = Math.floor(Number(klineObj.t) / 1000);
-      const t = isCustom ? Math.floor(rawT / stepSec) * stepSec : rawT;
-      const o = parseFloat(klineObj.o);
-      const h = parseFloat(klineObj.h);
-      const l = parseFloat(klineObj.l);
-      const c = parseFloat(klineObj.c);
-      const v = parseFloat(klineObj.v);
-      if (!Number.isFinite(t) || ![o, h, l, c].every(n => Number.isFinite(n) && n > 0)) return;
+    function renderIndicatorsAndMetrics(candles, marketType, symbol, interval, sourceLabel, resetZoom = false) {
+      if (!candles.length) return null;
 
-      const lastIdx = currentCandles.length - 1;
-      let updatedCandle;
+      currentCandles = candles;
+      currentMarketType = marketType;
+      currentSourceLabel = sourceLabel;
 
-      if (currentCandles[lastIdx].time === t) {
-        const prevC = currentCandles[lastIdx];
-        updatedCandle = isCustom
-          ? {
-              time: t,
-              open: prevC.open,
-              high: Math.max(prevC.high, h, c),
-              low: Math.min(prevC.low, l, c),
-              close: c,
-              volume: (prevC.volume || 0) + (Number.isFinite(v) ? v : 0)
-            }
-          : { time: t, open: o, high: h, low: l, close: c, volume: Number.isFinite(v) ? v : 25000 };
-        currentCandles[lastIdx] = updatedCandle;
-      } else if (t > currentCandles[lastIdx].time) {
-        updatedCandle = isCustom
-          ? { time: t, open: c, high: c, low: c, close: c, volume: Number.isFinite(v) ? v : 1000 }
-          : { time: t, open: o, high: h, low: l, close: c, volume: Number.isFinite(v) ? v : 25000 };
-        currentCandles.push(updatedCandle);
-        if (currentCandles.length > 240) currentCandles.shift();
-      } else {
-        return;
+      chart.applyOptions({
+        priceFormat: {
+          type: 'price',
+          precision: marketType === 'IDX' ? 0 : 2,
+          minMove: marketType === 'IDX' ? 1 : 0.01
+        }
+      });
+
+      candleSeries.setData(candles);
+      applyIndicatorVisibility();
+
+      const ctx = renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel);
+      lastHeavyCalcMs = performance.now();
+
+      if (shouldResetZoomNextRender || resetZoom) {
+        chart.timeScale().fitContent();
+        macdChart.timeScale().fitContent();
+        shouldResetZoomNextRender = false;
       }
 
-      candleSeries.update(updatedCandle);
-      document.getElementById('livePrice').textContent = formatPricePrefix(c, marketType);
-      document.getElementById('lastUpdated').textContent = `Live WS: ${formatClockWIB(Math.floor(Date.now() / 1000))} WIB (${currentSourceLabel})`;
+      const lastPrice = candles[candles.length - 1].close;
+      livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
+      document.getElementById('lastUpdated').textContent = `Update: ${formatClockWIB(Math.floor(Date.now() / 1000))} WIB (${sourceLabel})`;
 
+      return ctx;
+    }
+
+    function flushPendingTickFrame() {
+      rafHandle = null;
+      if (pendingTradePrice === null || !currentCandles.length) return;
+
+      const px = pendingTradePrice;
+      const addVol = pendingTradeQty;
+      const tickSec = pendingTradeTsSec || Math.floor(Date.now() / 1000);
+      pendingTradePrice = null;
+      pendingTradeQty = 0;
+
+      const stepSec = getActiveCountdownSeconds();
+      const bucketTime = Math.floor(tickSec / stepSec) * stepSec;
+      const lastIdx = currentCandles.length - 1;
+      const lastC = currentCandles[lastIdx];
+
+      let updatedC;
+      if (bucketTime === lastC.time) {
+        updatedC = {
+          time: lastC.time,
+          open: lastC.open,
+          high: Math.max(lastC.high, px),
+          low: Math.min(lastC.low, px),
+          close: px,
+          volume: (lastC.volume || 0) + addVol
+        };
+        currentCandles[lastIdx] = updatedC;
+      } else if (bucketTime > lastC.time) {
+        updatedC = {
+          time: bucketTime,
+          open: px,
+          high: px,
+          low: px,
+          close: px,
+          volume: addVol
+        };
+        currentCandles.push(updatedC);
+        if (currentCandles.length > 240) currentCandles.shift();
+      } else {
+        updatedC = {
+          time: lastC.time,
+          open: lastC.open,
+          high: Math.max(lastC.high, px),
+          low: Math.min(lastC.low, px),
+          close: px,
+          volume: (lastC.volume || 0) + addVol
+        };
+        currentCandles[lastIdx] = updatedC;
+      }
+
+      // Update 1 candle terakhir saja (sangat cepat, < 0.2ms)
+      candleSeries.update(updatedC);
+      livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
+
+      if (latestContext) {
+        latestContext.currentPrice = px;
+        latestContext.lastCandle = updatedC;
+        updatePressureUI(latestContext);
+        updateNextCandleUI(latestContext);
+      }
+
+      // Hitung ulang EMA/MACD/ADX/RSI/S&R maksimal tiap 750ms agar tidak lag saat tick deras
       const nowMs = performance.now();
-      if (nowMs - lastRafTick >= 220) {
-        lastRafTick = nowMs;
-        renderIndicatorsAndMetrics(currentCandles, marketType, wsSymbol, interval, currentSourceLabel, false);
+      if (nowMs - lastHeavyCalcMs >= 750) {
+        lastHeavyCalcMs = nowMs;
+        renderHeavyIndicators(
+          currentCandles,
+          currentMarketType,
+          latestContext?.symbol || '',
+          intervalSelect.value,
+          currentSourceLabel
+        );
       }
     }
 
-    function connectExchangeWebSocket(marketType, symbol, interval) {
+    function queueTradeTick(priceVal, qtyVal, eventTimeSec) {
+      if (!Number.isFinite(priceVal) || priceVal <= 0) return;
+      pendingTradePrice = priceVal;
+      pendingTradeQty += Number.isFinite(qtyVal) && qtyVal > 0 ? qtyVal : 0;
+      pendingTradeTsSec = Number.isFinite(eventTimeSec) && eventTimeSec > 0 ? eventTimeSec : Math.floor(Date.now() / 1000);
+      tickCountThisSec++;
+
+      if (!rafHandle) {
+        rafHandle = requestAnimationFrame(flushPendingTickFrame);
+      }
+    }
+
+    function connectExchangeWebSocket(marketType, symbol) {
       const wsStreamSymbol = (marketType === 'CRYPTO')
         ? symbol.toLowerCase()
         : (marketType === 'METAL' && symbol === 'XAU')
@@ -2198,15 +2275,16 @@
 
       if (!wsStreamSymbol) {
         if (wsInstance) {
-          try { wsInstance.close(); } catch (_) {}
+          try { wsInstance.onclose = null; wsInstance.close(); } catch (_) {}
           wsInstance = null;
         }
-        wsActiveKey = '';
+        wsActiveStream = '';
+        tickRateBadgeEl.textContent = 'Non-WS';
         return;
       }
 
-      const key = `${wsStreamSymbol}_${interval}`;
-      if (wsActiveKey === key && wsInstance && (wsInstance.readyState === WebSocket.OPEN || wsInstance.readyState === WebSocket.CONNECTING)) {
+      const streamName = `${wsStreamSymbol}@trade`;
+      if (wsActiveStream === streamName && wsInstance && (wsInstance.readyState === WebSocket.OPEN || wsInstance.readyState === WebSocket.CONNECTING)) {
         return;
       }
 
@@ -2219,40 +2297,43 @@
         wsInstance = null;
       }
 
-      wsActiveKey = key;
-      const wsUrl = `wss://stream.binance.com:9443/ws/${wsStreamSymbol}@kline_${interval}`;
-      document.getElementById('feedBadge').textContent = '● WS CONNECTING';
+      wsActiveStream = streamName;
+      const wsUrl = `wss://stream.binance.com:9443/ws/${streamName}`;
+      document.getElementById('feedBadge').textContent = '● @TRADE CONNECTING';
 
       try {
         const ws = new WebSocket(wsUrl);
         wsInstance = ws;
 
         ws.onopen = () => {
-          if (wsActiveKey !== key) return;
-          document.getElementById('feedBadge').textContent = '● WS REAL-TIME';
+          if (wsActiveStream !== streamName) return;
+          document.getElementById('feedBadge').textContent = '● @TRADE 1S LIVE';
         };
 
         ws.onmessage = (evt) => {
-          if (wsActiveKey !== key) return;
+          if (wsActiveStream !== streamName) return;
           try {
             const msg = JSON.parse(evt.data);
-            if (msg && msg.k) {
-              applyLiveKlineTick(marketType, symbol, interval, msg.k);
+            if (msg && msg.p) {
+              const px = parseFloat(msg.p);
+              const qty = parseFloat(msg.q || '0');
+              const tsSec = msg.T ? Math.floor(Number(msg.T) / 1000) : Math.floor(Date.now() / 1000);
+              queueTradeTick(px, qty, tsSec);
             }
           } catch (_) {}
         };
 
         ws.onerror = () => {
-          if (wsActiveKey !== key) return;
-          document.getElementById('feedBadge').textContent = '● WS RETRY';
+          if (wsActiveStream !== streamName) return;
+          document.getElementById('feedBadge').textContent = '● @TRADE RETRY';
         };
 
         ws.onclose = () => {
-          if (wsActiveKey !== key) return;
-          document.getElementById('feedBadge').textContent = '● WS RECONNECT';
+          if (wsActiveStream !== streamName) return;
+          document.getElementById('feedBadge').textContent = '● @TRADE RECONNECT';
           wsReconnectTimer = setTimeout(() => {
-            if (wsActiveKey === key) connectExchangeWebSocket(marketType, symbol, interval);
-          }, 2000);
+            if (wsActiveStream === streamName) connectExchangeWebSocket(marketType, symbol);
+          }, 1500);
         };
       } catch (_) {
         document.getElementById('feedBadge').textContent = '● REST LIVE';
@@ -2274,7 +2355,7 @@
           ? `${symbol} (IDX)`
           : `${symbol} (US)`;
 
-      connectExchangeWebSocket(marketType, symbol, interval);
+      connectExchangeWebSocket(marketType, symbol);
 
       let candles = [];
       let sourceLabel = 'LIVE';
@@ -2617,11 +2698,12 @@ Balas HANYA JSON valid:
     tickCandleCountdown();
     const countdownTimerId = setInterval(tickCandleCountdown, 1000);
     runFullAnalysis(true);
-    const refreshTimerId = setInterval(() => fetchMarketDataAndRender(false), 30000);
+    const refreshTimerId = setInterval(() => fetchMarketDataAndRender(false), 60000);
 
     window.addEventListener('beforeunload', () => {
       clearInterval(countdownTimerId);
       clearInterval(refreshTimerId);
+      if (rafHandle) cancelAnimationFrame(rafHandle);
       if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
       if (wsInstance) {
         try { wsInstance.onclose = null; wsInstance.close(); } catch (_) {}
