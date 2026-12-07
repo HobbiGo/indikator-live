@@ -1,9 +1,9 @@
 const SYMBOLS = {
   METAL: {
-    XAU: "XAUUSD=X",
-    GOLD: "XAUUSD=X",
-    XAG: "XAGUSD=X",
-    SILVER: "XAGUSD=X"
+    XAU: "GC=F",
+    GOLD: "GC=F",
+    XAG: "SI=F",
+    SILVER: "SI=F"
   },
   US: {
     SPY: "SPY",
@@ -144,6 +144,7 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({
       provider: "Yahoo Finance",
       providerType: "public-delayed-or-possibly-delayed",
+      instrumentType: market === "METAL" ? "COMEX futures proxy (not spot XAU/XAG)" : "listed security/index",
       ticker,
       interval: providerInterval,
       requestedInterval: interval,
