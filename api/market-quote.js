@@ -22,12 +22,13 @@ module.exports=async function(req,res){
   const key=process.env.TWELVEDATA_API_KEY;if(!key)return res.status(503).json({error:"TWELVEDATA_API_KEY belum tersedia di Vercel Environment Variables."});
   if(!["METAL","CRYPTO","IDX"].includes(market))return res.status(400).json({error:"Market tidak didukung."});
   const providerSymbol=resolveTwelveDataSymbol(market,symbol);if(!providerSymbol)return res.status(422).json({error:"Simbol belum memiliki mapping quote Twelve Data.",provider:"Twelve Data"});
-  const url=new URL("https://api.twelvedata.com/price");url.searchParams.set("symbol",providerSymbol);
+  const url=new URL("https://api.twelvedata.com/quote");url.searchParams.set("symbol",providerSymbol);url.searchParams.set("interval","1min");url.searchParams.set("timezone","UTC");
   const response=await fetch(url.toString(),{signal:controller.signal,headers:{Authorization:"apikey "+key,Accept:"application/json"}}),data=await response.json().catch(()=>({}));
-  const price=Number(data.price);
-  if(!response.ok||data.status==="error"||!Number.isFinite(price)||price<=0)return res.status(response.status===429?429:502).json({error:String(data.message||"Twelve Data tidak memberikan harga quote valid untuk simbol ini.").slice(0,240),provider:"Twelve Data",symbol:providerSymbol});
+  const price=Number(data.close||data.price);
+  const parsedTime=Number(data.timestamp)||Math.floor(Date.parse(data.datetime||"")/1000);
+  if(!response.ok||data.status==="error"||!Number.isFinite(price)||price<=0)return res.status(response.status===429?429:502).json({error:String(data.message||"Twelve Data tidak memberikan quote valid beserta harga penutupan terakhir.").slice(0,240),provider:"Twelve Data",symbol:providerSymbol});
   res.setHeader("Cache-Control","private, max-age=0, no-store");
-  return res.status(200).json({provider:"Twelve Data",quoteLabel:market==="IDX"?"Twelve Data EOD price":"Twelve Data price",dataDelay:market==="IDX"?"EOD":"Twelve Data plan dependent",symbol:providerSymbol,price,fetchedAt:new Date().toISOString(),timestamp:null});
+  return res.status(200).json({provider:"Twelve Data",quoteLabel:market==="IDX"?"Twelve Data exchange quote (EOD/plan dependent)":"Twelve Data market quote",dataDelay:market==="IDX"?"Exchange/session and plan dependent":"Provider plan and market dependent",symbol:providerSymbol,price,change:Number.isFinite(Number(data.change))?Number(data.change):null,percentChange:Number.isFinite(Number(data.percent_change))?Number(data.percent_change):null,timestamp:Number.isFinite(parsedTime)&&parsedTime>0?parsedTime:null,datetime:data.datetime||null,exchange:data.exchange||data.exchange_timezone||null,fetchedAt:new Date().toISOString()});
  }catch(error){return res.status(502).json({error:error&&error.name==="AbortError"?"Permintaan quote melewati batas waktu.":"Tidak dapat mengambil quote pasar.",provider:market==="US"?"Finnhub":"Twelve Data"});}
  finally{clearTimeout(timeout);}
 };
