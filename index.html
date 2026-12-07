@@ -957,6 +957,7 @@
     let twelveDataReconnectDelayMs = 1000;
     let twelveDataStreamIntentionalClose = false;
     let xauStreamHasTick = false;
+    let lastFinalizedCandleTime = null;
     let lastProviderTickTsMs = 0;
     let lastProviderTickPerfMs = 0;
     let lastProviderTickAgeMs = null;
@@ -1775,6 +1776,14 @@
       const bucket = window.HanzM1Engine.bucketTime(ts, stepSec);
       if (bucket === null) return;
 
+      if (currentMarketType === 'METAL') {
+        const estimatedNow = getEstimatedProviderNowMs();
+        if (estimatedNow) {
+          const finalized = window.HanzM1Engine.finalizeExpired(currentCandles, estimatedNow, stepSec, lastFinalizedCandleTime);
+          lastFinalizedCandleTime = finalized.finalizedThrough;
+        }
+      }
+
       let baseCandles = currentCandles;
       let droppedProviderCurrentCandle = false;
       const lastBefore = baseCandles.length ? baseCandles[baseCandles.length - 1] : null;
@@ -1786,11 +1795,18 @@
         droppedProviderCurrentCandle = true;
       }
 
+      if (currentMarketType === 'METAL' && lastBefore && bucket > Number(lastBefore.time)) {
+        lastFinalizedCandleTime = lastFinalizedCandleTime === null
+          ? Number(lastBefore.time)
+          : Math.max(lastFinalizedCandleTime, Number(lastBefore.time));
+      }
+
       const result = window.HanzM1Engine.applyTick(
         baseCandles,
         { timestampMs: ts, price: px, volume: Number(qty) || 0 },
         stepSec,
-        600
+        600,
+        currentMarketType === 'METAL' ? lastFinalizedCandleTime : null
       );
       if (!result.accepted) return;
 
@@ -1986,8 +2002,14 @@
         const nextBucketSec = (currentBucket + 1) * stepSec;
         const remainingSec = Math.max(0, nextBucketSec - nowSec);
         const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
+        if (currentMarketType === 'METAL' && currentCandles.length) {
+          const finalized = window.HanzM1Engine.finalizeExpired(currentCandles, nowMsForBucket, stepSec, lastFinalizedCandleTime);
+          lastFinalizedCandleTime = finalized.finalizedThrough;
+        }
         document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
-        const phaseText = elapsedRatio > 0.75 ? 'Menjelang tutup candle' : elapsedRatio > 0.4 ? 'Fase tengah candle' : 'Awal candle';
+        const latestCandle = currentCandles.length ? currentCandles[currentCandles.length - 1] : null;
+        const isClosedWaitingForNextTick = currentMarketType === 'METAL' && latestCandle && currentBucket > Number(latestCandle.time);
+        const phaseText = isClosedWaitingForNextTick ? 'Candle selesai • menunggu tick menit berikutnya' : elapsedRatio > 0.75 ? 'Menjelang tutup candle' : elapsedRatio > 0.4 ? 'Fase tengah candle' : 'Awal candle';
         document.getElementById('candlePhaseText').textContent =
           `${stepSec}s • ${phaseText} • Batas provider: ${formatClockWIB(nextBucketSec)} WIB`;
         lastCandleBucket = currentBucket;
@@ -2049,6 +2071,7 @@
       lastProviderTickPerfMs = 0;
       lastProviderTickAgeMs = null;
       xauStreamHasTick = false;
+      lastFinalizedCandleTime = null;
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
@@ -2141,7 +2164,7 @@
       if(raw){const clean=raw.toUpperCase().replace(/[^A-Z0-9^._]/g,'');if(clean){symbol=clean;market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;}}
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
-      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;lastProcessedPublicQuoteTimestamp=0;lastProcessedPublicQuotePrice=null;lastProviderTickTsMs=0;lastProviderTickPerfMs=0;lastProviderTickAgeMs=null;xauStreamHasTick=false;loggedHistoryStatusFor='';
+      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;lastProcessedPublicQuoteTimestamp=0;lastProcessedPublicQuotePrice=null;lastProviderTickTsMs=0;lastProviderTickPerfMs=0;lastProviderTickAgeMs=null;xauStreamHasTick=false;lastFinalizedCandleTime=null;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
       document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN MARKET DATA';
