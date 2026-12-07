@@ -2,7 +2,7 @@ function resolveTwelveDataSymbol(market,raw){
  const s=String(raw||"").trim().toUpperCase();if(!s)return null;
  if(market==="METAL")return ["XAU","GOLD","XAUUSD","XAU/USD"].includes(s)?"XAU/USD":["XAG","SILVER","XAGUSD","XAG/USD"].includes(s)?"XAG/USD":null;
  if(market==="CRYPTO"){const b=s.replace(/USDT$|USD$/,"");return /^[A-Z0-9]{2,15}$/.test(b)?b+"/USD":null;}
- if(market==="IDX"){const c=s.replace(/\.JK$/,"");if(["JKSE","^JKSE","IHSG","COMPOSITE"].includes(c))return "COMPOSITE:IDX";return /^[A-Z0-9]{2,12}$/.test(c)?c+":IDX":null;}
+ if(market==="IDX"){const c=s.replace(/\.JK$/,"");if(["JKSE","^JKSE","IHSG","COMPOSITE"].includes(c))return "COMPOSITE:XIDX";return /^[A-Z0-9]{2,12}$/.test(c)?c+":XIDX":null;}
  return null;
 }
 module.exports=async function(req,res){
