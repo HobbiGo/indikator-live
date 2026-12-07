@@ -1777,23 +1777,41 @@
         return;
       }
 
-      const result = multiTimeframeEngine.ingest({
-        timestampMs: ts,
-        price: px,
-        volume: Number(qty) || 0
-      });
-      if (!result.accepted) {
-        if (result.reason === 'out_of_order') logFeed('Tick di luar urutan provider diabaikan.');
-        return;
-      }
+      const isXauLive = currentMarketType === 'METAL' &&
+        ['XAU', 'GOLD', 'XAUUSD', 'XAU/USD'].includes(String(currentSymbol).toUpperCase());
+      let selectedUpdate = null;
 
-      const selectedUpdate = result.updates[intervalSelect.value];
-      if (selectedUpdate) {
-        currentCandles = multiTimeframeEngine.get(intervalSelect.value);
-        if (selectedUpdate.action === 'first') candleSeries.setData(currentCandles);
-        else candleSeries.update(selectedUpdate.candle);
+      if (isXauLive) {
+        const result = multiTimeframeEngine.ingest({
+          timestampMs: ts,
+          price: px,
+          volume: Number(qty) || 0
+        });
+        if (!result.accepted) {
+          if (result.reason === 'out_of_order') logFeed('Tick di luar urutan provider diabaikan.');
+          return;
+        }
+        selectedUpdate = result.updates[intervalSelect.value] || null;
+        if (selectedUpdate) {
+          currentCandles = multiTimeframeEngine.get(intervalSelect.value);
+          if (selectedUpdate.action === 'first') candleSeries.setData(currentCandles);
+          else candleSeries.update(selectedUpdate.candle);
+        }
+        xauStreamHasTick = true;
+      } else {
+        const stepSec = getSyncedStepSeconds();
+        const legacyResult = window.HanzM1Engine.applyTick(
+          currentCandles,
+          { timestampMs: ts, price: px, volume: Number(qty) || 0 },
+          stepSec,
+          600
+        );
+        if (!legacyResult.accepted) return;
+        currentCandles = legacyResult.candles;
+        selectedUpdate = { action: legacyResult.action, candle: legacyResult.candle };
+        if (legacyResult.action === 'first') candleSeries.setData(currentCandles);
+        else candleSeries.update(legacyResult.candle);
       }
-      xauStreamHasTick = currentMarketType === 'METAL' ? true : xauStreamHasTick;
 
       if (currentMarketType === 'METAL') {
         lastProviderTickTsMs = ts;
