@@ -689,7 +689,7 @@
           <option value="METAL:XAU" selected>GOLD / XAU (Spot / Live)</option>
           <option value="METAL:XAG">SILVER / XAG</option>
         </optgroup>
-        <optgroup label="Crypto (@trade 1s)">
+        <optgroup label="Crypto (Multi-Feed 1s)">
           <option value="CRYPTO:BTCUSDT">BTC / USDT</option>
           <option value="CRYPTO:ETHUSDT">ETH / USDT</option>
           <option value="CRYPTO:SOLUSDT">SOL / USDT</option>
@@ -959,7 +959,6 @@
     let cachedMarkers = [];
     let cachedSR = { support: null, resistance: null };
 
-    // #2: Simpan entryPrice per sinyal aktif agar status booked membandingkan entryPrice vs currentPrice
     let activeSignalState = {
       key: '',
       direction: 'WAIT / CHOPPY',
@@ -974,6 +973,7 @@
     let exchangeWs = null;
     let exchangeWsReconnectTimer = null;
     let activeExchangeStream = '';
+    let cryptoPollTimer = null;
     let demoTimer = null;
 
     let lastPrice = 0;
@@ -1047,7 +1047,6 @@
       return map[interval] || 60;
     }
 
-    // #3: Sumber tunggal stepSec untuk onTick() dan tickOneSecondLoop()
     function getSyncedStepSeconds() {
       if (Number.isFinite(activeBucketSeconds) && activeBucketSeconds >= 5 && activeBucketSeconds <= 86400) {
         return activeBucketSeconds;
@@ -1431,7 +1430,69 @@
       shouldResetZoomNextRender = false;
     }
 
-    // #4: Provider XAU/XAG selain Finnhub /stock/candle (Twelve Data time_series + Frankfurter/Metals spot fallback)
+    function extractCoinBase(sym) {
+      return (sym || 'BTC').toUpperCase().replace(/USDT$/, '').replace(/USD$/, '');
+    }
+
+    async function fetchCryptoSpotPriceMultiSource(baseCoin) {
+      const idMap = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', BNB: 'binancecoin', XRP: 'ripple', ADA: 'cardano', DOGE: 'dogecoin' };
+      const cgId = idMap[baseCoin] || baseCoin.toLowerCase();
+
+      // 1. CoinGecko
+      try {
+        const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgId)}&vs_currencies=usd`);
+        const d = await res.json();
+        const px = Number(d?.[cgId]?.usd);
+        if (Number.isFinite(px) && px > 0) return { price: px, source: 'COINGECKO' };
+      } catch (_) {}
+
+      // 2. CryptoCompare
+      try {
+        const res = await fetch(`https://min-api.cryptocompare.com/data/price?fsym=${encodeURIComponent(baseCoin)}&tsyms=USD`);
+        const d = await res.json();
+        const px = Number(d?.USD);
+        if (Number.isFinite(px) && px > 0) return { price: px, source: 'CRYPTOCOMPARE' };
+      } catch (_) {}
+
+      // 3. CoinCap
+      try {
+        const res = await fetch(`https://api.coincap.io/v2/assets/${encodeURIComponent(cgId)}`);
+        const d = await res.json();
+        const px = Number(d?.data?.priceUsd);
+        if (Number.isFinite(px) && px > 0) return { price: px, source: 'COINCAP' };
+      } catch (_) {}
+
+      return null;
+    }
+
+    async function fetchCryptoHistoryFallback(baseCoin, interval) {
+      let endpoint = 'histominute';
+      let aggregate = 1;
+      if (interval === '5m') { endpoint = 'histominute'; aggregate = 5; }
+      else if (interval === '15m') { endpoint = 'histominute'; aggregate = 15; }
+      else if (interval === '1h') { endpoint = 'histohour'; aggregate = 1; }
+      else if (interval === '4h') { endpoint = 'histohour'; aggregate = 4; }
+      else if (interval === '1d') { endpoint = 'histoday'; aggregate = 1; }
+
+      try {
+        const url = `https://min-api.cryptocompare.com/data/v2/${endpoint}?fsym=${encodeURIComponent(baseCoin)}&tsym=USD&limit=180&aggregate=${aggregate}`;
+        const res = await fetch(url);
+        const d = await res.json();
+        const arr = d?.Data?.Data;
+        if (Array.isArray(arr) && arr.length > 0) {
+          return normalizeCandleSeries(arr.map(item => ({
+            time: item.time,
+            open: item.open,
+            high: item.high,
+            low: item.low,
+            close: item.close,
+            volume: item.volumefrom || item.volumeto || 1
+          })));
+        }
+      } catch (_) {}
+      return [];
+    }
+
     async function fetchMetalsHistoryProvider(seq, symbol = 'XAU') {
       const tdKey = getSavedTwelveDataKey();
       const statusKey = `METALS_${symbol}_${intervalSelect.value}`;
@@ -1479,7 +1540,6 @@
         }
       }
 
-      // Spot reference fallback via open.er-api.com (XAU/XAG per troy ounce)
       try {
         const res = await fetch('https://open.er-api.com/v6/latest/USD');
         const data = await res.json();
@@ -1615,7 +1675,6 @@
       return latestContext;
     }
 
-    // #2: Simpan entryPrice per sinyal dan bandingkan dengan currentPrice di booked
     function syncActiveSignalEntry(ctx, direction) {
       const signalKey = `${ctx.marketType}:${ctx.symbol}:${ctx.interval}:${direction}`;
       if (activeSignalState.key !== signalKey || typeof activeSignalState.entryPrice !== 'number') {
@@ -1720,7 +1779,6 @@
       const ts = Number(serverTsMs) || Date.now();
       if (!Number.isFinite(px) || px <= 0) return;
 
-      // #3: Pakai stepSec tersinkronisasi yang sama dengan tickOneSecondLoop()
       const stepSec = getSyncedStepSeconds();
       if (!currentCandles.length) {
         seedInitialCandles(px, ts, stepSec, currentMarketType);
@@ -1803,7 +1861,6 @@
 
     function tickOneSecondLoop() {
       const nowMs = performance.now();
-      // #3: Pakai stepSec tersinkronisasi yang sama dengan onTick()
       const stepSec = getSyncedStepSeconds();
       const nowSec = Math.floor(Date.now() / 1000);
       const currentBucket = Math.floor(nowSec / stepSec);
@@ -1835,7 +1892,11 @@
 
     function updateMarketSessionClock() {
       const now = new Date();
-      if (currentMarketType === 'IDX') {
+      if (currentMarketType === 'CRYPTO') {
+        const wib = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
+        document.getElementById('marketSessionBadge').textContent = '🌐 CRYPTO 24/7';
+        document.getElementById('sessionClockText').textContent = `${wib} WIB`;
+      } else if (currentMarketType === 'IDX') {
         const jkt = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
         document.getElementById('marketSessionBadge').textContent = '🇮🇩 IDX MARKET';
         document.getElementById('sessionClockText').textContent = `${jkt} WIB`;
@@ -1855,6 +1916,7 @@
       if (exchangeWsReconnectTimer) { clearTimeout(exchangeWsReconnectTimer); exchangeWsReconnectTimer = null; }
       if (exchangeWs) { try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {} exchangeWs = null; }
       activeExchangeStream = '';
+      if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
@@ -1865,7 +1927,6 @@
       logFeed('Koneksi dihentikan');
     }
 
-    // #1: Auto-connect WS Finnhub untuk METAL bila API key tersedia
     function connectFinnhub(silentIfNoKey = false) {
       const key = getSavedFinnhubKey();
       const sym = document.getElementById('finnhubSymbol').value || 'OANDA:XAU_USD';
@@ -1924,15 +1985,56 @@
       return true;
     }
 
+    function startCryptoFallbackPoller(baseCoin, seq) {
+      if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
+      let wsFailedOnce = false;
+
+      const pollOnce = async () => {
+        if (seq !== requestSeq || currentMarketType !== 'CRYPTO') return;
+        const spot = await fetchCryptoSpotPriceMultiSource(baseCoin);
+        if (seq !== requestSeq || currentMarketType !== 'CRYPTO') return;
+        if (spot && spot.price > 0) {
+          currentSourceLabel = `${baseCoin}/USD (${spot.source})`;
+          document.getElementById('feedBadge').textContent = `● ${baseCoin} ${spot.source} LIVE`;
+          onTick(spot.price, Date.now(), 1);
+          if (!wsFailedOnce) {
+            wsFailedOnce = true;
+            logFeed(`Binance diblokir/gagal — memakai harga live ${spot.source} untuk ${baseCoin}/USD (${formatPricePrefix(spot.price, 'CRYPTO')})`);
+          }
+        }
+      };
+
+      pollOnce();
+      cryptoPollTimer = setInterval(pollOnce, 5000);
+    }
+
     function connectExchangeTradeStream(wsSymbol, seq) {
+      const baseCoin = extractCoinBase(wsSymbol);
       const streamName = `${wsSymbol.toLowerCase()}@trade`;
       if (activeExchangeStream === streamName && exchangeWs && exchangeWs.readyState === WebSocket.OPEN) return;
       if (exchangeWsReconnectTimer) { clearTimeout(exchangeWsReconnectTimer); exchangeWsReconnectTimer = null; }
       if (exchangeWs) { try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {} exchangeWs = null; }
       activeExchangeStream = streamName;
 
-      exchangeWs = new WebSocket(`wss://stream.binance.com:9443/ws/${streamName}`);
+      let opened = false;
+      try {
+        exchangeWs = new WebSocket(`wss://stream.binance.com:9443/ws/${streamName}`);
+      } catch (_) {
+        startCryptoFallbackPoller(baseCoin, seq);
+        return;
+      }
+
+      const openGuard = setTimeout(() => {
+        if (!opened && seq === requestSeq && activeExchangeStream === streamName) {
+          try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {}
+          exchangeWs = null;
+          startCryptoFallbackPoller(baseCoin, seq);
+        }
+      }, 3500);
+
       exchangeWs.onopen = () => {
+        opened = true;
+        clearTimeout(openGuard);
         if (seq !== requestSeq || activeExchangeStream !== streamName) return;
         document.getElementById('feedBadge').textContent = `● ${wsSymbol.toUpperCase()} @TRADE 1S`;
         logFeed(`Live stream ${streamName} aktif`);
@@ -1946,24 +2048,26 @@
           }
         } catch (_) {}
       };
-      exchangeWs.onclose = () => {
+      exchangeWs.onerror = () => {
+        clearTimeout(openGuard);
         if (seq !== requestSeq || activeExchangeStream !== streamName) return;
-        exchangeWsReconnectTimer = setTimeout(() => {
-          if (seq === requestSeq && activeExchangeStream === streamName) {
-            connectExchangeTradeStream(wsSymbol, seq);
-          }
-        }, 1500);
+        startCryptoFallbackPoller(baseCoin, seq);
+      };
+      exchangeWs.onclose = () => {
+        clearTimeout(openGuard);
+        if (seq !== requestSeq || activeExchangeStream !== streamName) return;
+        startCryptoFallbackPoller(baseCoin, seq);
       };
     }
 
-    // #6: Reset basePx di startDemo() sesuai simbol saat ini
     function getBasePriceForSymbol(marketType, symbol) {
+      const base = extractCoinBase(symbol);
       if (marketType === 'METAL') return symbol === 'XAG' ? 31.5 : 3758.35;
       if (marketType === 'CRYPTO') {
-        if (symbol.startsWith('BTC')) return 96500;
-        if (symbol.startsWith('ETH')) return 3650;
-        if (symbol.startsWith('SOL')) return 225;
-        if (symbol.startsWith('BNB')) return 710;
+        if (base === 'BTC') return 96500;
+        if (base === 'ETH') return 3650;
+        if (base === 'SOL') return 225;
+        if (base === 'BNB') return 710;
         return 100;
       }
       if (symbol === 'SPY') return 590;
@@ -2003,7 +2107,6 @@
       }, 1000);
     }
 
-    // #9: Berita pasar US / IDX / METAL / CRYPTO via Finnhub /api/v1/news bila tersedia + fallback relevan
     async function fetchLiveMarketNews(marketType, symbol = '') {
       const newsListEl = document.getElementById('marketNewsList');
       const sourceLabelEl = document.getElementById('newsSourceLabel');
@@ -2096,6 +2199,7 @@
       currentSymbol = symbol;
       document.getElementById('displayPair').textContent = formatDisplayPair(marketType, symbol);
       document.getElementById('marketTypeTag').textContent = marketType;
+      updateMarketSessionClock();
 
       const nowMs = Date.now();
       const tfSec = getIntervalSeconds(intervalSelect.value);
@@ -2104,9 +2208,10 @@
 
       if (marketType === 'CRYPTO') {
         const cSym = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
+        const baseCoin = extractCoinBase(cSym);
         currentSymbol = cSym;
-        currentSourceLabel = `${cSym} @TRADE`;
-        document.getElementById('feedBadge').textContent = `● ${cSym} LOADING...`;
+        currentSourceLabel = `${cSym} LIVE`;
+        document.getElementById('feedBadge').textContent = `● ${baseCoin} SYNCING...`;
 
         let loadedFromApi = false;
         try {
@@ -2126,7 +2231,6 @@
             chart.priceScale('right').applyOptions({ autoScale: true });
             lastPrice = currentCandles[currentCandles.length - 1].close;
             livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
-            // #8: Satu kali pemanggilan renderHeavyIndicators pada jalur CRYPTO
             renderHeavyIndicators(currentCandles, marketType, cSym, intervalSelect.value, currentSourceLabel);
             if (shouldResetZoomNextRender) {
               chart.timeScale().fitContent();
@@ -2136,14 +2240,38 @@
             loadedFromApi = true;
           }
         } catch (e) {
-          if (seq === requestSeq) logFeed('Gagal load klines Binance: ' + e.message);
+          if (seq === requestSeq) logFeed(`Binance klines gagal (${e.message}) - mencoba CryptoCompare history`);
         }
 
         if (seq === requestSeq && !loadedFromApi) {
-          const fbPx = getBasePriceForSymbol('CRYPTO', cSym);
-          seedInitialCandles(fbPx, nowMs, activeBucketSeconds, 'CRYPTO');
-          lastPrice = fbPx;
-          livePriceEl.textContent = formatPricePrefix(fbPx, 'CRYPTO');
+          const ccCandles = await fetchCryptoHistoryFallback(baseCoin, intervalSelect.value);
+          if (seq === requestSeq && ccCandles.length > 0) {
+            currentCandles = ccCandles;
+            currentSourceLabel = `${baseCoin}/USD CRYPTOCOMPARE`;
+            candleSeries.setData(currentCandles);
+            chart.priceScale('right').applyOptions({ autoScale: true });
+            lastPrice = currentCandles[currentCandles.length - 1].close;
+            livePriceEl.textContent = formatPricePrefix(lastPrice, marketType);
+            renderHeavyIndicators(currentCandles, marketType, cSym, intervalSelect.value, currentSourceLabel);
+            chart.timeScale().fitContent();
+            macdChart.timeScale().fitContent();
+            shouldResetZoomNextRender = false;
+            loadedFromApi = true;
+            logFeed(`History ${baseCoin} dimuat dari CryptoCompare (${currentCandles.length} candle)`);
+          }
+        }
+
+        if (seq === requestSeq && !loadedFromApi) {
+          const spot = await fetchCryptoSpotPriceMultiSource(baseCoin);
+          if (seq !== requestSeq) return;
+          const refPx = (spot && spot.price > 0) ? spot.price : getBasePriceForSymbol('CRYPTO', cSym);
+          currentSourceLabel = spot ? `${baseCoin}/USD (${spot.source})` : `${baseCoin}/USD SEED`;
+          document.getElementById('feedBadge').textContent = spot
+            ? `● ${baseCoin} ${spot.source} LIVE`
+            : `● ${baseCoin} SIMULASI`;
+          seedInitialCandles(refPx, nowMs, activeBucketSeconds, 'CRYPTO');
+          lastPrice = refPx;
+          livePriceEl.textContent = formatPricePrefix(refPx, 'CRYPTO');
         }
 
         if (seq === requestSeq) {
@@ -2158,7 +2286,6 @@
           lastPrice = fbPx;
           livePriceEl.textContent = formatPricePrefix(fbPx, 'METAL');
         }
-        // #1: Auto-connect WS Finnhub untuk METAL jika API key tersedia
         if (seq === requestSeq) {
           connectFinnhub(true);
         }
