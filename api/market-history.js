@@ -116,3 +116,5 @@ module.exports = async function handler(req, res) {
     clearTimeout(timeout);
   }
 };
+
+module.exports.INTERVALS = INTERVALS;
