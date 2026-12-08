@@ -89,6 +89,9 @@ function connectUpstream(state) {
   });
 
   socket.addEventListener("message", (event) => {
+    // Capture message arrival before JSON parsing or any per-trade work.
+    const messageReceivedAtMs = Date.now();
+    const messageReceivedMonoMs = performance.now();
     let payload;
     try { payload = JSON.parse(String(event.data)); } catch (_) { return; }
     if (payload.type === "trade" && Array.isArray(payload.data)) {
@@ -98,23 +101,43 @@ function connectUpstream(state) {
         const price = Number(trade.p);
         const volume = Number(trade.v);
         if (!providerSymbol || !Number.isFinite(timestampMs) || !Number.isFinite(price) || price <= 0) continue;
-        const receivedAtMs = Date.now();
+
         const ids = state.subscribers.get(providerSymbol);
-        if (!ids) continue;
-        for (const id of ids) {
-          const client = state.clients.get(id);
-          writeEvent(client, "tick", {
-            provider: "Finnhub",
-            providerSymbol,
-            market: client && client.market,
-            requestedSymbol: client && client.requestedSymbol,
-            price,
-            volume: Number.isFinite(volume) && volume > 0 ? volume : 0,
-            timestampMs,
-            receivedAtMs,
-            providerToServerLatencyMs: Math.max(0, receivedAtMs - timestampMs)
-          });
+        if (ids) {
+          for (const id of ids) {
+            const client = state.clients.get(id);
+            writeEvent(client, "tick", {
+              provider: "Finnhub",
+              providerSymbol,
+              market: client && client.market,
+              requestedSymbol: client && client.requestedSymbol,
+              price,
+              volume: Number.isFinite(volume) && volume > 0 ? volume : 0,
+              timestampMs,
+              receivedAtMs: messageReceivedAtMs,
+              providerToServerLatencyMs: messageReceivedAtMs - timestampMs
+            });
+          }
         }
+
+        // Log on the server only; do not add diagnostic fields to the UI.
+        const processedAtMs = Date.now();
+        const processingDurationMs = performance.now() - messageReceivedMonoMs;
+        const latencyLog = {
+          event: "FINNHUB_WS_LATENCY",
+          providerSymbol,
+          waktu_masuk: new Date(messageReceivedAtMs).toISOString(),
+          waktu_proses: new Date(processedAtMs).toISOString(),
+          timestamp_exchange: new Date(timestampMs).toISOString(),
+          waktu_masuk_ms: messageReceivedAtMs,
+          waktu_proses_ms: processedAtMs,
+          timestamp_exchange_ms: timestampMs,
+          delay_jaringan_ms: messageReceivedAtMs - timestampMs,
+          delay_antrean_ms: processedAtMs - messageReceivedAtMs,
+          durasi_pemrosesan_monotonic_ms: Number(processingDurationMs.toFixed(3)),
+          subscriber_count: ids ? ids.size : 0
+        };
+        console.info("[FINNHUB_WS_LATENCY] " + JSON.stringify(latencyLog));
       }
     } else if (payload.type === "error") {
       broadcastStatus(state, { status: "provider_error", provider: "Finnhub", message: String(payload.msg || "Provider menolak stream.").slice(0, 180) });
