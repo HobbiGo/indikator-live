@@ -163,8 +163,8 @@ function cleanupClient(state, id) {
 }
 
 module.exports = function handler(req, res) {
-  if (req.method !== "GET") {
-    res.setHeader("Allow", "GET");
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.setHeader("Allow", "GET, HEAD");
     return res.status(405).json({ error: "Method not allowed" });
   }
   if (process.env.VERCEL_ENV === "production") {
@@ -186,6 +186,10 @@ module.exports = function handler(req, res) {
   if (!providerSymbol) return res.status(422).json({ error: "Simbol belum didukung oleh mapping stream Finnhub untuk market ini.", provider: "Finnhub" });
   if (!process.env.FINNHUB_API_KEY) return res.status(503).json({ error: "FINNHUB_API_KEY tidak tersedia pada Preview deployment ini." });
   if (typeof globalThis.WebSocket !== "function") return res.status(503).json({ error: "WebSocket runtime server tidak tersedia pada deployment ini." });
+  if (req.method === "HEAD") {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(204).end();
+  }
 
   const state = getState();
   res.statusCode = 200;
