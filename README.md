@@ -26,6 +26,16 @@ Setelah mengubah Environment Variables, buat deployment baru agar function mener
   - Twelve Data `price` untuk Metal, Crypto, dan IDX. Data IDX tercatat EOD (end-of-day) dan memerlukan paket Pro menurut daftar exchange Twelve Data.
 - `/api/news` tetap menjadi feed berita RSS pendamping; berita bukan sumber harga atau sinyal teknikal.
 
+## AI analysis bridge (Preview)
+
+- `POST /api/ai-analysis` menerima snapshot read-only dari konteks indikator dan hingga 80 candle OHLC yang sudah tampil di browser.
+- `OPENAI_API_KEY` dibaca hanya di server; `OPENAI_MODEL` opsional (default `gpt-4.1-mini`).
+- Bridge mengembalikan analisis deskriptif kondisi data, bukti, ketidakpastian, metadata waktu, dan latensi. Endpoint tidak membuat instruksi transaksi.
+- Dashboard menjalankan permintaan secara manual melalui tombol "Jalankan pembacaan AI"; tidak ada panggilan AI setiap tick sehingga biaya dan latensi tetap terkendali.
+- AI kedua dan ketiga ditampilkan sebagai menunggu konfigurasi provider. Jangan menganggap satu respons OpenAI sebagai konsensus tiga AI. Tambahkan konektor setelah nama provider, protokol API, model, dan secret masing-masing dikonfirmasi.
+- Mesin candle dan perhitungan indikator yang sudah ada tidak diubah oleh bridge.
+
+
 ## Data integrity
 
 - Tidak ada candle sintetis, harga demo, atau fallback Yahoo/Binance.
