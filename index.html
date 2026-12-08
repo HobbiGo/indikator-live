@@ -1833,7 +1833,7 @@
       else if (marketType === 'CRYPTO') marketTerms = [/crypto|bitcoin|btc|ethereum|eth|digital asset|blockchain|stablecoin|exchange|etf/];
       else if (marketType === 'IDX') marketTerms = [/indonesia|rupiah|idr|bank indonesia|ihsg|jakarta|idx|nickel|coal|palm oil|foreign investor/];
       else marketTerms = [/united states|wall street|nasdaq|s&p|dow jones|earnings|treasury|federal reserve|us economy/];
-      const goldDriver = /\\b(gold|xau|bullion|precious metal|safe haven|us dollar|u\\.s\\. dollar|usd|dxy|treasury yield|bond yield|federal reserve|fed|fomc|cpi|pce|us inflation|nonfarm payroll|us payroll|us jobs|united states|u\\.s\\.|sanction|geopolitical|war|conflict|oil supply|crude oil)\\b/.test(text);
+      const goldDriver = /(gold|xau|bullion|precious metal|safe haven|us dollar|usd|dxy|treasury yield|bond yield|federal reserve|fed|fomc|cpi|pce|us inflation|nonfarm payroll|us payroll|us jobs|united states|sanction|geopolitical|war|conflict|oil supply|crude oil)/.test(text);
       const usMacro = item.region === 'US' && categories.some(x => ['monetary','inflation','labor','growth'].includes(x));
       const marketSpecific = marketType === 'METAL'
         ? (marketTerms.some(re => re.test(text)) || goldDriver || usMacro)
