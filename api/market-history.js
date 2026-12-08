@@ -49,11 +49,16 @@ function normalize(values) {
   }).filter(Boolean).sort((a, b) => a.time - b.time).slice(-600);
 }
 
+const { requireActiveSubscription } = require("../lib/auth");
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed" });
   }
+
+  const customer = await requireActiveSubscription(req, res);
+  if (!customer) return;
 
   const key = process.env.TWELVEDATA_API_KEY;
   if (!key) return res.status(503).json({ error: "Market data service is temporarily unavailable." });
