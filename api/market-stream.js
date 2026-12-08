@@ -1,5 +1,6 @@
 const http = require("http");
 const WebSocket = require("ws");
+const { getAuthContext } = require("../lib/auth");
 
 const server = http.createServer((req, res) => {
   res.writeHead(426, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
@@ -14,7 +15,7 @@ function sendJson(socket, payload) {
   }
 }
 
-wss.on("connection", (client, req) => {
+wss.on("connection", async (client, req) => {
   const origin = String(req.headers.origin || "");
   const requestHost = String(req.headers.host || "").toLowerCase();
 
@@ -23,6 +24,17 @@ wss.on("connection", (client, req) => {
   try { originHost = new URL(origin).host.toLowerCase(); } catch (_) {}
   if (!originHost || !requestHost || originHost !== requestHost) {
     client.close(1008, "Origin not allowed");
+    return;
+  }
+
+  try {
+    const customer = await getAuthContext(req);
+    if (!customer || customer.account_status !== "active" || !customer.subscription_active) {
+      client.close(1008, "Active customer subscription required");
+      return;
+    }
+  } catch {
+    client.close(1011, "Account verification unavailable");
     return;
   }
 
