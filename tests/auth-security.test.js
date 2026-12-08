@@ -28,7 +28,7 @@ test("registration hashes passwords and never grants admin role", () => {
 });
 test("login screen never stores credentials in browser storage", () => {
   assert.doesNotMatch(page, /localStorage|sessionStorage/);
-  assert.match(page, /api\\/auth\\/\+/);
+  assert.ok(page.includes('"/api/auth/"'));
 });
 
 test("paid market endpoints require an active subscription", () => {
