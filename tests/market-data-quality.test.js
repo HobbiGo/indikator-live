@@ -10,6 +10,7 @@ test("normalizes candles and sorts timestamps ascending", () => {
   assert.equal(result.candles.length, 2);
   assert.ok(result.candles[0].time < result.candles[1].time);
   assert.equal(result.invalidRows, 0);
+  assert.equal(new Date(result.candles[0].time * 1000).toISOString(), "2026-12-08T10:00:00.000Z");
 });
 
 test("counts invalid rows and duplicate timestamps instead of silently accepting them", () => {
