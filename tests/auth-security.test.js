@@ -30,3 +30,13 @@ test("login screen never stores credentials in browser storage", () => {
   assert.doesNotMatch(page, /localStorage|sessionStorage/);
   assert.match(page, /api\/auth\/login/);
 });
+
+test("paid market endpoints require an active subscription", () => {
+  for (const file of ["api/market-history.js", "api/market-quote.js", "api/news.js"]) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.match(source, /requireActiveSubscription/);
+  }
+  const stream = fs.readFileSync(path.join(root, "api/market-stream.js"), "utf8");
+  assert.match(stream, /getAuthContext/);
+  assert.match(stream, /customer\.subscription_active/);
+});
