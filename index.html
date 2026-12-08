@@ -734,8 +734,12 @@
   <div class="status-bar">
     <div>
       <span class="badge badge-live" id="feedBadge">● DATA PROVIDER</span>
-      <span id="lastUpdated" style="margin-left: 8px;">Siap menerima tick server...</span>
+      <span id="lastUpdated" style="margin-left: 8px;">Menunggu pemeriksaan data...</span>
       <span style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
+      <div style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;">
+        <span class="badge badge-market" id="dataQualityBadge">DATA QUALITY: BELUM DIPERIKSA</span>
+        <span id="dataQualityDetails" style="font-size:0.72rem;color:var(--text-muted);">Kualitas dan kesegaran data belum diverifikasi.</span>
+      </div>
     </div>
     <div>
       <span class="badge badge-market" id="marketSessionBadge">MARKET: Mengecek...</span>
@@ -1012,6 +1016,40 @@
         second: '2-digit',
         hour12: false
       });
+    }
+
+    function renderDataQuality(quality, fallbackMessage = '') {
+      const badge = document.getElementById('dataQualityBadge');
+      const details = document.getElementById('dataQualityDetails');
+      if (!badge || !details) return;
+      if (!quality) {
+        badge.textContent = 'DATA QUALITY: BELUM TERVERIFIKASI';
+        badge.className = 'badge badge-market';
+        details.textContent = fallbackMessage || 'Belum ada metadata kualitas data dari provider.';
+        return;
+      }
+      const degraded = quality.integrityStatus === 'DEGRADED';
+      badge.textContent = degraded ? 'DATA QUALITY: DEGRADED' : 'DATA QUALITY: STRUCTURE CHECKED';
+      badge.className = degraded ? 'badge' : 'badge badge-market';
+      if (degraded) {
+        badge.style.background = 'rgba(244,63,94,0.14)';
+        badge.style.color = 'var(--red)';
+        badge.style.border = '1px solid rgba(244,63,94,0.35)';
+      } else {
+        badge.style.background = '';
+        badge.style.color = '';
+        badge.style.border = '';
+      }
+      const age = Number.isFinite(Number(quality.latestCandleAgeSeconds))
+        ? Math.round(Number(quality.latestCandleAgeSeconds)) + 's since candle open'
+        : 'candle age N/A';
+      const gaps = Number(quality.gapCount) || 0;
+      const invalid = Number(quality.invalidRows) || 0;
+      const duplicates = Number(quality.duplicateTimestamps) || 0;
+      details.textContent = age + ' • gaps: ' + gaps + ' • invalid: ' + invalid +
+        ' • duplicates: ' + duplicates + ' • REST snapshot; stream: ' +
+        (quality.streamActive ? 'active' : 'inactive') +
+        ' • freshness: unverified';
     }
 
     function formatCountdownDisplay(remainingSec, totalSec) {
@@ -1379,6 +1417,7 @@
         if(!response.ok)throw new Error(payload.error||('Twelve Data HTTP '+response.status));
         if(seq!==requestSeq)return false;
         if (payload.provider !== 'Twelve Data') throw new Error('Respons histori tidak terverifikasi sebagai Twelve Data.');
+        renderDataQuality(payload.dataQuality || null, 'Provider belum mengirim metadata kualitas candle.');
         const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
         if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
@@ -1405,7 +1444,7 @@
         if(Number.isFinite(Number(quoteChange))){const el=document.getElementById('change');el.textContent=(Number(quoteChange)>=0?'▲ ':'▼ ')+Math.abs(Number(quoteChange)).toFixed(2)+(Number.isFinite(Number(quotePercent))?' ('+Number(quotePercent).toFixed(2)+'%)':'');el.className=Number(quoteChange)>=0?'ok':'bad';}
         if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
         return true;
-      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Refresh Twelve Data gagal; data terakhir ditandai stale dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';}}return false;}
+      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Refresh Twelve Data gagal; data terakhir ditandai stale dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
     function renderTechnicalCommentary(ctx) {
