@@ -1050,9 +1050,14 @@
       const gaps = Number(quality.gapCount) || 0;
       const invalid = Number(quality.invalidRows) || 0;
       const duplicates = Number(quality.duplicateTimestamps) || 0;
-      details.textContent = age + ' • gaps: ' + gaps + ' • invalid: ' + invalid +
-        ' • duplicates: ' + duplicates + ' • REST snapshot; stream: ' +
-        (quality.streamActive ? 'active' : 'inactive') +
+      const closedLag = quality.estimatedClosedCandleLagSeconds != null &&
+        Number.isFinite(Number(quality.estimatedClosedCandleLagSeconds))
+        ? Math.round(Number(quality.estimatedClosedCandleLagSeconds)) + 's'
+        : 'N/A';
+      const candlePhase = quality.latestCandleIsForming ? 'FORMING' : 'CLOSED';
+      details.textContent = age + ' • closed-candle lag: ' + closedLag + ' • ' + candlePhase +
+        ' • gaps: ' + gaps + ' • invalid: ' + invalid + ' • duplicates: ' + duplicates +
+        ' • REST snapshot; stream: ' + (quality.streamActive ? 'active' : 'inactive') +
         ' • freshness: unverified';
     }
 
