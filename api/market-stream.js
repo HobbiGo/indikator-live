@@ -28,8 +28,8 @@ wss.on("connection", (client, req) => {
 
   const apiKey = process.env.TWELVEDATA_API_KEY;
   if (!apiKey) {
-    sendJson(client, { type: "status", status: "error", message: "TWELVEDATA_API_KEY belum tersedia di server." });
-    client.close(1011, "Provider key unavailable");
+    sendJson(client, { type: "status", status: "error", message: "Layanan data belum dikonfigurasi." });
+    client.close(1011, "Data service unavailable");
     return;
   }
 
@@ -38,7 +38,7 @@ wss.on("connection", (client, req) => {
   let heartbeatTimer = null;
   let closed = false;
 
-  sendJson(client, { type: "status", status: "connecting", provider: "Twelve Data", symbol: "XAU/USD" });
+  sendJson(client, { type: "status", status: "connecting",  symbol: "XAU/USD" });
 
   upstream.on("open", () => {
     if (closed) return upstream.close();
@@ -48,7 +48,7 @@ wss.on("connection", (client, req) => {
         upstream.send(JSON.stringify({ action: "heartbeat" }));
       }
     }, 10000);
-    sendJson(client, { type: "status", status: "connected", provider: "Twelve Data", symbol: "XAU/USD" });
+    sendJson(client, { type: "status", status: "connected",  symbol: "XAU/USD" });
   });
 
   upstream.on("message", (raw) => {
@@ -65,7 +65,7 @@ wss.on("connection", (client, req) => {
       const providerAgeMs = Math.max(0, receivedAtMs - timestamp * 1000);
       sendJson(client, {
         type: "tick",
-        provider: "Twelve Data WebSocket",
+        
         symbol: "XAU/USD",
         timestamp,
         price,
@@ -78,17 +78,17 @@ wss.on("connection", (client, req) => {
     }
 
     if (event && (event.event === "subscribe-status" || event.status || event.event === "error")) {
-      sendJson(client, { type: "provider-status", provider: "Twelve Data", status: String(event.status || event.event || "info"), message: String(event.message || event.description || "").slice(0, 180) });
+      sendJson(client, { type: "system-status",  status: String(event.status || event.event || "info"), message: String(event.message || event.description || "").slice(0, 180) });
     }
   });
 
   upstream.on("error", () => {
-    sendJson(client, { type: "status", status: "error", message: "Koneksi ke stream Twelve Data gagal." });
+    sendJson(client, { type: "status", status: "error", message: "Koneksi data pasar gagal." });
   });
 
   upstream.on("close", () => {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
-    sendJson(client, { type: "status", status: "disconnected", message: "Stream provider terputus; terminal akan mencoba tersambung kembali." });
+    sendJson(client, { type: "status", status: "disconnected", message: "Koneksi data terputus; sistem akan mencoba tersambung kembali." });
     if (client.readyState === WebSocket.OPEN) client.close(1012, "Provider stream disconnected");
   });
 
