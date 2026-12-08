@@ -1,44 +1,43 @@
-# indikator-live
+# Indikator Live — Audit Remediation
 
-Trading Analyzer terminal dengan dua penyedia data pasar:
+This branch is an isolated remediation preview based on the newer server-side XAU/USD stream work. It does not modify `main`, production, or the older `feature/real-live-no-demo` branch.
 
-- **Twelve Data** — histori OHLC/candlestick untuk Metal, Crypto, US, dan IDX sesuai ketersediaan simbol dan paket.
-- **Finnhub** — quote saham US. Untuk market lain, quote menggunakan endpoint harga Twelve Data jika simbol tersedia.
+## Customer-facing data presentation
 
-## Vercel Environment Variables
+- Customer UI and browser API responses use neutral market-data terminology; upstream vendor names and internal provider metadata are not displayed.
+- API credentials remain server-side environment variables. They must never be embedded in browser code, browser storage, URLs rendered to customers, or client API responses.
+- The dashboard may display the last valid source timestamp, receipt time, data age, and stale/offline status. Do not claim a guaranteed one-second feed when the actual instrument is delivered by snapshots or delayed data.
+- Missing, stale, or invalid market data must never be replaced with synthetic prices, candles, ticks, or volume.
+- M30 is available in the terminal selector and maps to the 30-minute history interval.
 
-Tambahkan secret berikut pada project Vercel:
+## Internal market-data configuration
 
-- `TWELVEDATA_API_KEY` — wajib untuk histori OHLC dan quote non-US.
-- `FINNHUB_API_KEY` — wajib untuk quote saham US.
+The server currently uses the following environment variables:
 
-Kedua key hanya dibaca oleh serverless API routes. Jangan menaruh key di `index.html`, browser storage, URL frontend, atau repository.
+- `TWELVEDATA_API_KEY` for OHLC history and the XAU/USD WebSocket upstream.
+- `FINNHUB_API_KEY` for US-market quote snapshots.
 
-Setelah mengubah Environment Variables, buat deployment baru agar function menerima nilai terbaru.
+These names and credentials are internal configuration only. Never disclose them in customer-facing UI or responses.
 
-## XAU/USD WebSocket stream
+## Current technical components
 
-- `GET /api/market-stream` upgrades to a WebSocket and proxies the Twelve Data `/v1/quotes/price` stream for `XAU/USD`.
-- The Twelve Data API key is read only by the server from `TWELVEDATA_API_KEY`; it is never sent to the browser.
-- The browser receives provider Unix timestamps and server-computed provider data age.
-- M1 OHLC is aggregated from accepted WebSocket ticks. The provider timestamp determines the candle minute; late ticks for already-closed candles are ignored.
-- No missing minutes are filled and no tick, price, or volume is fabricated. Twelve Data's price stream does not supply OHLC candles; volume remains unavailable unless a real volume field is supplied.
-- Vercel WebSocket connections have a maximum function duration and reconnect automatically. Keep one HANZ XAU/USD terminal tab open during this initial single-user validation. This proxy opens an upstream provider connection per browser connection; it is not yet a multi-client shared-feed architecture.
+- `api/market-history.js`: server-side OHLC history endpoint, including M1/M5/M15/M30/H1/H4/D1.
+- `api/market-quote.js`: server-side quote endpoint with source timestamps where available.
+- `api/market-stream.js`: server-side WebSocket proxy for XAU/USD; credentials remain on the server.
+- `lib/m1-candle-engine.js`: aggregates actual timestamped ticks into M1 OHLC and rejects invalid/late ticks.
+- `tests/m1-candle-engine.test.js`: deterministic tests for candle aggregation and timestamp handling.
 
-## API routes
+## Launch blockers — do not open paid customer access yet
 
-- `GET /api/market-history?market=METAL&symbol=XAU&interval=1m`
-  - Mengambil OHLC dari Twelve Data `time_series`.
-  - Interval aplikasi: `1m`, `5m`, `15m`, `1h`, `4h`, `1d`.
-- `GET /api/market-quote?market=US&symbol=AAPL`
-  - Finnhub untuk saham US.
-  - Twelve Data `price` untuk Metal, Crypto, dan IDX. Data IDX tercatat EOD (end-of-day) dan memerlukan paket Pro menurut daftar exchange Twelve Data.
-- `/api/news` tetap menjadi feed berita RSS pendamping; berita bukan sumber harga atau sinyal teknikal.
+1. Market history, quote, and WebSocket endpoints still need customer session authentication and subscription-entitlement checks.
+2. Durable per-customer monthly quota enforcement is not implemented.
+3. The XAU/USD stream currently opens an upstream connection per browser terminal connection. A shared server-side feed with controlled fan-out is required before multi-customer scale.
+4. Payment verification and automatic subscription activation are not connected.
+5. Email verification, password reset, login rate limits, abuse protection, and admin audit review must be completed with the customer portal.
+6. Runtime tests against the actual Vercel Preview environment and the configured market-data account are still required.
 
-## Data integrity
+## Safety and deployment
 
-- Tidak ada candle sintetis, harga demo, atau fallback Yahoo/Binance.
-- Jika simbol tidak tersedia pada provider atau paket API, terminal menampilkan status data tidak tersedia.
-- Refresh market data berjalan dengan polling 30 detik; ini bukan jaminan tick 1 detik atau streaming exchange.
-- Indikator dihitung dari candle OHLC yang dikembalikan provider. Quote terpisah dapat digunakan untuk menampilkan harga terakhir, tetapi tidak mengubah candle historis.
-- Untuk IDX, exchange Twelve Data memakai kode `XIDX`; listing exchange menyatakan data EOD dan minimum paket individual Pro. Periksa juga ketersediaan simbol, batas kredit, dan hak akses akun.
+- Do not merge this branch into `main` until review and tests pass.
+- Do not deploy the older `feature/real-live-no-demo` branch: its browser code contains direct API-key entry/storage and direct provider connections.
+- No production database migration, production deployment, or production credential change is part of this audit branch.
