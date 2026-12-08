@@ -23,11 +23,16 @@ function finiteOrNull(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+const { requireActiveSubscription } = require("../lib/auth");
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed" });
   }
+
+  const customer = await requireActiveSubscription(req, res);
+  if (!customer) return;
 
   const market = String(req.query.market || "").toUpperCase();
   const symbol = String(req.query.symbol || "").toUpperCase();
