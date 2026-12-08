@@ -11,6 +11,10 @@ test("inline terminal script parses without syntax errors", () => {
     .filter((script) => script.trim());
   assert.ok(scripts.length > 0, "Expected an inline browser script");
   scripts.forEach((script, index) => {
-    assert.doesNotThrow(() => new vm.Script(script, { filename: "index.inline." + index + ".js" }));
+    try {
+      new vm.Script(script, { filename: "index.inline." + index + ".js" });
+    } catch (error) {
+      throw new Error("Inline script " + index + " failed:\n" + error.stack);
+    }
   });
 });
