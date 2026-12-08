@@ -949,6 +949,8 @@
     let finnhubWs = null;
     let finnhubEventSource = null;
     let streamProbeTickCount = 0;
+    let streamLiveActive = false;
+    let lastStreamTickTimestampMs = 0;
     let exchangeWs = null;
     let exchangeWsReconnectTimer = null;
     let activeExchangeStream = '';
@@ -1430,7 +1432,25 @@
         const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
         if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
-        currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
+        let candlesForChart = normalized;
+        if (isRefresh && streamLiveActive && currentCandles.length) {
+          const liveCandle = currentCandles[currentCandles.length - 1];
+          const history = normalized.slice();
+          const matchIndex = history.findIndex(c => c.time === liveCandle.time);
+          if (matchIndex >= 0) {
+            const historyCandle = history[matchIndex];
+            history[matchIndex] = {
+              ...historyCandle,
+              high: Math.max(historyCandle.high, liveCandle.high),
+              low: Math.min(historyCandle.low, liveCandle.low),
+              close: liveCandle.close
+            };
+          } else if (liveCandle.time > history[history.length - 1].time) {
+            history.push({ ...liveCandle, volume: 0 });
+          }
+          candlesForChart = history.slice(-240);
+        }
+        currentCandles=candlesForChart;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
         let quotePrice=lastCandle.close,quoteTime=null,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
         try{
@@ -1438,7 +1458,10 @@
           if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||null;quoteFetchedAt=qd.fetchedAt||null;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
           else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
         }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
-        lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
+        if (!streamLiveActive) {
+          lastPrice=quotePrice;
+          livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
+        }
         document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
         document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
         document.getElementById('latency').className='warn';
@@ -1485,7 +1508,7 @@
         const source = new EventSource(endpoint);
         finnhubEventSource = source;
         badge.textContent = 'FINNHUB STREAM: CONNECTING';
-        details.textContent = 'Menguji koneksi server-side. Tick belum dipakai untuk memperbarui chart.';
+        details.textContent = 'Menunggu tick valid. Tick akan memperbarui candle berjalan hanya jika timestamp masih segar.';
         source.addEventListener('status', (event) => {
           let status;
           try { status = JSON.parse(event.data); } catch (_) { return; }
@@ -1507,16 +1530,28 @@
             ? Math.round(Number(tick.providerToServerLatencyMs))
             : null;
           const browserAge = providerTimestampAgeMs === null ? 'N/A' : Math.round(providerTimestampAgeMs) + 'ms';
+          const tickTimestampMs = Number(tick.timestampMs);
+          const tickAgeMs = browserReceivedAtMs - tickTimestampMs;
+          if (tick.market !== marketType || tick.requestedSymbol !== symbol || !Number.isFinite(tickTimestampMs) || tickTimestampMs <= lastStreamTickTimestampMs) return;
+          if (tickAgeMs < -5000 || tickAgeMs > 60000) {
+            details.textContent = String(tick.providerSymbol || 'symbol') + ' • tick ditolak: timestamp tidak segar (' + Math.round(tickAgeMs) + 'ms). Chart tidak digerakkan oleh data lama.';
+            return;
+          }
+          lastStreamTickTimestampMs = tickTimestampMs;
+          streamLiveActive = true;
+          publicMarketPollMode = false;
+          onTick(tick.price, tickTimestampMs, 0);
           badge.textContent = 'FINNHUB STREAM: RECEIVING • ' + streamProbeTickCount + ' TICKS';
           details.textContent = String(tick.providerSymbol || 'symbol') +
-            ' • timestamp age server: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
-            ' • timestamp age browser: ' + browserAge +
-            ' • diagnostic only; candle source not merged';
+            ' • server age: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
+            ' • browser age: ' + browserAge +
+            ' • candle source: Finnhub tick • OHLC updated';
         });
         source.onerror = () => {
           if (finnhubEventSource !== source) return;
+          streamLiveActive = false;
           badge.textContent = 'FINNHUB STREAM: RECONNECTING / UNAVAILABLE';
-          details.textContent = 'Periksa entitlement simbol, FINNHUB_API_KEY Preview, dan status runtime WebSocket. Chart tetap memakai histori REST.';
+          details.textContent = 'Periksa entitlement simbol, FINNHUB_API_KEY Preview, dan status runtime WebSocket. Chart kembali memakai refresh REST sampai tick segar diterima.';
         };
       } catch (_) {
         badge.textContent = 'FINNHUB STREAM: PREFLIGHT FAILED';
@@ -1866,7 +1901,8 @@
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
       const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
 
-      tickRateBadgeEl.textContent = publicMarketPollMode ? 'POLL 30s' : 'NO LIVE TICK';
+      if (streamLiveActive && Date.now() - lastStreamTickTimestampMs > 60000) streamLiveActive = false;
+      tickRateBadgeEl.textContent = streamLiveActive ? 'LIVE STREAM' : publicMarketPollMode ? 'POLL 30s' : 'NO LIVE TICK';
       tickCountThisSec = 0;
 
       document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
@@ -1918,6 +1954,8 @@
       if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
       if (publicMarketRefreshTimer) { clearInterval(publicMarketRefreshTimer); publicMarketRefreshTimer = null; }
       publicMarketPollMode = false;
+      streamLiveActive = false;
+      lastStreamTickTimestampMs = 0;
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
