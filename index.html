@@ -714,6 +714,7 @@
         <option value="1m" selected>1M (60s)</option>
         <option value="5m">5M (300s)</option>
         <option value="15m">15M (900s)</option>
+        <option value="30m">30M (1800s)</option>
         <option value="1h">1H (3600s)</option>
         <option value="4h">4H</option>
         <option value="1d">1D</option>
@@ -729,12 +730,12 @@
   </header>
 
   <div class="dyor-banner">
-    DATA PASAR ASLI • Finnhub + Twelve Data melalui server • Pembaruan mengikuti timestamp dan paket provider • Tanpa candle simulasi.
+    MARKET INTELLIGENCE • Analisis berdasarkan data pasar yang tersedia • Waktu pembaruan ditampilkan secara transparan.
   </div>
 
   <div class="status-bar">
     <div>
-      <span class="badge badge-live" id="feedBadge">● DATA PROVIDER</span>
+      <span class="badge badge-live" id="feedBadge">● MARKET DATA</span>
       <span id="lastUpdated" style="margin-left: 8px;">Siap menerima tick server...</span>
       <span style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
     </div>
@@ -834,8 +835,8 @@
 
     <div class="sidebar">
       <div class="card">
-        <div class="section-title">🌐 Koneksi Data Provider</div>
-        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Finnhub menyediakan quote pada simbol yang didukung. Twelve Data menyediakan histori OHLC. API key tersimpan aman di server Vercel, bukan di browser.</div>
+        <div class="section-title">🌐 Status Koneksi Sistem</div>
+        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Data pasar diproses melalui sistem internal. Status dan waktu pembaruan ditampilkan berdasarkan data yang benar-benar diterima.</div>
         <div class="news-item" style="margin-top:10px;">Tidak ada candle buatan. Jika sumber gagal, terminal menunggu data asli.</div>
 
       </div>
@@ -925,7 +926,7 @@
     let currentCandles = [];
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
-    let currentSourceLabel = 'PROVIDER SNAPSHOT';
+    let currentSourceLabel = 'SYSTEM SNAPSHOT';
     let activeBucketSeconds = 60;
     let requestSeq = 0;
     let cachedMarkers = [];
@@ -998,7 +999,7 @@
     }
 
     function getIntervalSeconds(interval) {
-      const map = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 };
+      const map = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 };
       return map[interval] || 60;
     }
 
@@ -1393,12 +1394,12 @@
         const params = new URLSearchParams({ market: marketType, symbol, interval: intervalSelect.value });
         const response = await fetch('/api/market-history?' + params.toString(), { cache: 'no-store' });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || ('Twelve Data HTTP ' + response.status));
+        if (!response.ok) throw new Error(payload.error || ('layanan data pasar HTTP ' + response.status));
         if (seq !== requestSeq) return false;
-        if (payload.provider !== 'Twelve Data') throw new Error('Respons histori tidak terverifikasi sebagai Twelve Data.');
+        
 
         const normalized = normalizeCandleSeries(Array.isArray(payload.candles) ? payload.candles : []);
-        if (!normalized.length) throw new Error('Twelve Data tidak mengirim candle OHLC valid.');
+        if (!normalized.length) throw new Error('layanan data pasar tidak mengirim candle OHLC valid.');
         const visibleRange = isRefresh ? chart.timeScale().getVisibleLogicalRange() : null;
 
         currentCandles = normalized;
@@ -1407,21 +1408,21 @@
         const lastCandle = currentCandles[currentCandles.length - 1];
         lastPrice = lastCandle.close;
         livePriceEl.textContent = formatPricePrefix(lastCandle.close, marketType);
-        currentSourceLabel = 'TWELVE DATA OHLC + QUOTE SNAPSHOT';
+        currentSourceLabel = 'MARKET DATA';
         publicMarketPollMode = true;
-        document.getElementById('feedBadge').textContent = '● TWELVE DATA • SNAPSHOT';
+        document.getElementById('feedBadge').textContent = '● MARKET DATA AKTIF';
         document.getElementById('lastUpdated').textContent = 'Histori diterima: ' + formatClockWIB(Math.floor(Date.now() / 1000)) + ' WIB';
         document.getElementById('lastTick').textContent = 'Menunggu timestamp quote';
         document.getElementById('latency').textContent = 'MENUNGGU QUOTE';
         document.getElementById('latency').className = 'warn';
-        document.getElementById('connInfo').textContent = 'Candle OHLC berasal dari Twelve Data. Quote diperiksa terpisah setiap 15 detik melalui REST snapshot; ini bukan streaming tick 1 detik.';
+        document.getElementById('connInfo').textContent = 'Harga dan candle diperbarui mengikuti ketersediaan data pasar. Waktu pembaruan terakhir ditampilkan di dashboard.';
         renderHeavyIndicators(currentCandles, marketType, symbol, intervalSelect.value, currentSourceLabel);
 
         if (!isRefresh || !visibleRange) {
           chart.timeScale().fitContent();
           macdChart.timeScale().fitContent();
           shouldResetZoomNextRender = false;
-          logFeed('Twelve Data ' + payload.ticker + ': ' + currentCandles.length + ' candle OHLC asli dimuat.');
+          logFeed('Histori pasar dimuat: ' + currentCandles.length + ' candle OHLC.');
         } else {
           try { chart.timeScale().setVisibleLogicalRange(visibleRange); } catch (_) {}
         }
@@ -1438,7 +1439,7 @@
             await fetchPublicMarketQuote(seq, marketType, symbol);
           } else {
             publicMarketPollMode = false;
-            document.getElementById('connInfo').textContent = 'Histori OHLC awal dari Twelve Data. Harga berjalan akan masuk melalui WebSocket tick asli; tidak memakai REST quote polling.';
+            document.getElementById('connInfo').textContent = 'Histori awal tersedia. Harga berjalan diperbarui saat data baru diterima.';
           }
         }
         return true;
@@ -1447,8 +1448,8 @@
           if (!isRefresh) {
             seedInitialCandles();
             document.getElementById('feedBadge').textContent = '● DATA TIDAK TERSEDIA';
-            document.getElementById('connInfo').textContent = 'Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';
-            logFeed('Twelve Data gagal untuk ' + symbol + ': ' + (error.message || 'request gagal'));
+            document.getElementById('connInfo').textContent = 'Histori pasar gagal dimuat. Data yang tidak valid tidak akan digunakan.';
+            logFeed('Histori pasar gagal untuk ' + symbol + ': ' + (error.message || 'request gagal'));
           } else {
             logFeed('Refresh histori gagal; data terakhir tidak dianggap live.');
             document.getElementById('latency').textContent = 'HISTORI STALE';
@@ -1483,7 +1484,7 @@
 
         lastPublicQuotePrice = price;
         livePriceEl.textContent = formatPricePrefix(price, marketType);
-        document.getElementById('lastTick').textContent = sourceTime ? formatClockWIB(sourceTime) + ' WIB' : 'Timestamp provider tidak tersedia';
+        document.getElementById('lastTick').textContent = sourceTime ? formatClockWIB(sourceTime) + ' WIB' : 'Waktu sumber tidak tersedia';
         document.getElementById('lastUpdated').textContent = 'Quote diterima: ' + new Date(receivedAt).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false }) + ' WIB';
 
         if (sourceAgeMs !== null) {
@@ -1508,7 +1509,7 @@
           ? ' • Bid ' + bid.toFixed(2) + ' / Ask ' + ask.toFixed(2) + ' / Spread ' + (ask - bid).toFixed(2)
           : '';
         document.getElementById('connInfo').textContent =
-          'Twelve Data REST quote snapshot • cek tiap 15 detik • bukan tick stream.' +
+          'Pembaruan harga mengikuti data pasar yang diterima sistem.' +
           (sourceAgeMs !== null ? ' Umur data sumber ' + (sourceAgeMs / 1000).toFixed(1) + ' detik.' : ' Timestamp sumber tidak tersedia.') +
           spreadText;
         return true;
@@ -1517,7 +1518,7 @@
           document.getElementById('feedBadge').textContent = '● QUOTE STALE / OFFLINE';
           document.getElementById('latency').textContent = 'QUOTE STALE';
           document.getElementById('latency').className = 'bad';
-          logFeed('Quote Twelve Data tidak diperbarui: ' + (error.message || 'request gagal'));
+          logFeed('Quote pasar tidak diperbarui: ' + (error.message || 'request gagal'));
         }
         return false;
       } finally {
@@ -1845,7 +1846,7 @@
       }
 
       livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
-      document.getElementById('lastUpdated').textContent = 'Tick provider: ' + formatClockWIB(Math.floor(ts / 1000)) + ' WIB';
+      document.getElementById('lastUpdated').textContent = 'Pembaruan data: ' + formatClockWIB(Math.floor(ts / 1000)) + ' WIB';
       lastPrice = px;
 
       if (latestContext) {
@@ -1911,7 +1912,7 @@
         if (seq !== requestSeq) { socket.close(); return; }
         twelveDataReconnectDelayMs = 1000;
         document.getElementById('feedBadge').textContent = '● WEBSOCKET CONNECTED';
-        document.getElementById('connInfo').textContent = 'WebSocket tersambung ke gateway HANZ. Menunggu tick harga XAU/USD dari Twelve Data.';
+        document.getElementById('connInfo').textContent = 'WebSocket tersambung ke gateway HANZ. Menunggu tick harga XAU/USD dari layanan data pasar.';
       });
 
       socket.addEventListener('message', (event) => {
@@ -1922,22 +1923,22 @@
         if (message.type === 'status') {
           const status = String(message.status || '').toLowerCase();
           if (status === 'connected') {
-            document.getElementById('feedBadge').textContent = '● TWELVE DATA WS LIVE';
-            document.getElementById('connInfo').textContent = 'Provider WebSocket tersambung. Simbol XAU/USD • tick asli • timestamp Unix provider.';
+            document.getElementById('feedBadge').textContent = '● MARKET STREAM AKTIF';
+            document.getElementById('connInfo').textContent = 'Koneksi data pasar tersambung. Menunggu pembaruan harga XAU/USD.';
           } else if (status === 'connecting') {
-            document.getElementById('feedBadge').textContent = '● MENGHUBUNGKAN PROVIDER';
+            document.getElementById('feedBadge').textContent = '● MENGHUBUNGKAN SISTEM';
           } else if (status === 'error') {
-            document.getElementById('feedBadge').textContent = '● PROVIDER WS ERROR';
-            document.getElementById('connInfo').textContent = message.message || 'Koneksi provider gagal.';
+            document.getElementById('feedBadge').textContent = '● KONEKSI DATA BERMASALAH';
+            document.getElementById('connInfo').textContent = message.message || 'Koneksi data pasar gagal.';
           } else if (status === 'disconnected') {
-            document.getElementById('feedBadge').textContent = '● PROVIDER TERPUTUS';
+            document.getElementById('feedBadge').textContent = '● DATA TERPUTUS';
           }
           return;
         }
 
-        if (message.type === 'provider-status') {
+        if (message.type === 'system-status') {
           if (message.status === 'error') {
-            document.getElementById('connInfo').textContent = 'Twelve Data: ' + (message.message || 'status provider error');
+            document.getElementById('connInfo').textContent = 'Status sistem: ' + (message.message || 'koneksi data bermasalah');
           }
           return;
         }
@@ -1952,7 +1953,7 @@
         const bid = Number(message.bid), ask = Number(message.ask);
         const spread = Number.isFinite(bid) && bid > 0 && Number.isFinite(ask) && ask >= bid ? ask - bid : null;
         const quoteMeta = spread !== null ? ' • Bid ' + bid.toFixed(2) + ' / Ask ' + ask.toFixed(2) + ' / Spread ' + spread.toFixed(2) : '';
-        document.getElementById('connInfo').textContent = 'Twelve Data WebSocket • XAU/USD • tick provider diterima' + quoteMeta;
+        document.getElementById('connInfo').textContent = 'layanan data pasar WebSocket • XAU/USD • tick provider diterima' + quoteMeta;
         document.getElementById('feedBadge').textContent = Number.isFinite(ageMs) && ageMs > 15000 ? '● XAU DATA STALE' : '● XAU WEBSOCKET LIVE';
       });
 
@@ -1995,7 +1996,7 @@
 
       if (nowMsForBucket === null) {
         document.getElementById('candleCountdown').textContent = '--:--';
-        document.getElementById('candlePhaseText').textContent = 'Menunggu timestamp tick asli dari Twelve Data';
+        document.getElementById('candlePhaseText').textContent = 'Menunggu pembaruan harga asli';
       } else {
         const nowSec = Math.floor(nowMsForBucket / 1000);
         const currentBucket = Math.floor(nowSec / stepSec);
@@ -2041,8 +2042,8 @@
         const providerNowMs = getEstimatedProviderNowMs();
         const utc = providerNowMs
           ? new Date(providerNowMs).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false })
-          : 'menunggu timestamp provider';
-        document.getElementById('marketSessionBadge').textContent = '🪙 XAU/USD • PROVIDER TIME';
+          : 'menunggu waktu data';
+        document.getElementById('marketSessionBadge').textContent = '🪙 XAU/USD • MARKET TIME';
         document.getElementById('sessionClockText').textContent = `${utc} UTC`;
       } else {
         const ny = now.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -2075,7 +2076,7 @@
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
-    function disconnectFinnhub() {
+    function disconnectlayanan data pasar() {
       stopAllLiveFeeds();
       document.getElementById('feedBadge').textContent = '● TERPUTUS';
       document.getElementById('connInfo').innerHTML = '<span class="warn">Koneksi dihentikan.</span>';
