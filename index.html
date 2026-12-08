@@ -902,6 +902,24 @@
         <div class="ai-reasoning" id="aiReasoningText">Menghitung indikator & konfluensi secara real-time...</div>
       </div>
 
+      <div class="card" id="collaborativeAiCard">
+        <div class="section-title">
+          <span>Collaborative AI Analysis</span>
+          <span id="aiBridgeStatus" class="sig-pill sig-wait">BELUM DIJALANKAN</span>
+        </div>
+        <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.5;margin-bottom:10px;">
+          Snapshot read-only dari konteks indikator dan candle yang sudah tampil. Mesin candle tidak diubah.
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px;">
+          <div class="trade-item"><label>AI 1</label><span id="aiProvider1Status">OpenAI • SIAP</span></div>
+          <div class="trade-item"><label>AI 2</label><span id="aiProvider2Status">MENUNGGU PROVIDER</span></div>
+          <div class="trade-item"><label>AI 3</label><span id="aiProvider3Status">MENUNGGU PROVIDER</span></div>
+        </div>
+        <button type="button" class="btn-primary" id="runAiBridgeBtn" disabled>Jalankan pembacaan AI</button>
+        <div id="aiBridgeMeta" style="font-size:0.72rem;color:var(--text-muted);margin-top:8px;">Menunggu snapshot indikator yang valid.</div>
+        <div id="aiBridgeOutput" class="ai-reasoning" style="margin-top:10px;max-height:260px;white-space:pre-wrap;">Belum ada hasil analisis AI.</div>
+      </div>
+
       <div class="card">
         <div class="section-title">Log Feed</div>
         <div id="log"></div>
@@ -970,6 +988,9 @@
     let needsIndicatorRecalc = false;
     let latestHeadlines = [];
     let latestContext = null;
+    let latestDataQualityMeta = null;
+    let aiBridgeInFlight = false;
+    let lastAiBridgeSnapshotKey = '';
     // Optional AI commentary cache; initialize it to avoid runtime ReferenceErrors.
     let latestAICommentaryKey = '';
     let latestAICommentary = '';
@@ -1389,6 +1410,9 @@
       macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]);
       cachedMarkers = []; cachedSR = { support: null, resistance: null };
       latestContext = null;
+      latestDataQualityMeta = null;
+      lastAiBridgeSnapshotKey = '';
+      updateAIAnalysisAvailability();
       latestAICommentaryKey = ''; latestAICommentary = '';
       activeSignalState = { key: '', direction: 'WAIT / CHOPPY', entryPrice: null, sl: null, t1: null, t2: null, t3: null };
       applySupportResistanceLines();
@@ -1428,6 +1452,7 @@
         if(!response.ok)throw new Error(payload.error||('Twelve Data HTTP '+response.status));
         if(seq!==requestSeq)return false;
         if (payload.provider !== 'Twelve Data') throw new Error('Respons histori tidak terverifikasi sebagai Twelve Data.');
+        latestDataQualityMeta = payload.dataQuality || null;
         renderDataQuality(payload.dataQuality || null, 'Provider belum mengirim metadata kualitas candle.');
         const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
         if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
@@ -1579,6 +1604,146 @@
       el.textContent='RINGKASAN TEKNIKAL DARI DATA PASAR\n'+trend+'. '+momentum+'. '+macd+'. '+di+'. ADX '+Number(ctx.adx).toFixed(1)+' mengukur kekuatan tren, bukan arah. Bukan prediksi atau jaminan hasil.';
     }
 
+    function updateAIAnalysisAvailability() {
+      const button = document.getElementById('runAiBridgeBtn');
+      const meta = document.getElementById('aiBridgeMeta');
+      if (!button || !meta) return;
+      const ready = Boolean(latestContext && Array.isArray(currentCandles) && currentCandles.length >= 30);
+      button.disabled = !ready || aiBridgeInFlight;
+      if (!ready && !aiBridgeInFlight) meta.textContent = 'Menunggu minimal 30 candle dan konteks indikator yang valid.';
+      else if (ready && !aiBridgeInFlight) meta.textContent = 'Snapshot tersedia: ' + latestContext.marketType + ':' + latestContext.symbol + ' • ' + latestContext.interval.toUpperCase() + ' • ' + currentCandles.length + ' candle.';
+    }
+
+    function buildBrowserAnalysisSnapshot() {
+      if (!latestContext || !Array.isArray(currentCandles) || currentCandles.length < 30) {
+        throw new Error('Snapshot belum siap. Tunggu data candle dan indikator valid.');
+      }
+      const last = currentCandles[currentCandles.length - 1];
+      return {
+        snapshotId: [latestContext.marketType, latestContext.symbol, latestContext.interval, last.time, Math.round(Number(last.close) * 100000)].join(':'),
+        sourceLabel: currentSourceLabel,
+        dataQuality: latestDataQualityMeta,
+        context: {
+          marketType: latestContext.marketType,
+          symbol: latestContext.symbol,
+          interval: latestContext.interval,
+          currentPrice: latestContext.currentPrice,
+          lastCandle: latestContext.lastCandle,
+          ema20: latestContext.ema20,
+          ema50: latestContext.ema50,
+          ema200: latestContext.ema200,
+          rsi: latestContext.rsi,
+          macd: latestContext.macd,
+          atr: latestContext.atr,
+          adx: latestContext.adx,
+          plusDI: latestContext.plusDI,
+          minusDI: latestContext.minusDI,
+          volRatio: latestContext.volRatio,
+          support: latestContext.support,
+          resistance: latestContext.resistance
+        },
+        candles: currentCandles.slice(-80).map(c => ({
+          time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume
+        }))
+      };
+    }
+
+    function renderCollaborativeAIResult(payload) {
+      const output = document.getElementById('aiBridgeOutput');
+      const meta = document.getElementById('aiBridgeMeta');
+      const badge = document.getElementById('aiBridgeStatus');
+      const providers = Array.isArray(payload.providers) ? payload.providers : [];
+      const byId = id => providers.find(p => p.id === id);
+      const statusText = p => !p ? 'BELUM TERSEDIA' :
+        p.status === 'completed' ? 'SELESAI' :
+        p.status === 'error' ? 'ERROR' : 'MENUNGGU PROVIDER';
+      document.getElementById('aiProvider1Status').textContent = 'OpenAI • ' + statusText(byId('ai-1'));
+      document.getElementById('aiProvider2Status').textContent = 'AI 2 • ' + statusText(byId('ai-2'));
+      document.getElementById('aiProvider3Status').textContent = 'AI 3 • ' + statusText(byId('ai-3'));
+      const collab = payload.collaboration || {};
+      badge.textContent = collab.status === 'COMPLETE' ? '3 AI SELESAI' :
+        collab.status === 'PARTIAL' ? 'HASIL PARSIAL' : 'BELUM LENGKAP';
+      badge.className = 'sig-pill sig-wait';
+      const a = payload.analysis;
+      if (!a) {
+        output.textContent = payload.error || 'Belum ada hasil analisis.';
+        return;
+      }
+      const conditionLabels = {
+        upward_pressure: 'Tekanan pergerakan naik',
+        downward_pressure: 'Tekanan pergerakan turun',
+        mixed: 'Kondisi campuran',
+        unclear: 'Belum cukup jelas'
+      };
+      const lines = [
+        'KONDISI PASAR: ' + (conditionLabels[a.marketCondition] || 'Belum cukup jelas'),
+        '',
+        'STRUKTUR TREN',
+        a.trendObservation || 'Tidak tersedia.',
+        '',
+        'MOMENTUM',
+        a.momentumObservation || 'Tidak tersedia.',
+        '',
+        'VOLATILITAS',
+        a.volatilityObservation || 'Tidak tersedia.',
+        '',
+        'BUKTI DATA',
+        ...(Array.isArray(a.evidence) && a.evidence.length ? a.evidence.map(x => '• ' + x) : ['• Tidak tersedia.']),
+        '',
+        'KETIDAKPASTIAN',
+        ...(Array.isArray(a.uncertainties) && a.uncertainties.length ? a.uncertainties.map(x => '• ' + x) : ['• Tidak disebutkan.']),
+        '',
+        'KETERBATASAN DATA',
+        ...(Array.isArray(a.dataLimitations) && a.dataLimitations.length ? a.dataLimitations.map(x => '• ' + x) : ['• Tidak disebutkan.']),
+        '',
+        'RINGKASAN',
+        a.summary || 'Tidak tersedia.',
+        '',
+        collab.note || 'Belum ada perbandingan lintas-AI.'
+      ];
+      output.textContent = lines.join('\n');
+      meta.textContent = 'Dianalisis: ' + (payload.analyzedAt || '—') +
+        ' • Latensi AI: ' + (Number.isFinite(Number(payload.latencyMs)) ? payload.latencyMs + ' ms' : 'N/A') +
+        ' • Snapshot: ' + (payload.snapshotId || '—');
+    }
+
+    async function runAIAnalysisBridge() {
+      if (aiBridgeInFlight) return;
+      const button = document.getElementById('runAiBridgeBtn');
+      const output = document.getElementById('aiBridgeOutput');
+      const badge = document.getElementById('aiBridgeStatus');
+      let snapshot;
+      try { snapshot = buildBrowserAnalysisSnapshot(); }
+      catch (error) { output.textContent = error.message; return; }
+
+      aiBridgeInFlight = true;
+      button.disabled = true;
+      button.textContent = 'Mengirim snapshot...';
+      badge.textContent = 'MEMPROSES';
+      output.textContent = 'Mengirim snapshot data yang sama melalui server ke provider AI yang sudah terkonfigurasi...';
+      const requestKey = snapshot.snapshotId;
+      lastAiBridgeSnapshotKey = requestKey;
+      try {
+        const response = await fetch('/api/ai-analysis', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshot })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || ('AI Bridge HTTP ' + response.status));
+        if (lastAiBridgeSnapshotKey === requestKey) renderCollaborativeAIResult(payload);
+      } catch (error) {
+        badge.textContent = 'GAGAL';
+        output.textContent = 'AI Bridge belum berhasil: ' + (error.message || 'request gagal') + '\nData candle tetap berjalan; tidak ada perubahan pada mesin candle.';
+        document.getElementById('aiProvider1Status').textContent = 'OpenAI • PERIKSA';
+      } finally {
+        aiBridgeInFlight = false;
+        button.textContent = 'Jalankan pembacaan AI';
+        updateAIAnalysisAvailability();
+      }
+    }
+
     function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
       if (!candles.length) return null;
       if (candles.length < 200) {
@@ -1697,6 +1862,7 @@
       updatePressureUI(latestContext);
       applySignalBaselineToUI(latestContext);
       renderTechnicalCommentary(latestContext);
+      updateAIAnalysisAvailability();
       return latestContext;
     }
 
@@ -2123,6 +2289,8 @@
       activeSignalState.key = '';
       if (latestContext) applySignalBaselineToUI(latestContext);
     });
+
+    document.getElementById('runAiBridgeBtn').addEventListener('click', runAIAnalysisBridge);
 
     const initTfSec = getIntervalSeconds(intervalSelect.value);
     customIntervalSecInput.value = initTfSec;
