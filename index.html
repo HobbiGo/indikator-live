@@ -728,7 +728,7 @@
   </header>
 
   <div class="dyor-banner">
-    DATA PASAR ASLI • Finnhub + Twelve Data melalui server • Pembaruan mengikuti timestamp dan paket provider • Tanpa candle simulasi.
+    DATA PASAR ASLI • Twelve Data REST untuk histori • Finnhub stream diuji terpisah • Timestamp dan kualitas data ditampilkan • Tanpa candle simulasi.
   </div>
 
   <div class="status-bar">
@@ -1044,7 +1044,7 @@
         badge.style.color = '';
         badge.style.border = '';
       }
-      const age = Number.isFinite(Number(quality.latestCandleAgeSeconds))
+      const age = quality.latestCandleAgeSeconds != null && Number.isFinite(Number(quality.latestCandleAgeSeconds))
         ? Math.round(Number(quality.latestCandleAgeSeconds)) + 's since candle open'
         : 'candle age N/A';
       const gaps = Number(quality.gapCount) || 0;
@@ -1435,8 +1435,8 @@
         }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
         lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
         document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
-        document.getElementById('latency').textContent=quoteAvailable?quoteSource:'Close candle Twelve Data';
-        document.getElementById('latency').className=quoteAvailable?'ok':'warn';
+        document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
+        document.getElementById('latency').className='warn';
         document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
         currentSourceLabel='TWELVE DATA OHLC + '+(quoteAvailable?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
         publicMarketPollMode=true;
