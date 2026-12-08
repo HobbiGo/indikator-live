@@ -664,6 +664,9 @@
       text-align: center;
       padding: 10px 18px 18px;
     }
+  
+    /* Client-facing dashboard: hide internal data-source and polling explanation card. */
+    .client-internal-status { display: none !important; }
   </style>
 </head>
 <body>
@@ -840,7 +843,7 @@
     </div>
 
     <div class="sidebar">
-      <div class="card">
+      <div class="card client-internal-status" aria-hidden="true">
         <div class="section-title">🌐 Status Data</div>
         <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Data pasar diproses melalui layanan server. Status teknis dan rincian sumber dikelola secara internal.</div>
         <div class="news-item" style="margin-top:10px;">Jika data tidak tersedia atau kualitasnya belum dapat dipastikan, sistem akan menampilkan keterbatasan data.</div>
