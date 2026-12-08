@@ -2,6 +2,10 @@
 
 const { buildAnalysisSnapshot, aggregateProviderResults } = require("../lib/ai-analysis");
 
+const requestBuckets = new Map();
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT = 5;
+
 function response(res, status, body) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -52,6 +56,16 @@ module.exports = async function handler(req, res) {
       return response(res, 403, { error: "Origin request tidak valid." });
     }
   }
+
+  const forwarded = String(req.headers["x-forwarded-for"] || "");
+  const clientIp = forwarded.split(",")[0].trim() || String(req.socket && req.socket.remoteAddress || "unknown");
+  const now = Date.now();
+  const bucket = requestBuckets.get(clientIp);
+  if (bucket && now - bucket.startedAt < RATE_WINDOW_MS && bucket.count >= RATE_LIMIT) {
+    return response(res, 429, { error: "Batas permintaan AI tercapai. Coba lagi setelah satu menit." });
+  }
+  if (!bucket || now - bucket.startedAt >= RATE_WINDOW_MS) requestBuckets.set(clientIp, { startedAt: now, count: 1 });
+  else bucket.count += 1;
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
