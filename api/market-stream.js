@@ -56,7 +56,7 @@ wss.on("connection", (client, req) => {
     try { event = JSON.parse(raw.toString()); } catch (_) { return; }
 
     if (event && (event.event === "price" || event.type === "price")) {
-      const symbol = String(event.symbol || "").toUpperCase().replace(/\\s+/g, "");
+      const symbol = String(event.symbol || "").toUpperCase().replace(/\s+/g, "");
       const timestamp = Number(event.timestamp);
       const price = Number(event.price);
       if (symbol !== "XAU/USD" || !Number.isFinite(timestamp) || timestamp <= 0 || !Number.isFinite(price) || price <= 0) return;
@@ -89,7 +89,7 @@ wss.on("connection", (client, req) => {
   upstream.on("close", () => {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     sendJson(client, { type: "status", status: "disconnected", message: "Koneksi data terputus; sistem akan mencoba tersambung kembali." });
-    if (client.readyState === WebSocket.OPEN) client.close(1012, "Provider stream disconnected");
+    if (client.readyState === WebSocket.OPEN) client.close(1012, "Market stream disconnected");
   });
 
   client.on("close", () => {
