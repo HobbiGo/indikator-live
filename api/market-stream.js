@@ -62,7 +62,7 @@ wss.on("connection", (client, req) => {
       if (symbol !== "XAU/USD" || !Number.isFinite(timestamp) || timestamp <= 0 || !Number.isFinite(price) || price <= 0) return;
 
       const receivedAtMs = Date.now();
-      const providerAgeMs = Math.max(0, receivedAtMs - timestamp * 1000);
+      const sourceAgeMs = Math.max(0, receivedAtMs - timestamp * 1000);
       sendJson(client, {
         type: "tick",
         
@@ -71,7 +71,7 @@ wss.on("connection", (client, req) => {
         price,
         bid: Number.isFinite(Number(event.bid)) && Number(event.bid) > 0 ? Number(event.bid) : null,
         ask: Number.isFinite(Number(event.ask)) && Number(event.ask) > 0 ? Number(event.ask) : null,
-        providerAgeMs,
+        sourceAgeMs,
         receivedAtMs
       });
       return;
