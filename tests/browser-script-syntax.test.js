@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 test("inline terminal script parses without syntax errors", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1])
     .filter((script) => script.trim());
   assert.ok(scripts.length > 0, "Expected an inline browser script");
