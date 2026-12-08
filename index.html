@@ -815,7 +815,7 @@
             <div class="pressure-buy-fill" id="buyPressureBar" style="width:50%;"></div>
           </div>
           <div class="pressure-note">
-            Estimasi tekanan beli/jual dari struktur candle & momentum (bukan antrian orderbook lantai bursa).
+            Estimasi bias dari OHLC candle, RSI, dan MACD. Bukan data order book, volume transaksi pembeli/penjual, atau order flow bursa.
           </div>
         </div>
       </div>
@@ -847,8 +847,8 @@
             <div class="signal-direction neutral" id="signalText">MENGANALISIS...</div>
           </div>
           <div>
-            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:2px;text-align:right;">CONFLUENCE</div>
-            <div class="confidence-val" id="confidenceText">--%</div>
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:2px;text-align:right;">CONFLUENCE SCORE (0–100)</div>
+            <div class="confidence-val" id="confidenceText">—/100</div><div style="font-size:0.65rem;color:var(--text-muted);text-align:right;">Skor keselarasan, bukan probabilitas profit</div>
           </div>
         </div>
         <div class="trigger-banner">
@@ -1247,12 +1247,18 @@
       return { adx, plusDI: last.pdi, minusDI: last.mdi };
     }
 
-    function calculateVolumeRatio(candles, period = 20) {
-      if (!Array.isArray(candles) || candles.length < period + 1) return null;
-      const prev = candles.slice(-period - 1, -1);
-      if (prev.some(c => !Number.isFinite(c.volume) || c.volume <= 0) || !Number.isFinite(candles.at(-1).volume) || candles.at(-1).volume <= 0) return null;
-      const avg = prev.reduce((sum, c) => sum + c.volume, 0) / prev.length;
-      return avg > 0 ? candles.at(-1).volume / avg : null;
+    function calculateVolumeRatio(candles, period = 20, interval = "1m") {
+      if (!Array.isArray(candles) || !candles.length) return null;
+      const intervalSeconds = getIntervalSeconds(interval);
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      const closed = candles.filter(c => Number.isFinite(c.time) && c.time + intervalSeconds <= nowSeconds);
+      if (closed.length < period + 1) return null;
+      const sample = closed.slice(-(period + 1));
+      if (sample.some(c => !Number.isFinite(c.volume) || c.volume <= 0)) return null;
+      const current = sample.at(-1).volume;
+      const previous = sample.slice(0, -1);
+      const average = previous.reduce((sum, c) => sum + c.volume, 0) / previous.length;
+      return average > 0 ? current / average : null;
     }
 
     function buildSwingBuySellMarkers(candles, macdInfo, lookback = 4) {
@@ -1288,42 +1294,35 @@
       const buyPct = Math.round(rawBuy * 100);
       const sellPct = 100 - buyPct;
       const pill = buyPct >= 56
-        ? '<span class="sig-pill sig-buy">BUY FLOW</span>'
+        ? '<span class="sig-pill sig-buy">BUY BIAS EST.</span>'
         : sellPct >= 56
-        ? '<span class="sig-pill sig-sell">SELL FLOW</span>'
-        : '<span class="sig-pill sig-wait">BALANCED</span>';
+        ? '<span class="sig-pill sig-sell">SELL BIAS EST.</span>'
+        : '<span class="sig-pill sig-wait">BALANCED EST.</span>';
       return { buyPct, sellPct, pill };
     }
 
     function updatePressureUI(ctx) {
       const p = computeBuySellPressure(ctx);
-      document.getElementById('buyPressureLabel').textContent = `BUY PRESSURE: ${p.buyPct}%`;
-      document.getElementById('sellPressureLabel').textContent = `SELL PRESSURE: ${p.sellPct}%`;
+      document.getElementById('buyPressureLabel').textContent = `BUY BIAS EST.: ${p.buyPct}%`;
+      document.getElementById('sellPressureLabel').textContent = `SELL BIAS EST.: ${p.sellPct}%`;
       document.getElementById('buyPressureBar').style.width = `${p.buyPct}%`;
       document.getElementById('pressureIndVal').innerHTML = `${p.buyPct}% / ${p.sellPct}% ${p.pill}`;
     }
 
     function computeNextCandleDirection(ctx) {
-      if (!ctx) return { label: 'NEXT: MENUNGGU DATA', cls: 'next-wait', pill: '<span class="sig-pill sig-wait">WAIT</span>', prob: 50 };
+      if (!ctx) return { label: "NEXT: MENUNGGU DATA", cls: "next-wait", pill: '<span class="sig-pill sig-wait">WAIT</span>', score: 0 };
       const c = ctx.lastCandle || { open: ctx.currentPrice, close: ctx.currentPrice, high: ctx.currentPrice, low: ctx.currentPrice };
-      const rng = Math.max(1e-9, c.high - c.low);
-      const closePos = (c.close - c.low) / rng;
+      const range = Math.max(1e-9, c.high - c.low);
+      const closePosition = (c.close - c.low) / range;
       let score = 0;
-      if (c.close > c.open) score += 1.5; else if (c.close < c.open) score -= 1.5;
-      if (closePos >= 0.65) score += 1; else if (closePos <= 0.35) score -= 1;
-      if (ctx.currentPrice > ctx.ema20) score += 1; else score -= 1;
-      if (ctx.macd.histogram > 0) score += 1; else score -= 1;
-      if (ctx.rsi > 75) score -= 1; else if (ctx.rsi < 25) score += 1;
-
-      if (score >= 2.0) {
-        const prob = Math.min(84, Math.round(58 + score * 4.5));
-        return { label: `NEXT: CENDERUNG NAIK (${prob}%)`, cls: 'next-up', pill: '<span class="sig-pill sig-buy">NEXT UP</span>', prob };
-      }
-      if (score <= -2.0) {
-        const prob = Math.min(84, Math.round(58 + Math.abs(score) * 4.5));
-        return { label: `NEXT: CENDERUNG TURUN (${prob}%)`, cls: 'next-down', pill: '<span class="sig-pill sig-sell">NEXT DOWN</span>', prob };
-      }
-      return { label: 'NEXT: POTENSI RETRACE / WAIT', cls: 'next-wait', pill: '<span class="sig-pill sig-wait">NEXT WAIT</span>', prob: 52 };
+      if (c.close > c.open) score += 1; else if (c.close < c.open) score -= 1;
+      if (closePosition >= 0.7) score += 1; else if (closePosition <= 0.3) score -= 1;
+      if (ctx.currentPrice > ctx.ema20) score += 1; else if (ctx.currentPrice < ctx.ema20) score -= 1;
+      if (ctx.macd.histogram > 0) score += 1; else if (ctx.macd.histogram < 0) score -= 1;
+      if (ctx.rsi >= 55 && ctx.rsi <= 70) score += 1; else if (ctx.rsi <= 45 && ctx.rsi >= 30) score -= 1;
+      if (score >= 3) return { label: "NEXT: UP BIAS (HEURISTIC)", cls: "next-up", pill: '<span class="sig-pill sig-buy">UP BIAS</span>', score };
+      if (score <= -3) return { label: "NEXT: DOWN BIAS (HEURISTIC)", cls: "next-down", pill: '<span class="sig-pill sig-sell">DOWN BIAS</span>', score };
+      return { label: "NEXT: WAIT • BUKTI BELUM KUAT", cls: "next-wait", pill: '<span class="sig-pill sig-wait">WAIT</span>', score };
     }
 
     function updateNextCandleUI(ctx) {
@@ -1331,7 +1330,7 @@
       const badge = document.getElementById('nextDirectionBadge');
       badge.textContent = n.label;
       badge.className = `next-pill ${n.cls}`;
-      document.getElementById('nextIndVal').innerHTML = `${n.prob}% ${n.pill}`;
+      document.getElementById('nextIndVal').innerHTML = `BIAS ${n.score > 0 ? "+" : ""}${n.score} ${n.pill}`;
     }
 
     function seedInitialCandles() {
@@ -1443,7 +1442,7 @@
       const macdInfo = calculateMACDSeries(closes);
       const atr = calculateATR(candles, 14);
       const adxInfo = calculateADX(candles, 14);
-      const volRatio = calculateVolumeRatio(candles, 20);
+      const volRatio = calculateVolumeRatio(candles, 20, interval);
 
       const recent = candles.slice(-30);
       const resistance = Math.max(...recent.map(c => c.high));
@@ -1478,13 +1477,9 @@
         document.getElementById('aiReasoningText').textContent = `Histori belum cukup untuk seluruh indikator. EMA200 membutuhkan sedikitnya 200 candle; ADX membutuhkan lebih banyak data. Saat ini tersedia ${candles.length} candle.`;
       }
 
-      const adxStrong = adxInfo.adx >= 22;
-      const adxBull = adxInfo.plusDI >= adxInfo.minusDI;
-      const adxPill = !adxStrong
-        ? '<span class="sig-pill sig-wait">WEAK/CHOP</span>'
-        : adxBull
-        ? '<span class="sig-pill sig-buy">STRONG BUY</span>'
-        : '<span class="sig-pill sig-sell">STRONG SELL</span>';
+      const adxStrength = adxInfo.adx >= 25 ? "STRONG" : adxInfo.adx >= 20 ? "DEVELOPING" : "WEAK / RANGE";
+      const diDirection = adxInfo.plusDI > adxInfo.minusDI ? "DI+ DOMINANT" : adxInfo.minusDI > adxInfo.plusDI ? "DI- DOMINANT" : "DI BALANCED";
+      const adxPill = '<span class="sig-pill sig-wait">TREND STRENGTH: ' + adxStrength + '</span>';
 
       const emaStackBull = lastEma20 > lastEma50 && currentPrice >= lastEma200;
       const emaStackBear = lastEma20 < lastEma50 && currentPrice <= lastEma200;
@@ -1520,11 +1515,11 @@
         ? '<span class="sig-pill sig-buy">NEAR SUP</span>'
         : '<span class="sig-pill sig-sell">NEAR RES</span>';
 
-      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}`;
+      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}<div style="font-size:0.66rem;color:var(--text-muted);margin-top:3px;">DI+ ${adxInfo.plusDI.toFixed(1)} / DI- ${adxInfo.minusDI.toFixed(1)} · ${diDirection}</div>`;
       document.getElementById('emaVal').innerHTML = `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} ${emaPill}`;
       document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
       document.getElementById('macdVal').innerHTML = `${macdInfo.lastHist.toFixed(2)} ${macdSignal}`;
-      document.getElementById('volVal').innerHTML = `${volRatio === null ? 'N/A' : `${volRatio.toFixed(2)}x`} ${volSignal}`;
+      document.getElementById('volVal').innerHTML = volRatio === null ? 'N/A <span class="sig-pill sig-wait">NO VALID CLOSED-CANDLE VOLUME</span>' : `${volRatio.toFixed(2)}x ${volSignal}`;
       document.getElementById('srVal').innerHTML = `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)} ${srSignal}`;
 
       latestContext = {
@@ -1592,46 +1587,61 @@
       }).join('');
     }
 
+    function calculateConfluenceScore(ctx) {
+      const weights = { trend: 35, rsi: 25, macd: 20, dmi: 20 };
+      let bullish = 0;
+      let bearish = 0;
+      let available = 0;
+      const add = (weight, direction) => {
+        available += weight;
+        if (direction > 0) bullish += weight;
+        else if (direction < 0) bearish += weight;
+      };
+
+      const priceVsEma200 = ctx.currentPrice > ctx.ema200 ? 1 : ctx.currentPrice < ctx.ema200 ? -1 : 0;
+      const ema20Vs50 = ctx.ema20 > ctx.ema50 ? 1 : ctx.ema20 < ctx.ema50 ? -1 : 0;
+      const trendDirection = priceVsEma200 === ema20Vs50 ? priceVsEma200 : 0;
+      add(weights.trend, trendDirection);
+
+      const rsiDirection = ctx.rsi >= 55 ? 1 : ctx.rsi <= 45 ? -1 : 0;
+      add(weights.rsi, rsiDirection);
+
+      const macdDirection = ctx.macd.histogram > 0 ? 1 : ctx.macd.histogram < 0 ? -1 : 0;
+      add(weights.macd, macdDirection);
+
+      const dmiDirection = ctx.plusDI > ctx.minusDI ? 1 : ctx.minusDI > ctx.plusDI ? -1 : 0;
+      add(weights.dmi, Number.isFinite(ctx.adx) && ctx.adx >= 20 ? dmiDirection : 0);
+
+      const score = available ? Math.round(50 + ((bullish - bearish) / available) * 50) : 50;
+      return { score: Math.max(0, Math.min(100, score)), bullish, bearish, available };
+    }
+
     function applySignalBaselineToUI(ctx) {
       if (!ctx) return;
       const mode = document.getElementById('modeSelect').value;
-      let bullScore = 0, bearScore = 0;
-      if (ctx.currentPrice > ctx.ema200) bullScore += 1.5; else bearScore += 1.5;
-      if (ctx.ema20 > ctx.ema50) bullScore += 1.5; else bearScore += 1.5;
-      if (ctx.macd.histogram >= 0) bullScore += 1; else bearScore += 1;
-      if (ctx.rsi >= 53 && ctx.rsi <= 75) bullScore += 1; else if (ctx.rsi < 30) bullScore += 1;
-      if (ctx.rsi <= 47 && ctx.rsi >= 25) bearScore += 1; else if (ctx.rsi > 70) bearScore += 1;
-      if (ctx.plusDI > ctx.minusDI && ctx.adx >= 20) bullScore += 1;
-      if (ctx.minusDI > ctx.plusDI && ctx.adx >= 20) bearScore += 1;
+      const confluence = calculateConfluenceScore(ctx);
+      const minAdx = mode === 'STRICT_5M_15M' ? 20 : 18;
+      const buyThreshold = mode === 'STRICT_5M_15M' ? 70 : 62;
+      const sellThreshold = mode === 'STRICT_5M_15M' ? 30 : 38;
 
-      const net = bullScore - bearScore;
-      const maxAligned = Math.max(bullScore, bearScore);
       let direction = 'WAIT / CHOPPY';
-      if (mode === 'STRICT_5M_15M') {
-        if (ctx.adx >= 20 && maxAligned >= 3.5 && net >= 2.0) direction = 'BUY STRENGTH';
-        else if (ctx.adx >= 20 && maxAligned >= 3.5 && net <= -2.0) direction = 'SELL STRENGTH';
-      } else {
-        direction = net >= 0 ? 'BUY STRENGTH' : 'SELL STRENGTH';
-      }
+      if (Number.isFinite(ctx.adx) && ctx.adx >= minAdx && confluence.score >= buyThreshold) direction = 'BUY STRENGTH';
+      else if (Number.isFinite(ctx.adx) && ctx.adx >= minAdx && confluence.score <= sellThreshold) direction = 'SELL STRENGTH';
 
       const isBuy = direction.includes('BUY');
       const isSell = direction.includes('SELL');
-      const conf = (isBuy || isSell)
-        ? Math.min(92, Math.max(62, Math.round(56 + maxAligned * 5.2)))
-        : Math.max(45, Math.min(60, Math.round(45 + ctx.adx * 0.5)));
-
       const sigPlan = syncActiveSignalEntry(ctx, direction);
       const entry = sigPlan.entryPrice;
 
       const sigEl = document.getElementById('signalText');
       sigEl.textContent = direction;
       sigEl.className = 'signal-direction ' + (isBuy ? 'bullish' : isSell ? 'bearish' : 'neutral');
-      document.getElementById('confidenceText').textContent = `${conf}%`;
+      document.getElementById('confidenceText').textContent = `${confluence.score}/100`;
       document.getElementById('triggerStatusText').textContent = isBuy
         ? `Strength Above ${formatPrice(ctx.ema20, ctx.marketType)}`
         : isSell
         ? `Weakness Below ${formatPrice(ctx.ema20, ctx.marketType)}`
-        : `Menunggu ADX >= 20 / Konfluensi`;
+        : 'Menunggu keselarasan indikator dan kekuatan tren yang memadai';
       document.getElementById('triggerPriceText').textContent = formatPricePrefix(ctx.ema20, ctx.marketType);
       document.getElementById('entryVal').textContent = formatPricePrefix(entry, ctx.marketType);
       document.getElementById('slVal').textContent = formatPricePrefix(sigPlan.sl, ctx.marketType);
@@ -1639,7 +1649,7 @@
       updateTargetsBookedStatus(ctx);
 
       document.getElementById('aiReasoningText').textContent =
-        `${ctx.symbol} (${ctx.interval.toUpperCase()}) Last ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} (Entry ${formatPricePrefix(entry, ctx.marketType)}) • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Indikator berfungsi membantu + do your research on your self.`;
+        `${ctx.symbol} (${ctx.interval.toUpperCase()}) Last ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Confluence ${confluence.score}/100 (alignment score, not profit probability). Bullish weight ${confluence.bullish}; bearish weight ${confluence.bearish}. Gunakan sebagai informasi analitis, bukan kepastian hasil.`;
       const aiKey = [ctx.marketType, ctx.symbol, ctx.interval].join(':');
       if (latestAICommentaryKey === aiKey && latestAICommentary) {
         document.getElementById('aiReasoningText').textContent = latestAICommentary;
@@ -1823,9 +1833,13 @@
       else if (marketType === 'CRYPTO') marketTerms = [/crypto|bitcoin|btc|ethereum|eth|digital asset|blockchain|stablecoin|exchange|etf/];
       else if (marketType === 'IDX') marketTerms = [/indonesia|rupiah|idr|bank indonesia|ihsg|jakarta|idx|nickel|coal|palm oil|foreign investor/];
       else marketTerms = [/united states|wall street|nasdaq|s&p|dow jones|earnings|treasury|federal reserve|us economy/];
-      const marketSpecific = marketTerms.some(re => re.test(text)) || (marketType !== 'IDX' && common);
+      const goldDriver = /\\b(gold|xau|bullion|precious metal|safe haven|us dollar|u\\.s\\. dollar|usd|dxy|treasury yield|bond yield|federal reserve|fed|fomc|cpi|pce|us inflation|nonfarm payroll|us payroll|us jobs|united states|u\\.s\\.|sanction|geopolitical|war|conflict|oil supply|crude oil)\\b/.test(text);
+      const usMacro = item.region === 'US' && categories.some(x => ['monetary','inflation','labor','growth'].includes(x));
+      const marketSpecific = marketType === 'METAL'
+        ? (marketTerms.some(re => re.test(text)) || goldDriver || usMacro)
+        : (marketTerms.some(re => re.test(text)) || (marketType !== 'IDX' && common));
       const impact = categories.some(x => ['monetary','inflation','labor','geopolitics'].includes(x)) ? 'TINGGI' : categories.length || marketSpecific ? 'SEDANG' : 'RENDAH';
-      const relevance = (marketSpecific ? 4 : 0) + categories.length * 2 + (impact === 'TINGGI' ? 3 : impact === 'SEDANG' ? 1 : 0);
+      const relevance = marketSpecific ? (4 + categories.length * 2 + (impact === 'TINGGI' ? 3 : impact === 'SEDANG' ? 1 : 0)) : 0;
       const focusNames = {monetary:'Bank sentral / suku bunga',inflation:'Inflasi',labor:'Tenaga kerja',growth:'Pertumbuhan ekonomi',geopolitics:'Geopolitik / perdagangan',energy:'Energi / komoditas',regulation:'Regulasi / aset digital'};
       const focus = categories.map(x => focusNames[x]).slice(0,2);
       return {...item, impact, relevance, focus: focus.length ? focus.join(' • ') : 'Makro umum'};
