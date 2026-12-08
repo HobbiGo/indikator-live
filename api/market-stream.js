@@ -24,7 +24,7 @@ function resolveFinnhubSymbol(market, rawSymbol) {
     return null;
   }
   if (market === "CRYPTO") {
-    const base = symbol.replace(/USDT$|USD$|\/USD$/, "");
+    const base = symbol.replace(/\/USD$|USDT$|USD$/, "");
     return /^[A-Z0-9]{2,15}$/.test(base) ? "BINANCE:" + base + "USDT" : null;
   }
   if (market === "US" && /^[A-Z0-9.^_-]{1,15}$/.test(symbol)) return symbol;
