@@ -1451,7 +1451,7 @@
       }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Refresh Twelve Data gagal; data terakhir ditandai stale dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
-    function startFinnhubStreamProbe(marketType, symbol) {
+    async function startFinnhubStreamProbe(marketType, symbol) {
       const badge = document.getElementById('streamProbeBadge');
       const details = document.getElementById('streamProbeDetails');
       if (finnhubEventSource) { finnhubEventSource.close(); finnhubEventSource = null; }
@@ -1462,42 +1462,61 @@
         return;
       }
       const params = new URLSearchParams({ market: marketType, symbol });
-      const source = new EventSource('/api/market-stream?' + params.toString());
-      finnhubEventSource = source;
-      badge.textContent = 'FINNHUB STREAM: CONNECTING';
-      details.textContent = 'Menguji koneksi server-side. Tick belum dipakai untuk memperbarui chart.';
-      source.addEventListener('status', (event) => {
-        let status;
-        try { status = JSON.parse(event.data); } catch (_) { return; }
-        const state = String(status.status || 'unknown').toUpperCase();
-        badge.textContent = 'FINNHUB STREAM: ' + state;
-        if (status.message || status.note) details.textContent = String(status.message || status.note);
-        else if (status.subscribedSymbols) details.textContent = 'Terhubung • simbol provider: ' + status.subscribedSymbols.join(', ') + ' • menunggu tick.';
-        else details.textContent = 'Status koneksi provider: ' + state;
-      });
-      source.addEventListener('tick', (event) => {
-        let tick;
-        try { tick = JSON.parse(event.data); } catch (_) { return; }
-        streamProbeTickCount++;
-        const browserReceivedAtMs = Date.now();
-        const providerTimestampAgeMs = Number.isFinite(Number(tick.timestampMs))
-          ? Math.max(0, browserReceivedAtMs - Number(tick.timestampMs))
-          : null;
-        const serverAge = Number.isFinite(Number(tick.providerToServerLatencyMs))
-          ? Math.round(Number(tick.providerToServerLatencyMs))
-          : null;
-        const browserAge = providerTimestampAgeMs === null ? 'N/A' : Math.round(providerTimestampAgeMs) + 'ms';
-        badge.textContent = 'FINNHUB STREAM: RECEIVING • ' + streamProbeTickCount + ' TICKS';
-        details.textContent = String(tick.providerSymbol || 'symbol') +
-          ' • timestamp age server: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
-          ' • timestamp age browser: ' + browserAge +
-          ' • diagnostic only; candle source not merged';
-      });
-      source.onerror = () => {
-        if (finnhubEventSource !== source) return;
-        badge.textContent = 'FINNHUB STREAM: RECONNECTING / UNAVAILABLE';
-        details.textContent = 'Periksa entitlement simbol, FINNHUB_API_KEY Preview, dan status runtime WebSocket. Chart tetap memakai histori REST.';
-      };
+      const endpoint = '/api/market-stream?' + params.toString();
+      badge.textContent = 'FINNHUB STREAM: CHECKING';
+      details.textContent = 'Memeriksa kesiapan gateway Preview tanpa membuka koneksi provider.';
+      try {
+        const preflight = await fetch(endpoint, { method: 'HEAD', cache: 'no-store' });
+        if (!preflight.ok) {
+          const messages = {
+            403: 'Gateway stream hanya diaktifkan untuk Preview.',
+            422: 'Mapping simbol belum tersedia untuk Finnhub.',
+            503: 'Gateway atau entitlement Finnhub belum tersedia. Periksa runtime WebSocket dan environment Preview.'
+          };
+          badge.textContent = 'FINNHUB STREAM: NOT READY';
+          details.textContent = messages[preflight.status] || ('Preflight gagal: HTTP ' + preflight.status);
+          return;
+        }
+        const source = new EventSource(endpoint);
+        finnhubEventSource = source;
+        badge.textContent = 'FINNHUB STREAM: CONNECTING';
+        details.textContent = 'Menguji koneksi server-side. Tick belum dipakai untuk memperbarui chart.';
+        source.addEventListener('status', (event) => {
+          let status;
+          try { status = JSON.parse(event.data); } catch (_) { return; }
+          const state = String(status.status || 'unknown').toUpperCase();
+          badge.textContent = 'FINNHUB STREAM: ' + state;
+          if (status.message || status.note) details.textContent = String(status.message || status.note);
+          else if (status.subscribedSymbols) details.textContent = 'Terhubung • simbol provider: ' + status.subscribedSymbols.join(', ') + ' • menunggu tick.';
+          else details.textContent = 'Status koneksi provider: ' + state;
+        });
+        source.addEventListener('tick', (event) => {
+          let tick;
+          try { tick = JSON.parse(event.data); } catch (_) { return; }
+          streamProbeTickCount++;
+          const browserReceivedAtMs = Date.now();
+          const providerTimestampAgeMs = Number.isFinite(Number(tick.timestampMs))
+            ? Math.max(0, browserReceivedAtMs - Number(tick.timestampMs))
+            : null;
+          const serverAge = Number.isFinite(Number(tick.providerToServerLatencyMs))
+            ? Math.round(Number(tick.providerToServerLatencyMs))
+            : null;
+          const browserAge = providerTimestampAgeMs === null ? 'N/A' : Math.round(providerTimestampAgeMs) + 'ms';
+          badge.textContent = 'FINNHUB STREAM: RECEIVING • ' + streamProbeTickCount + ' TICKS';
+          details.textContent = String(tick.providerSymbol || 'symbol') +
+            ' • timestamp age server: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
+            ' • timestamp age browser: ' + browserAge +
+            ' • diagnostic only; candle source not merged';
+        });
+        source.onerror = () => {
+          if (finnhubEventSource !== source) return;
+          badge.textContent = 'FINNHUB STREAM: RECONNECTING / UNAVAILABLE';
+          details.textContent = 'Periksa entitlement simbol, FINNHUB_API_KEY Preview, dan status runtime WebSocket. Chart tetap memakai histori REST.';
+        };
+      } catch (_) {
+        badge.textContent = 'FINNHUB STREAM: PREFLIGHT FAILED';
+        details.textContent = 'Tidak dapat memeriksa gateway stream. Chart tetap memakai histori REST.';
+      }
     }
 
     function renderTechnicalCommentary(ctx) {
