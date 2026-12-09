@@ -644,6 +644,8 @@
       overflow-y: auto;
     }
 
+    .internal-diagnostic { display: none !important; }
+
     #log {
       font-size: 0.75rem;
       max-height: 130px;
@@ -662,6 +664,9 @@
       text-align: center;
       padding: 10px 18px 18px;
     }
+  
+    /* Client-facing dashboard: hide internal data-source and polling explanation card. */
+    .client-internal-status { display: none !important; }
   </style>
 </head>
 <body>
@@ -728,15 +733,15 @@
   </header>
 
   <div class="dyor-banner">
-    DATA PASAR ASLI • Twelve Data REST untuk histori • Finnhub stream diuji terpisah • Timestamp dan kualitas data ditampilkan • Tanpa candle simulasi.
+    DATA PASAR • Pembaruan berdasarkan data yang tersedia • Informasi kualitas dan status sistem dikelola secara internal.
   </div>
 
   <div class="status-bar">
     <div>
       <span class="badge badge-live" id="feedBadge">● DATA PROVIDER</span>
       <span id="lastUpdated" style="margin-left: 8px;">Menunggu pemeriksaan data...</span>
-      <span style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
-      <div style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;">
+      <span class="internal-diagnostic" style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
+      <div class="internal-diagnostic" style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;">
         <span class="badge badge-market" id="dataQualityBadge">DATA QUALITY: BELUM DIPERIKSA</span>
         <span id="dataQualityDetails" style="font-size:0.72rem;color:var(--text-muted);">Kualitas dan kesegaran data belum diverifikasi.</span>
         <span class="badge badge-market" id="streamProbeBadge">FINNHUB STREAM: NOT STARTED</span>
@@ -758,7 +763,7 @@
             <span class="market-tag" id="marketTypeTag">METAL</span>
             <span class="price-tag" id="livePrice">$0.00</span>
             <span id="change">—</span>
-            <span class="tick-rate-pill" id="tickRateBadge">0 tick/s</span>
+            <span class="tick-rate-pill internal-diagnostic" id="tickRateBadge">0 tick/s</span>
           </div>
           <span style="font-size:0.73rem;color:var(--text-muted);">Indikator diperbarui saat data berubah • Klik tombol untuk tampil/sembunyi</span>
         </div>
@@ -838,10 +843,10 @@
     </div>
 
     <div class="sidebar">
-      <div class="card">
-        <div class="section-title">🌐 Koneksi Data Provider</div>
-        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Finnhub menyediakan quote pada simbol yang didukung. Twelve Data menyediakan histori OHLC. API key tersimpan aman di server Vercel, bukan di browser.</div>
-        <div class="news-item" style="margin-top:10px;">Tidak ada candle buatan. Jika sumber gagal, terminal menunggu data asli.</div>
+      <div class="card client-internal-status" aria-hidden="true">
+        <div class="section-title">🌐 Status Data</div>
+        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Data pasar diproses melalui layanan server. Status teknis dan rincian sumber dikelola secara internal.</div>
+        <div class="news-item" style="margin-top:10px;">Jika data tidak tersedia atau kualitasnya belum dapat dipastikan, sistem akan menampilkan keterbatasan data.</div>
 
       </div>
 
