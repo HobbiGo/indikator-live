@@ -684,29 +684,19 @@
         </select>
       </div>
 
-      <select id="symbolSelect">
-        <optgroup label="Metals (Gold & Silver)">
-          <option value="METAL:XAU" selected>GOLD / XAU/USD (Spot Metal)</option>
-          <option value="METAL:XAG">SILVER / XAG/USD (Spot Metal)</option>
+      <select id="symbolSelect" aria-label="Pilih instrumen">
+        <optgroup label="Metals">
+          <option value="METAL:XAU" selected>GOLD / XAU/USD</option>
+          <option value="METAL:XAG">SILVER / XAG/USD</option>
         </optgroup>
-        <optgroup label="Crypto (Multi-Feed 1s)">
+        <optgroup label="Crypto">
           <option value="CRYPTO:BTCUSDT">BTC / USDT</option>
           <option value="CRYPTO:ETHUSDT">ETH / USDT</option>
           <option value="CRYPTO:SOLUSDT">SOL / USDT</option>
           <option value="CRYPTO:BNBUSDT">BNB / USDT</option>
         </optgroup>
-        <optgroup label="US Stocks & ETF">
-          <option value="US:SPY">SPY</option>
-          <option value="US:NVDA">NVDA</option>
-          <option value="US:AAPL">AAPL</option>
-          <option value="US:TSLA">TSLA</option>
-        </optgroup>
-        <optgroup label="IDX Saham Indonesia">
-          <option value="IDX:BBCA">BBCA</option>
-          <option value="IDX:BBRI">BBRI</option>
-          <option value="IDX:BMRI">BMRI</option>
-          <option value="IDX:^JKSE">IHSG (^JKSE)</option>
-        </optgroup>
+        <optgroup label="US Common Stocks (loading...)"></optgroup>
+        <optgroup label="IDX Common Stocks (loading...)"></optgroup>
       </select>
 
       <select id="intervalSelect">
@@ -914,7 +904,44 @@
   </div>
 
   <script>
-    const IDX_TICKERS = ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'GOTO', 'UNVR', 'ADRO', 'PTBA', 'INDF', 'JKSE', '^JKSE'];
+    const IDX_TICKERS = ['JKSE', '^JKSE'];
+    let marketSymbolDirectory = { US: [], IDX: [] };
+    let marketSymbolDirectoryLoaded = false;
+
+    async function loadMarketSymbolDirectory() {
+      const groups = { US: 'US Common Stocks', IDX: 'IDX Common Stocks' };
+      for (const market of ['US', 'IDX']) {
+        try {
+          const response = await fetch('/api/market-symbols?market=' + market, { cache: 'no-store' });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !Array.isArray(payload.data)) throw new Error(payload.error || 'Symbol directory unavailable');
+          marketSymbolDirectory[market] = payload.data;
+          const group = Array.from(symbolSelect.querySelectorAll('optgroup')).find(el => el.label.startsWith(groups[market]));
+          if (!group) continue;
+          group.replaceChildren();
+          group.label = groups[market] + ' (' + payload.data.length + ')';
+          for (const item of payload.data) {
+            const option = new Option(item.symbol + ' — ' + item.name, market + ':' + item.symbol);
+            group.appendChild(option);
+          }
+        } catch (error) {
+          const group = Array.from(symbolSelect.querySelectorAll('optgroup')).find(el => el.label.startsWith(groups[market]));
+          if (group) group.label = groups[market] + ' (directory unavailable)';
+          logFeed(market + ' symbol directory gagal dimuat: ' + (error.message || 'provider unavailable'));
+        }
+      }
+      marketSymbolDirectoryLoaded = true;
+    }
+
+    function findDirectoryInstrument(query, market) {
+      const q = String(query || '').trim().toUpperCase();
+      if (!q || !['US', 'IDX'].includes(market)) return null;
+      const list = marketSymbolDirectory[market] || [];
+      return list.find(item => item.symbol.toUpperCase() === q) ||
+        list.find(item => item.name.toUpperCase() === q) ||
+        list.find(item => item.symbol.toUpperCase().startsWith(q)) ||
+        list.find(item => item.name.toUpperCase().includes(q)) || null;
+    }
 
     const INDICATOR_REFRESH_MS = 1000;
 
@@ -2011,11 +2038,22 @@
     async function runFullAnalysis(resetZoom=false){
       requestSeq++;const seq=requestSeq;if(resetZoom)shouldResetZoomNextRender=true;
       const raw=(customSearchInput.value||'').trim(),forced=searchMarketType.value;let market=currentMarketType,symbol=currentSymbol;
-      if(raw){const clean=raw.toUpperCase().replace(/[^A-Z0-9^._]/g,'');if(clean){symbol=clean;market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;}}
+      if(raw){
+        const clean=raw.toUpperCase().replace(/[^A-Z0-9^._& -]/g,'').trim();
+        if(clean){
+          market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;
+          const matched=findDirectoryInstrument(clean,market);
+          symbol=matched?matched.symbol:clean.replace(/\s+/g,'');
+        }
+      }
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
       stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
+      if(market==='IDX'&&intervalSelect.value!=='1d'){
+        intervalSelect.value='1d';
+        logFeed('IDX melalui Twelve Data XIDX bersifat EOD. Timeframe disetel ke 1D agar tidak menampilkan data intraday yang tidak tersedia.');
+      }
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
       document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN MARKET DATA';
       document.getElementById('connInfo').textContent='Mengambil candle OHLC dan quote dari provider yang sesuai. Tanpa data demo.';
@@ -2075,6 +2113,7 @@
     customIntervalSecInput.value = initTfSec;
     activeBucketSeconds = initTfSec;
     applyIndicatorVisibility();
+    loadMarketSymbolDirectory();
     runFullAnalysis(true);
     const loop1sId = setInterval(tickOneSecondLoop, 1000);
 
