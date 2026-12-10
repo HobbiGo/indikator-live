@@ -504,6 +504,19 @@
     .neutral { color: var(--amber); }
 
     .confidence-val { font-size: 1.3rem; font-weight: 800; color: var(--cyan); text-align: right; }
+    .signal-meaning { color:var(--text-muted);font-size:.69rem;margin-top:4px;max-width:220px;line-height:1.35; }
+    .direction-score-grid { display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px; }
+    .direction-score { background:var(--bg-card-2);border:1px solid var(--border);border-radius:10px;padding:10px;min-width:0; }
+    .score-head { display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.7rem;font-weight:800; }
+    .buy-score .score-head strong { color:var(--green);font-size:1.12rem; }
+    .sell-score .score-head strong { color:var(--red);font-size:1.12rem; }
+    .score-track { height:7px;background:#263449;border-radius:99px;overflow:hidden;margin:7px 0 6px; }
+    .score-track span { display:block;height:100%;width:0;border-radius:99px;transition:width .25s ease; }
+    #buyScoreBar { background:linear-gradient(90deg,var(--teal),var(--green)); }
+    #sellScoreBar { background:linear-gradient(90deg,#fb7185,var(--red)); }
+    .direction-score small { display:block;color:var(--text-muted);font-size:.64rem;line-height:1.35; }
+    .score-footnote { color:var(--text-muted);font-size:.67rem;line-height:1.4;margin-top:8px; }
+    @media(max-width:480px) { .direction-score-grid { grid-template-columns:1fr; } .signal-box { align-items:flex-start; } }
 
     .trigger-banner {
       margin-top: 10px;
@@ -864,22 +877,26 @@
         <div id="connInfo" style="margin-top:8px;font-size:0.76rem;"></div>
       </div>
 
-      <div class="card">
-        <div class="section-title">Precision Signal Direction (Pakem Inti)</div>
+      <div class="card signal-intelligence-card">
+        <div class="section-title"><span>AI Signal Intelligence</span><span class="badge badge-market">ANALISIS TEKNIKAL</span></div>
         <div class="signal-box">
           <div>
-            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:2px;">SINYAL AKTIF</div>
-            <div class="signal-direction neutral" id="signalText">MENGANALISIS...</div>
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">ARAH SINYAL SAAT INI</div>
+            <div class="signal-direction neutral" id="signalText">MENUNGGU DATA</div>
+            <div id="signalMeaning" class="signal-meaning">Menunggu indikator yang cukup.</div>
           </div>
           <div>
-            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:2px;text-align:right;">CONFLUENCE</div>
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:2px;text-align:right;">KONFLUENSI</div>
             <div class="confidence-val" id="confidenceText">--%</div>
+            <div class="signal-meaning">Keselarasan indikator</div>
           </div>
         </div>
-        <div class="trigger-banner">
-          <span id="triggerStatusText">Trigger: Menunggu level...</span>
-          <strong id="triggerPriceText" style="color:var(--cyan);font-family:monospace;">--</strong>
+        <div class="direction-score-grid">
+          <div class="direction-score buy-score"><div class="score-head"><span>DUKUNGAN BUY</span><strong id="buyScoreText">--%</strong></div><div class="score-track"><span id="buyScoreBar"></span></div><small>Skor teknikal yang mendukung kenaikan</small></div>
+          <div class="direction-score sell-score"><div class="score-head"><span>DUKUNGAN SELL</span><strong id="sellScoreText">--%</strong></div><div class="score-track"><span id="sellScoreBar"></span></div><small>Skor teknikal yang mendukung penurunan</small></div>
         </div>
+        <div class="score-footnote">Persentase adalah pembagian skor indikator BUY vs SELL, bukan peluang profit atau jaminan harga.</div>
+        <div class="trigger-banner"><span id="triggerStatusText">Pemicu: menunggu konfirmasi</span><strong id="triggerPriceText" style="color:var(--cyan);font-family:monospace;">--</strong></div>
       </div>
 
       <div class="card">
@@ -918,8 +935,8 @@
       </div>
 
       <div class="card">
-        <div class="section-title" id="reasoningTitle">AI Market Commentary</div>
-        <div class="ai-reasoning" id="aiReasoningText">Menghitung indikator & konfluensi secara real-time...</div>
+        <div class="section-title" id="reasoningTitle"><span>AI Market Reading</span><span class="badge badge-live">LIVE CONTEXT</span></div>
+        <div class="ai-reasoning" id="aiReasoningText">Menunggu candle dan indikator valid untuk membuat pembacaan.</div>
       </div>
 
       <div class="card">
@@ -1565,6 +1582,11 @@
         document.getElementById('signalText').textContent = 'WAIT / DATA INSUFFICIENT';
         document.getElementById('signalText').className = 'signal-direction neutral';
         document.getElementById('confidenceText').textContent = '--%';
+        document.getElementById('buyScoreText').textContent = '--%';
+        document.getElementById('sellScoreText').textContent = '--%';
+        document.getElementById('buyScoreBar').style.width = '0%';
+        document.getElementById('sellScoreBar').style.width = '0%';
+        document.getElementById('signalMeaning').textContent = 'Data belum cukup untuk menghitung dukungan BUY/SELL.';
         latestContext = null;
         return null;
       }
@@ -1678,19 +1700,23 @@
 
       const isBuy = direction.includes('BUY');
       const isSell = direction.includes('SELL');
-      const conf = Math.min(92, Math.max(40, Math.round(42 + maxAligned * 7 + Math.min(12, Math.abs(net) * 2))));
+      const totalDirectionalScore = bullScore + bearScore;
+      const buyShare = totalDirectionalScore > 0 ? Math.round((bullScore / totalDirectionalScore) * 100) : 50;
+      const sellShare = 100 - buyShare;
+      const conf = totalDirectionalScore > 0 ? Math.round((Math.abs(bullScore - bearScore) / totalDirectionalScore) * 100) : 0;
       const sigPlan = syncActiveSignalEntry(ctx, direction);
       const entry = sigPlan.entryPrice;
 
       const sigEl = document.getElementById('signalText');
       sigEl.textContent = direction;
       sigEl.className = 'signal-direction ' + (isBuy ? 'bullish' : isSell ? 'bearish' : 'neutral');
-      document.getElementById('confidenceText').textContent = `${conf}%`;
-      document.getElementById('triggerStatusText').textContent = isBuy
-        ? `Strength Above ${formatPrice(ctx.ema20, ctx.marketType)}`
-        : isSell
-        ? `Weakness Below ${formatPrice(ctx.ema20, ctx.marketType)}`
-        : 'WAIT — konfluensi belum memenuhi ambang';
+      document.getElementById('confidenceText').textContent = \`\${conf}%\`;
+      document.getElementById('buyScoreText').textContent = \`\${buyShare}%\`;
+      document.getElementById('sellScoreText').textContent = \`\${sellShare}%\`;
+      document.getElementById('buyScoreBar').style.width = \`\${buyShare}%\`;
+      document.getElementById('sellScoreBar').style.width = \`\${sellShare}%\`;
+      document.getElementById('signalMeaning').textContent = isBuy ? 'Skor BUY lebih dominan; tunggu pemicu harga.' : isSell ? 'Skor SELL lebih dominan; tunggu pemicu harga.' : 'Skor belum cukup searah untuk sinyal aktif.';
+      document.getElementById('triggerStatusText').textContent = isBuy ? 'Konfirmasi: harga bertahan di atas EMA20' : isSell ? 'Konfirmasi: harga bertahan di bawah EMA20' : 'WAIT — indikator belum cukup selaras';
       document.getElementById('triggerPriceText').textContent = formatPricePrefix(ctx.ema20, ctx.marketType);
       document.getElementById('entryVal').textContent = formatPricePrefix(entry, ctx.marketType);
       document.getElementById('slVal').textContent = formatPricePrefix(sigPlan.sl, ctx.marketType);
@@ -1699,8 +1725,14 @@
       const ema200Note = hasEma200
         ? (ctx.currentPrice >= ctx.ema200 ? 'di atas EMA200' : 'di bawah EMA200')
         : 'EMA200 masih pemanasan; belum ikut skor';
-      document.getElementById('aiReasoningText').textContent =
-        `${ctx.symbol} (${ctx.interval.toUpperCase()}) • Harga ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} • EMA20/50 ${ctx.ema20 > ctx.ema50 ? 'bullish' : ctx.ema20 < ctx.ema50 ? 'bearish' : 'netral'} • ${ema200Note} • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD ${ctx.macd.histogram.toFixed(4)} • AO ${Number.isFinite(ctx.ao?.value) ? ctx.ao.value.toFixed(4) : 'N/A'} • Skor konfluensi ${bullScore.toFixed(1)} vs ${bearScore.toFixed(1)}. Ini pembacaan indikator, bukan kepastian arah harga.`;
+      const emaReading = ctx.ema20 > ctx.ema50 ? 'EMA20 di atas EMA50: tren pendek cenderung naik.' : ctx.ema20 < ctx.ema50 ? 'EMA20 di bawah EMA50: tren pendek cenderung turun.' : 'EMA20 dan EMA50 berdekatan: tren belum tegas.';
+      const rsiReading = ctx.rsi >= 70 ? 'RSI tinggi: momentum kuat tetapi risiko jenuh beli meningkat.' : ctx.rsi <= 30 ? 'RSI rendah: tekanan jual kuat tetapi risiko jenuh jual meningkat.' : ctx.rsi >= 53 ? 'RSI mendukung momentum beli.' : ctx.rsi <= 47 ? 'RSI mendukung momentum jual.' : 'RSI berada di area tengah: momentum netral.';
+      const macdReading = ctx.macd.histogram > 0 ? 'Histogram MACD positif: momentum naik.' : ctx.macd.histogram < 0 ? 'Histogram MACD negatif: momentum turun.' : 'Histogram MACD mendekati nol: momentum belum jelas.';
+      const adxReading = ctx.adx < 20 ? 'ADX di bawah 20: kekuatan tren relatif lemah.' : ctx.plusDI > ctx.minusDI ? 'DI+ lebih dominan.' : 'DI− lebih dominan.';
+      const directionReading = isBuy ? 'Kecenderungan BUY; tunggu candle konfirmasi dan waspadai pembalikan.' : isSell ? 'Kecenderungan SELL; tunggu candle konfirmasi dan waspadai pantulan.' : 'WAIT: arah belum cukup kuat atau indikator masih bercampur.';
+      document.getElementById('aiReasoningText').innerHTML =
+        \`<strong>\${ctx.symbol} · \${ctx.interval.toUpperCase()}</strong><br>Harga terakhir: <strong>\${formatPricePrefix(ctx.currentPrice, ctx.marketType)}</strong><br><br><strong>Pembacaan indikator</strong><br>• \${emaReading} (\${ema200Note})<br>• \${rsiReading} RSI \${ctx.rsi.toFixed(1)}<br>• \${macdReading}<br>• AO \${Number.isFinite(ctx.ao?.value) ? (ctx.ao.value > 0 ? 'positif' : 'negatif') : 'belum tersedia'}; ADX \${ctx.adx.toFixed(1)}. \${adxReading}<br><br><strong>Dukungan teknikal</strong><br>BUY \${buyShare}% · SELL \${sellShare}%<br>Skor mentah: BUY \${bullScore.toFixed(1)} vs SELL \${bearScore.toFixed(1)}.<br><br><strong>Kesimpulan</strong><br>\${directionReading}<br><small style="color:var(--text-muted)">Analisis berbasis aturan indikator dari candle yang diterima. Persentase bukan peluang profit, bukan prediksi terkalibrasi, dan bukan jaminan hasil.</small>\`;
+
     }
 
     function onTick(price, serverTsMs, qty = 0) {
