@@ -947,7 +947,7 @@
         <option value="STRENGTH">Pakem: Agresif BUY / SELL</option>
       </select>
 
-      <button class="btn-primary" id="analyzeBtn" onclick="runFullAnalysis(true)">⚡ Analisis AI</button>
+      <button class="btn-primary" id="analyzeBtn" onclick="runFullAnalysis(true, true)">⚡ Analisis AI</button>
     </div>
   </header>
 
@@ -1092,6 +1092,7 @@
           <span id="newsSectionTitle">📰 LIVE MARKET & MACRO NEWS FEED</span>
           <span id="newsSourceLabel" style="color:var(--cyan);font-size:0.7rem;">Auto-Sync</span>
         </div>
+        <div id="marketIntelligenceAI" class="ai-reasoning" style="margin-top:10px;">Menunggu analisis dari snapshot aktif.</div>
         <div class="news-list" id="marketNewsList">
           <div class="news-item">Memuat berita pasar terbaru...</div>
         </div>
@@ -1329,6 +1330,8 @@
     let needsIndicatorRecalc = false;
     let latestHeadlines = [];
     let latestContext = null;
+    let latestMarketSnapshot = null;
+    let latestAIRequestKey = '';
     // Optional AI commentary cache; initialize it to avoid runtime ReferenceErrors.
     let latestAICommentaryKey = '';
     let latestAICommentary = '';
@@ -1814,7 +1817,10 @@
         if(seq!==requestSeq)return false;
         if (payload.provider !== 'Twelve Data') throw new Error('Respons histori data tidak terverifikasi.');
         renderDataQuality(payload.dataQuality || null, 'Provider belum mengirim metadata kualitas candle.');
-        const rawCandles = Array.isArray(payload.candles) ? payload.candles
+        if (!payload.snapshot || payload.snapshot.schemaVersion !== 1 || payload.snapshot.status === 'INVALID') throw new Error('Canonical market snapshot tidak valid.');
+        latestMarketSnapshot = payload.snapshot;
+        const rawCandles = Array.isArray(payload.snapshot.candles) ? payload.snapshot.candles
+          : Array.isArray(payload.candles) ? payload.candles
           : Array.isArray(payload.values) ? payload.values
           : Array.isArray(payload.data?.candles) ? payload.data.candles
           : [];
@@ -1829,15 +1835,16 @@
           if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||null;quoteFetchedAt=qd.fetchedAt||null;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
           else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
         }catch(_){logFeed('Quote terpisah gagal; menggunakan harga penutupan candle terakhir.');}
-        lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
-        document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
+        lastPrice=latestMarketSnapshot.currentPrice;livePriceEl.textContent=formatPricePrefix(latestMarketSnapshot.currentPrice,marketType);
+        document.getElementById('lastTick').textContent=formatClockWIB(latestMarketSnapshot.currentCandleTime)+' WIB • waktu candle';
         document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
         document.getElementById('latency').className='warn';
         document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
-        currentSourceLabel='OHLC ASLI + '+(quoteAvailable?'QUOTE TERBARU':'HARGA PENUTUPAN');
+        currentSourceLabel='CANONICAL OHLC SNAPSHOT • '+latestMarketSnapshot.status;
         publicMarketPollMode=true;
-        document.getElementById('feedBadge').textContent=quoteAvailable?'● DATA PASAR TERBARU':'● DATA OHLC ASLI';
-        document.getElementById('connInfo').textContent=quoteAvailable?'Data OHLC dan harga terbaru berhasil diterima. Pembaruan mengikuti ketersediaan sumber data.':'Data OHLC asli tersedia; quote terbaru terpisah belum tersedia. Tidak ada data simulasi.';
+        document.getElementById('feedBadge').textContent=latestMarketSnapshot.status==='DELAYED'?'● DATA DELAYED':'● REST SNAPSHOT • BUKAN LIVE';
+        document.getElementById('connInfo').textContent='Snapshot '+latestMarketSnapshot.snapshotId+' menjadi sumber tunggal chart dan indikator. Quote terpisah tidak menimpa harga snapshot.';
+        renderDataQuality(payload.dataQuality || null, latestMarketSnapshot.status+' • '+latestMarketSnapshot.quality.freshnessStatus+' • '+latestMarketSnapshot.candleCount+' candle');
         renderHeavyIndicators(currentCandles,marketType,symbol,intervalSelect.value,currentSourceLabel);
         if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed(payload.ticker+': '+currentCandles.length+' candle OHLC asli berhasil dimuat.');}
         else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
@@ -2041,12 +2048,19 @@
         rsi, macd: { histogram: macdInfo.lastHist, macd: macdInfo.lastMacd, signal: macdInfo.lastSignal },
         atr, adx: adxInfo.adx, plusDI: adxInfo.plusDI, minusDI: adxInfo.minusDI,
         volRatio, support, resistance,
-        marketNews: latestContext?.marketNews || { headlines: latestHeadlines, sentLabel: 'Netral / Mixed' }
+        marketNews: latestContext?.marketNews || { headlines: latestHeadlines, sentLabel: 'Netral / Mixed' },
+        snapshotId: latestMarketSnapshot?.snapshotId || null
       };
 
       updateNextCandleUI(latestContext);
       updatePressureUI(latestContext);
       applySignalBaselineToUI(latestContext);
+      if (latestMarketSnapshot) latestMarketSnapshot.indicators = {
+        ema20: lastEma20, ema50: lastEma50, ema200: lastEma200, rsi,
+        macd: { line: macdInfo.lastMacd, signal: macdInfo.lastSignal, histogram: macdInfo.lastHist },
+        atr, adx: adxInfo.adx, plusDI: adxInfo.plusDI, minusDI: adxInfo.minusDI,
+        volumeRatio: volRatio, support, resistance
+      };
       renderTechnicalCommentary(latestContext);
       return latestContext;
     }
@@ -2191,8 +2205,36 @@
     }
 
     function renderTechnicalCommentary(ctx) {
-      // Do not overwrite the complete signal analysis rendered above.
       if (!ctx || !document.getElementById('aiReasoningText')) return;
+    }
+
+    async function requestCanonicalAIAnalysis(ctx, snapshot) {
+      const key = snapshot.snapshotId + '|' + snapshot.fetchedAt;
+      if (latestAIRequestKey === key) return;
+      latestAIRequestKey = key;
+      const button = document.getElementById('analyzeBtn');
+      const oldLabel = button ? button.textContent : '';
+      const panel = document.getElementById('marketIntelligenceAI');
+      if (button) { button.disabled = true; button.textContent = 'AI sedang membaca...'; }
+      if (panel) panel.textContent = 'Mengirim snapshot tervalidasi ke AI...';
+      try {
+        if (!snapshot.analysisReady || !snapshot.indicators) throw new Error('Diperlukan minimal 200 candle valid dan indikator lengkap.');
+        const response = await fetch('/api/ai-analysis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ snapshot, context: { marketType: ctx.marketType, symbol: ctx.symbol, interval: ctx.interval, marketNews: latestNewsAnalysis || null } }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || ('AI endpoint HTTP ' + response.status));
+        if (result.status !== 'ok' || result.snapshotId !== snapshot.snapshotId || !result.analysis) throw new Error('Respons AI tidak cocok dengan snapshot aktif.');
+        latestAICommentary = result.analysis.summary + ' Kondisi pasar: ' + result.analysis.marketRegime + '. Batasan: ' + result.analysis.dataLimitations;
+        latestAICommentaryKey = [ctx.marketType, ctx.symbol, ctx.interval].join(':');
+        if (panel) panel.textContent = latestAICommentary;
+        applySignalBaselineToUI(ctx);
+      } catch (error) {
+        latestAICommentary = ''; latestAICommentaryKey = '';
+        const message = String(error && error.message || 'Analisis AI gagal.');
+        if (panel) panel.textContent = 'AI BELUM TERSEDIA: ' + message;
+        logFeed('AI Analyzer: ' + message);
+      } finally {
+        if (button) { button.disabled = false; button.textContent = oldLabel || 'Analisis AI'; }
+      }
     }
 
     function onTick(price, serverTsMs, qty = 0) {
@@ -2436,7 +2478,7 @@
       return 'US';
     }
 
-    async function runFullAnalysis(resetZoom=false){
+    async function runFullAnalysis(resetZoom=false, requestAI=false){
       requestSeq++;const seq=requestSeq;if(resetZoom)shouldResetZoomNextRender=true;
       const raw=(customSearchInput.value||'').trim(),forced=searchMarketType.value;let market=currentMarketType,symbol=currentSymbol;
       if(raw){
@@ -2451,6 +2493,8 @@
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
       if(publicMarketRefreshTimer){clearInterval(publicMarketRefreshTimer);publicMarketRefreshTimer=null;}
       stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
+      latestMarketSnapshot=null;latestAIRequestKey='';latestAICommentaryKey='';latestAICommentary='';
+      const aiPanel=document.getElementById('marketIntelligenceAI');if(aiPanel)aiPanel.textContent='Menunggu analisis dari snapshot aktif.';
       currentMarketType=market;currentSymbol=symbol;setActiveWatchlist(market,symbol);document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       if(market==='IDX'&&intervalSelect.value!=='1d'){
         intervalSelect.value='1d';
@@ -2461,6 +2505,7 @@
       document.getElementById('connInfo').textContent='Mengambil candle OHLC dan harga pasar. Tanpa data demo.';
       const loaded=await fetchPublicYahooHistory(seq,market,symbol);
       if(seq!==requestSeq)return;
+      if(loaded && requestAI && latestContext && latestMarketSnapshot) await requestCanonicalAIAnalysis(latestContext, latestMarketSnapshot);
       if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Data pasar belum berhasil dimuat. Tidak ada fallback atau candle simulasi.';seedInitialCandles();}
       else startFinnhubStreamProbe(market,symbol);
       fetchLiveMarketNews(market,symbol);
