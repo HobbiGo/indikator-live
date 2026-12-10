@@ -1,7 +1,7 @@
 const CACHE_SECONDS = 3600;
 const ALLOWED_MARKETS = {
   US: { country: "United States", exchange: null },
-  IDX: { country: "Indonesia", exchange: "Indonesia Stock Exchange" }
+  IDX: { country: "Indonesia", micCode: "XIDX" }
 };
 
 function cleanItem(item, market) {
@@ -21,6 +21,7 @@ function cleanItem(item, market) {
     currency: String(item.currency || (market === "IDX" ? "IDR" : "USD")),
     market,
     listingDate: null,
+    access: item.access && typeof item.access === "object" ? item.access : null,
     dataAvailability: market === "IDX" ? "EOD — provider exchange coverage" : "Provider plan and exchange dependent"
   };
 }
@@ -44,7 +45,7 @@ module.exports = async function(req, res) {
     url.searchParams.set("format", "JSON");
     url.searchParams.set("outputsize", "5000");
     url.searchParams.set("page", "1");
-    if (config.exchange) url.searchParams.set("exchange", config.exchange);
+    if (config.micCode) url.searchParams.set("mic_code", config.micCode);
     const response = await fetch(url.toString(), {
       signal: controller.signal,
       headers: { Authorization: "apikey " + key, Accept: "application/json" }
