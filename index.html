@@ -1884,12 +1884,9 @@
     }
 
     function renderTechnicalCommentary(ctx) {
-      const el=document.getElementById('aiReasoningText');if(!el||!ctx)return;
-      const trend=ctx.currentPrice>ctx.ema200?'Harga di atas EMA200':ctx.currentPrice<ctx.ema200?'Harga di bawah EMA200':'Harga dekat EMA200';
-      const momentum=ctx.rsi>=55?'momentum RSI cenderung positif':ctx.rsi<=45?'momentum RSI cenderung negatif':'momentum RSI netral';
-      const macd=ctx.macd.histogram>0?'MACD histogram positif':ctx.macd.histogram<0?'MACD histogram negatif':'MACD histogram mendatar';
-      const di=ctx.plusDI>ctx.minusDI?'DI+ lebih tinggi dari DI-':ctx.minusDI>ctx.plusDI?'DI- lebih tinggi dari DI+':'DI seimbang';
-      el.textContent='RINGKASAN TEKNIKAL DARI DATA PASAR\n'+trend+'. '+momentum+'. '+macd+'. '+di+'. ADX '+Number(ctx.adx).toFixed(1)+' mengukur kekuatan tren, bukan arah. Bukan prediksi atau jaminan hasil.';
+      // Signal rationale is rendered by applySignalBaselineToUI.
+      // Keep this function from overwriting that analysis on every indicator refresh.
+      if (!ctx || !document.getElementById('aiReasoningText')) return;
     }
 
     function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
