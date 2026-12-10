@@ -1626,6 +1626,12 @@
         ? '<span class="sig-pill sig-buy">NEAR SUP</span>'
         : '<span class="sig-pill sig-sell">NEAR RES</span>';
       const canPublishSignal = !latestSnapshot || (latestSnapshot.status === 'LIVE' && latestSnapshot.aiContext?.ready === true);
+      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}`;
+      document.getElementById('emaVal').innerHTML = `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} ${emaPill}`;
+      document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
+      document.getElementById('macdVal').innerHTML = `${macdInfo.lastHist.toFixed(2)} ${macdSignal}`;
+      document.getElementById('volVal').innerHTML = `${volRatio === null ? 'N/A' : `${volRatio.toFixed(2)}x`} ${volSignal}`;
+      document.getElementById('srVal').innerHTML = `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)} ${srSignal}`;
       if (!canPublishSignal) {
         const observation = '<span class="sig-pill sig-wait">OBSERVATION ONLY</span>';
         document.getElementById('nextDirectionBadge').textContent = 'NO SIGNAL • DATA UNVERIFIED';
@@ -1639,13 +1645,6 @@
         document.getElementById('srVal').innerHTML = formatPricePrefix(support, marketType)+' / '+formatPricePrefix(resistance, marketType)+' '+observation;
         document.getElementById('volVal').innerHTML = (volRatio === null ? 'N/A' : volRatio.toFixed(2)+'x')+' '+observation;
       }
-
-      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}`;
-      document.getElementById('emaVal').innerHTML = `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} ${emaPill}`;
-      document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
-      document.getElementById('macdVal').innerHTML = `${macdInfo.lastHist.toFixed(2)} ${macdSignal}`;
-      document.getElementById('volVal').innerHTML = `${volRatio === null ? 'N/A' : `${volRatio.toFixed(2)}x`} ${volSignal}`;
-      document.getElementById('srVal').innerHTML = `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)} ${srSignal}`;
 
       latestContext = {
         marketType, symbol, interval, currentPrice, lastCandle,
