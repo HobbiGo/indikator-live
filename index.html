@@ -933,14 +933,14 @@
 
   <div class="status-bar">
     <div>
-      <span class="badge badge-live" id="feedBadge">● DATA PROVIDER</span>
+      <span class="badge badge-live" id="feedBadge">● DATA PASAR</span>
       <span id="lastUpdated" style="margin-left: 8px;">Menunggu pemeriksaan data...</span>
-      <span style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
+      <span style="margin-left: 10px;">Pembaruan: <b id="lastTick">—</b></span>
       <div style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;">
-        <span class="badge badge-market" id="dataQualityBadge">DATA QUALITY: BELUM DIPERIKSA</span>
+        <span class="badge badge-market" id="dataQualityBadge">KUALITAS DATA: DIPERIKSA</span>
         <span id="dataQualityDetails" style="font-size:0.72rem;color:var(--text-muted);">Kualitas dan kesegaran data belum diverifikasi.</span>
-        <span class="badge badge-market" id="streamProbeBadge">FINNHUB STREAM: NOT STARTED</span>
-        <span id="streamProbeDetails" style="font-size:0.72rem;color:var(--text-muted);">Tick streaming diuji terpisah; belum digunakan untuk membentuk candle.</span>
+        <span class="badge badge-market" id="streamProbeBadge" hidden></span>
+        <span id="streamProbeDetails" hidden></span>
       </div>
     </div>
     <div>
@@ -1787,17 +1787,17 @@
         document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
         document.getElementById('latency').className='warn';
         document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
-        currentSourceLabel='TWELVE DATA OHLC + '+(quoteAvailable?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
+        currentSourceLabel='OHLC ASLI + '+(quoteAvailable?'QUOTE TERBARU':'HARGA PENUTUPAN');
         publicMarketPollMode=true;
-        document.getElementById('feedBadge').textContent=quoteAvailable?'● TWELVE DATA + '+quoteSource.toUpperCase():'● TWELVE DATA OHLC • CLOSE';
-        document.getElementById('connInfo').textContent=quoteAvailable?'Histori candle dan quote berasal dari Twelve Data. Timestamp server ditampilkan hanya jika provider mengirimkannya. Poll aplikasi setiap 30 detik; bukan streaming tick 1 detik.':'Histori dan harga close berasal dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
+        document.getElementById('feedBadge').textContent=quoteAvailable?'● DATA PASAR TERBARU':'● DATA OHLC ASLI';
+        document.getElementById('connInfo').textContent=quoteAvailable?'Data OHLC dan harga terbaru berhasil diterima. Pembaruan mengikuti ketersediaan sumber data.':'Data OHLC asli tersedia; quote terbaru terpisah belum tersedia. Tidak ada data simulasi.';
         renderHeavyIndicators(currentCandles,marketType,symbol,intervalSelect.value,currentSourceLabel);
-        if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed('Twelve Data '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dimuat.');}
+        if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed(payload.ticker+': '+currentCandles.length+' candle OHLC asli berhasil dimuat.');}
         else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
         if(Number.isFinite(Number(quoteChange))){const el=document.getElementById('change');el.textContent=(Number(quoteChange)>=0?'▲ ':'▼ ')+Math.abs(Number(quoteChange)).toFixed(2)+(Number.isFinite(Number(quotePercent))?' ('+Number(quotePercent).toFixed(2)+'%)':'');el.className=Number(quoteChange)>=0?'ok':'bad';}
         if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
         return true;
-      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Refresh Twelve Data gagal; data terakhir ditandai stale dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
+      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori data pasar gagal dimuat. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Data pasar gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Pembaruan data gagal; data terakhir ditandai lama dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
     async function startFinnhubStreamProbe(marketType, symbol) {
@@ -2381,14 +2381,14 @@
       currentMarketType=market;currentSymbol=symbol;setActiveWatchlist(market,symbol);document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       if(market==='IDX'&&intervalSelect.value!=='1d'){
         intervalSelect.value='1d';
-        logFeed('IDX melalui Twelve Data XIDX bersifat EOD. Timeframe disetel ke 1D agar tidak menampilkan data intraday yang tidak tersedia.');
+        logFeed('Data IDX bersifat akhir hari (EOD). Timeframe disetel ke 1D agar tidak menampilkan data intraday yang tidak tersedia.');
       }
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
       document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN MARKET DATA';
-      document.getElementById('connInfo').textContent='Mengambil candle OHLC dan quote dari provider yang sesuai. Tanpa data demo.';
+      document.getElementById('connInfo').textContent='Mengambil candle OHLC dan harga pasar. Tanpa data demo.';
       const loaded=await fetchPublicYahooHistory(seq,market,symbol);
       if(seq!==requestSeq)return;
-      if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Data Twelve Data tidak berhasil dimuat. Tidak ada fallback Yahoo, Binance, atau candle simulasi.';seedInitialCandles();}
+      if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Data pasar belum berhasil dimuat. Tidak ada fallback atau candle simulasi.';seedInitialCandles();}
       else startFinnhubStreamProbe(market,symbol);
       fetchLiveMarketNews(market,symbol);
       document.getElementById('lastUpdated').textContent='Pemeriksaan sumber: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
