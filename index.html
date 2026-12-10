@@ -1767,21 +1767,21 @@
       try{
         const params=new URLSearchParams({market:marketType,symbol,interval:intervalSelect.value});
         const response=await fetch('/api/market-history?'+params.toString(),{cache:'no-store'}),payload=await response.json().catch(()=>({}));
-        if(!response.ok)throw new Error(payload.error||('Twelve Data HTTP '+response.status));
+        if(!response.ok)throw new Error(payload.error||('HTTP '+response.status));
         if(seq!==requestSeq)return false;
-        if (payload.provider !== 'Twelve Data') throw new Error('Respons histori tidak terverifikasi sebagai Twelve Data.');
+        if (payload.provider !== 'Twelve Data') throw new Error('Respons histori data tidak terverifikasi.');
         renderDataQuality(payload.dataQuality || null, 'Provider belum mengirim metadata kualitas candle.');
         const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
-        if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
+        if(!normalized.length)throw new Error('Sumber data tidak mengirim candle OHLC valid');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
         currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
-        let quotePrice=lastCandle.close,quoteTime=null,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
+        let quotePrice=lastCandle.close,quoteTime=null,quoteSource='harga penutupan pasar',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
         try{
           const qp=new URLSearchParams({market:marketType,symbol}),qr=await fetch('/api/market-quote?'+qp.toString(),{cache:'no-store'}),qd=await qr.json().catch(()=>({}));
           if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||null;quoteFetchedAt=qd.fetchedAt||null;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
           else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
-        }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
+        }catch(_){logFeed('Quote terpisah gagal; menggunakan harga penutupan candle terakhir.');}
         lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
         document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
         document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
@@ -1806,38 +1806,38 @@
       if (finnhubEventSource) { finnhubEventSource.close(); finnhubEventSource = null; }
       streamProbeTickCount = 0;
       if (marketType === 'IDX') {
-        badge.textContent = 'FINNHUB STREAM: UNSUPPORTED';
-        details.textContent = 'IDX tidak dipetakan ke stream Finnhub pada pengujian ini.';
+        badge.textContent = 'STREAM: TIDAK TERSEDIA';
+        details.textContent = 'IDX belum mendukung streaming pada pengujian ini.';
         return;
       }
       const params = new URLSearchParams({ market: marketType, symbol });
       const endpoint = '/api/market-stream?' + params.toString();
-      badge.textContent = 'FINNHUB STREAM: CHECKING';
+      badge.textContent = 'STREAM: MEMERIKSA';
       details.textContent = 'Memeriksa kesiapan gateway Preview tanpa membuka koneksi provider.';
       try {
         const preflight = await fetch(endpoint, { method: 'HEAD', cache: 'no-store' });
         if (!preflight.ok) {
           const messages = {
             403: 'Gateway stream hanya diaktifkan untuk Preview.',
-            422: 'Mapping simbol belum tersedia untuk Finnhub.',
-            503: 'Gateway atau entitlement Finnhub belum tersedia. Periksa runtime WebSocket dan environment Preview.'
+            422: 'Mapping simbol belum tersedia untuk streaming.',
+            503: 'Layanan streaming belum tersedia. Periksa konfigurasi Preview.'
           };
-          badge.textContent = 'FINNHUB STREAM: NOT READY';
+          badge.textContent = 'STREAM: BELUM SIAP';
           details.textContent = messages[preflight.status] || ('Preflight gagal: HTTP ' + preflight.status);
           return;
         }
         const source = new EventSource(endpoint);
         finnhubEventSource = source;
-        badge.textContent = 'FINNHUB STREAM: CONNECTING';
+        badge.textContent = 'STREAM: MENGHUBUNGKAN';
         details.textContent = 'Menguji koneksi server-side. Tick belum dipakai untuk memperbarui chart.';
         source.addEventListener('status', (event) => {
           let status;
           try { status = JSON.parse(event.data); } catch (_) { return; }
           const state = String(status.status || 'unknown').toUpperCase();
-          badge.textContent = 'FINNHUB STREAM: ' + state;
+          badge.textContent = 'STREAM: ' + state;
           if (status.message || status.note) details.textContent = String(status.message || status.note);
-          else if (status.subscribedSymbols) details.textContent = 'Terhubung • simbol provider: ' + status.subscribedSymbols.join(', ') + ' • menunggu tick.';
-          else details.textContent = 'Status koneksi provider: ' + state;
+          else if (status.subscribedSymbols) details.textContent = 'Terhubung • simbol: ' + status.subscribedSymbols.join(', ') + ' • menunggu tick.';
+          else details.textContent = 'Status koneksi: ' + state;
         });
         source.addEventListener('tick', (event) => {
           let tick;
@@ -1860,7 +1860,7 @@
             ? Math.round(Number(tick.providerToServerLatencyMs))
             : null;
           const browserAge = providerTimestampAgeMs === null ? 'N/A' : Math.round(providerTimestampAgeMs) + 'ms';
-          badge.textContent = 'FINNHUB STREAM: RECEIVING • ' + streamProbeTickCount + ' TICKS';
+          badge.textContent = 'STREAM: MENERIMA • ' + streamProbeTickCount + ' TICKS';
           details.textContent = String(tick.providerSymbol || 'symbol') +
             ' • timestamp age server: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
             ' • timestamp age browser: ' + browserAge +
@@ -1868,11 +1868,11 @@
         });
         source.onerror = () => {
           if (finnhubEventSource !== source) return;
-          badge.textContent = 'FINNHUB STREAM: RECONNECTING / UNAVAILABLE';
-          details.textContent = 'Periksa entitlement simbol, FINNHUB_API_KEY Preview, dan status runtime WebSocket. Chart tetap memakai histori REST.';
+          badge.textContent = 'STREAM: MENYAMBUNG ULANG / TIDAK TERSEDIA';
+          details.textContent = 'Periksa akses simbol dan konfigurasi layanan streaming Preview. Chart tetap memakai histori data yang tersedia.';
         };
       } catch (_) {
-        badge.textContent = 'FINNHUB STREAM: PREFLIGHT FAILED';
+        badge.textContent = 'STREAM: PEMERIKSAAN GAGAL';
         details.textContent = 'Tidak dapat memeriksa gateway stream. Chart tetap memakai histori REST.';
       }
     }
