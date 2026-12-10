@@ -11,6 +11,9 @@ Tambahkan secret berikut pada project Vercel:
 
 - `TWELVEDATA_API_KEY` — wajib untuk histori OHLC dan quote non-US.
 - `FINNHUB_API_KEY` — wajib untuk quote saham US.
+- `OPENAI_API_KEY` — wajib untuk penjelasan AI di Preview; hanya dipakai server-side.
+- `AI_ANALYSIS_ENABLED=true` — mengaktifkan endpoint AI pada Preview. Endpoint sengaja menolak request pada Production.
+- `OPENAI_MODEL` — opsional; default `gpt-4o-mini`.
 
 Kedua key hanya dibaca oleh serverless API routes. Jangan menaruh key di `index.html`, browser storage, URL frontend, atau repository.
 
@@ -21,10 +24,19 @@ Setelah mengubah Environment Variables, buat deployment baru agar function mener
 - `GET /api/market-history?market=METAL&symbol=XAU&interval=1m`
   - Mengambil OHLC dari Twelve Data `time_series`.
   - Interval aplikasi: `1m`, `5m`, `15m`, `1h`, `4h`, `1d`.
+- `POST /api/ai-analysis` — menerima snapshot kanonis dan indikator tervalidasi; memanggil OpenAI dari server, lalu mengembalikan hasil JSON yang terikat pada `snapshotId`.
 - `GET /api/market-quote?market=US&symbol=AAPL`
   - Finnhub untuk saham US.
   - Twelve Data `price` untuk Metal, Crypto, dan IDX. Data IDX tercatat EOD (end-of-day) dan memerlukan paket Pro menurut daftar exchange Twelve Data.
 - `/api/news` tetap menjadi feed berita RSS pendamping; berita bukan sumber harga atau sinyal teknikal.
+
+## Canonical market snapshot and AI
+
+- `/api/market-history` now returns a versioned `snapshot` containing the selected market, provider, interval, UTC candle timestamps, OHLC rows, quality checks, current candle close, and a snapshot ID.
+- Chart and technical indicators use the same snapshot candle series. A separately fetched quote is diagnostic only and does not overwrite the canonical snapshot price.
+- REST snapshots are never labelled as verified LIVE streams. Stream diagnostics remain separate from REST data freshness.
+- AI analysis is requested only when the user presses the AI button and at least 200 valid candles plus complete indicators are available. The response must echo the exact `snapshotId` before it is displayed.
+- The AI route has a small per-instance Preview request throttle. This is a best-effort guard, not a substitute for a shared production rate limiter; keep the route disabled until a durable rate-limit/auth layer is configured.
 
 ## Data integrity
 
