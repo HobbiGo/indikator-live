@@ -1530,6 +1530,15 @@
           let tick;
           try { tick = JSON.parse(event.data); } catch (_) { return; }
           streamProbeTickCount++;
+          // Merge only genuine provider ticks for the currently selected market/symbol.
+          // The SSE gateway is diagnostic for unsupported symbols; no synthetic ticks are generated.
+          const tickMarket = String(tick.market || '').toUpperCase();
+          const tickSymbol = String(tick.requestedSymbol || '').toUpperCase();
+          if (tickMarket === String(currentMarketType).toUpperCase() &&
+              tickSymbol === String(currentSymbol).toUpperCase() &&
+              Number.isFinite(Number(tick.timestampMs)) && Number(tick.timestampMs) > 0) {
+            onTick(Number(tick.price), Number(tick.timestampMs), Number(tick.volume) || 0);
+          }
           const browserReceivedAtMs = Date.now();
           const providerTimestampAgeMs = Number.isFinite(Number(tick.timestampMs))
             ? Math.max(0, browserReceivedAtMs - Number(tick.timestampMs))
