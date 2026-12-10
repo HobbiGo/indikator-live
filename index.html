@@ -518,6 +518,17 @@
     .score-footnote { color:var(--text-muted);font-size:.67rem;line-height:1.4;margin-top:8px; }
     @media(max-width:480px) { .direction-score-grid { grid-template-columns:1fr; } .signal-box { align-items:flex-start; } }
 
+    .timeframe-readout { margin-top:10px; padding:11px 12px; border:1px solid rgba(56,189,248,.28); border-radius:11px; background:linear-gradient(145deg,rgba(20,32,56,.96),rgba(10,19,35,.96)); }
+    .timeframe-readout-head { display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px; }
+    .timeframe-readout-title { color:var(--text-muted);font-size:.68rem;font-weight:800;letter-spacing:.65px; }
+    .timeframe-readout-current { color:var(--cyan);font-size:.72rem;font-weight:800;padding:4px 8px;border-radius:7px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.28); }
+    .timeframe-readout-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+    .timeframe-readout-item { min-width:0;padding:9px;border-radius:8px;background:rgba(7,13,25,.62);border:1px solid var(--border); }
+    .timeframe-readout-item span { display:block;color:var(--text-muted);font-size:.65rem;font-weight:800; }
+    .timeframe-readout-item strong { display:block;margin-top:3px;font-size:1.05rem;font-weight:800; }
+    .timeframe-readout-item.buy strong { color:var(--green); }
+    .timeframe-readout-item.sell strong { color:var(--red); }
+    .timeframe-readout-note { margin-top:8px;color:var(--text-muted);font-size:.65rem;line-height:1.4; }
     .trigger-banner {
       margin-top: 10px;
       padding: 8px 10px;
@@ -897,6 +908,17 @@
         </div>
         <div class="score-footnote">Persentase adalah pembagian skor indikator BUY vs SELL, bukan peluang profit atau jaminan harga.</div>
         <div class="trigger-banner"><span id="triggerStatusText">Pemicu: menunggu konfirmasi</span><strong id="triggerPriceText" style="color:var(--cyan);font-family:monospace;">--</strong></div>
+        <div class="timeframe-readout" aria-live="polite">
+          <div class="timeframe-readout-head">
+            <span class="timeframe-readout-title">PEMBACAAN BUY / SELL TIMEFRAME AKTIF</span>
+            <span class="timeframe-readout-current" id="timeframeReadoutLabel">M1</span>
+          </div>
+          <div class="timeframe-readout-grid">
+            <div class="timeframe-readout-item buy"><span>DUKUNGAN BUY</span><strong id="timeframeBuyReadout">--%</strong></div>
+            <div class="timeframe-readout-item sell"><span>DUKUNGAN SELL</span><strong id="timeframeSellReadout">--%</strong></div>
+          </div>
+          <div class="timeframe-readout-note" id="timeframeSignalReadout">Menunggu data indikator pada timeframe grafik yang dipilih.</div>
+        </div>
       </div>
 
       <div class="card">
@@ -1446,6 +1468,10 @@
       document.getElementById('confidenceText').textContent = '--%';
       document.getElementById('buyScoreText').textContent = '--%';
       document.getElementById('sellScoreText').textContent = '--%';
+      document.getElementById('timeframeReadoutLabel').textContent = ({'1m':'M1','5m':'M5','15m':'M15','1h':'H1','4h':'H4','1d':'D1'}[intervalSelect.value] || intervalSelect.value.toUpperCase());
+      document.getElementById('timeframeBuyReadout').textContent = '--%';
+      document.getElementById('timeframeSellReadout').textContent = '--%';
+      document.getElementById('timeframeSignalReadout').textContent = 'Menunggu data candle dan indikator yang valid.';
       document.getElementById('buyScoreBar').style.width = '0%';
       document.getElementById('sellScoreBar').style.width = '0%';
       document.getElementById('signalMeaning').textContent = 'Menunggu data candle yang valid.';
@@ -1592,6 +1618,10 @@
         document.getElementById('confidenceText').textContent = '--%';
         document.getElementById('buyScoreText').textContent = '--%';
         document.getElementById('sellScoreText').textContent = '--%';
+      document.getElementById('timeframeReadoutLabel').textContent = ({'1m':'M1','5m':'M5','15m':'M15','1h':'H1','4h':'H4','1d':'D1'}[intervalSelect.value] || intervalSelect.value.toUpperCase());
+      document.getElementById('timeframeBuyReadout').textContent = '--%';
+      document.getElementById('timeframeSellReadout').textContent = '--%';
+      document.getElementById('timeframeSignalReadout').textContent = 'Menunggu data candle dan indikator yang valid.';
         document.getElementById('buyScoreBar').style.width = '0%';
         document.getElementById('sellScoreBar').style.width = '0%';
         document.getElementById('signalMeaning').textContent = 'Data belum cukup untuk menghitung dukungan BUY/SELL.';
@@ -1723,6 +1753,10 @@
       document.getElementById('sellScoreText').textContent = `${sellShare}%`;
       document.getElementById('buyScoreBar').style.width = `${buyShare}%`;
       document.getElementById('sellScoreBar').style.width = `${sellShare}%`;
+      document.getElementById('timeframeReadoutLabel').textContent = ({'1m':'M1','5m':'M5','15m':'M15','1h':'H1','4h':'H4','1d':'D1'}[ctx.interval] || String(ctx.interval || intervalSelect.value).toUpperCase());
+      document.getElementById('timeframeBuyReadout').textContent = `${buyShare}%`;
+      document.getElementById('timeframeSellReadout').textContent = `${sellShare}%`;
+      document.getElementById('timeframeSignalReadout').textContent = isBuy ? 'BUY lebih dominan pada timeframe grafik aktif.' : isSell ? 'SELL lebih dominan pada timeframe grafik aktif.' : 'WAIT — skor belum menunjukkan arah yang cukup kuat.';
       document.getElementById('signalMeaning').textContent = isBuy ? 'Skor BUY lebih dominan; tunggu pemicu harga.' : isSell ? 'Skor SELL lebih dominan; tunggu pemicu harga.' : 'Skor belum cukup searah untuk sinyal aktif.';
       document.getElementById('triggerStatusText').textContent = isBuy ? 'Konfirmasi: harga bertahan di atas EMA20' : isSell ? 'Konfirmasi: harga bertahan di bawah EMA20' : 'WAIT — indikator belum cukup selaras';
       document.getElementById('triggerPriceText').textContent = formatPricePrefix(ctx.ema20, ctx.marketType);
