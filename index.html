@@ -1710,11 +1710,11 @@
       const sigEl = document.getElementById('signalText');
       sigEl.textContent = direction;
       sigEl.className = 'signal-direction ' + (isBuy ? 'bullish' : isSell ? 'bearish' : 'neutral');
-      document.getElementById('confidenceText').textContent = \`\${conf}%\`;
-      document.getElementById('buyScoreText').textContent = \`\${buyShare}%\`;
-      document.getElementById('sellScoreText').textContent = \`\${sellShare}%\`;
-      document.getElementById('buyScoreBar').style.width = \`\${buyShare}%\`;
-      document.getElementById('sellScoreBar').style.width = \`\${sellShare}%\`;
+      document.getElementById('confidenceText').textContent = `${conf}%`;
+      document.getElementById('buyScoreText').textContent = `${buyShare}%`;
+      document.getElementById('sellScoreText').textContent = `${sellShare}%`;
+      document.getElementById('buyScoreBar').style.width = `${buyShare}%`;
+      document.getElementById('sellScoreBar').style.width = `${sellShare}%`;
       document.getElementById('signalMeaning').textContent = isBuy ? 'Skor BUY lebih dominan; tunggu pemicu harga.' : isSell ? 'Skor SELL lebih dominan; tunggu pemicu harga.' : 'Skor belum cukup searah untuk sinyal aktif.';
       document.getElementById('triggerStatusText').textContent = isBuy ? 'Konfirmasi: harga bertahan di atas EMA20' : isSell ? 'Konfirmasi: harga bertahan di bawah EMA20' : 'WAIT — indikator belum cukup selaras';
       document.getElementById('triggerPriceText').textContent = formatPricePrefix(ctx.ema20, ctx.marketType);
@@ -1731,7 +1731,7 @@
       const adxReading = ctx.adx < 20 ? 'ADX di bawah 20: kekuatan tren relatif lemah.' : ctx.plusDI > ctx.minusDI ? 'DI+ lebih dominan.' : 'DI− lebih dominan.';
       const directionReading = isBuy ? 'Kecenderungan BUY; tunggu candle konfirmasi dan waspadai pembalikan.' : isSell ? 'Kecenderungan SELL; tunggu candle konfirmasi dan waspadai pantulan.' : 'WAIT: arah belum cukup kuat atau indikator masih bercampur.';
       document.getElementById('aiReasoningText').innerHTML =
-        \`<strong>\${ctx.symbol} · \${ctx.interval.toUpperCase()}</strong><br>Harga terakhir: <strong>\${formatPricePrefix(ctx.currentPrice, ctx.marketType)}</strong><br><br><strong>Pembacaan indikator</strong><br>• \${emaReading} (\${ema200Note})<br>• \${rsiReading} RSI \${ctx.rsi.toFixed(1)}<br>• \${macdReading}<br>• AO \${Number.isFinite(ctx.ao?.value) ? (ctx.ao.value > 0 ? 'positif' : 'negatif') : 'belum tersedia'}; ADX \${ctx.adx.toFixed(1)}. \${adxReading}<br><br><strong>Dukungan teknikal</strong><br>BUY \${buyShare}% · SELL \${sellShare}%<br>Skor mentah: BUY \${bullScore.toFixed(1)} vs SELL \${bearScore.toFixed(1)}.<br><br><strong>Kesimpulan</strong><br>\${directionReading}<br><small style="color:var(--text-muted)">Analisis berbasis aturan indikator dari candle yang diterima. Persentase bukan peluang profit, bukan prediksi terkalibrasi, dan bukan jaminan hasil.</small>\`;
+        `<strong>${ctx.symbol} · ${ctx.interval.toUpperCase()}</strong><br>Harga terakhir: <strong>${formatPricePrefix(ctx.currentPrice, ctx.marketType)}</strong><br><br><strong>Pembacaan indikator</strong><br>• ${emaReading} (${ema200Note})<br>• ${rsiReading} RSI ${ctx.rsi.toFixed(1)}<br>• ${macdReading}<br>• AO ${Number.isFinite(ctx.ao?.value) ? (ctx.ao.value > 0 ? 'positif' : 'negatif') : 'belum tersedia'}; ADX ${ctx.adx.toFixed(1)}. ${adxReading}<br><br><strong>Dukungan teknikal</strong><br>BUY ${buyShare}% · SELL ${sellShare}%<br>Skor mentah: BUY ${bullScore.toFixed(1)} vs SELL ${bearScore.toFixed(1)}.<br><br><strong>Kesimpulan</strong><br>${directionReading}<br><small style="color:var(--text-muted)">Analisis berbasis aturan indikator dari candle yang diterima. Persentase bukan peluang profit, bukan prediksi terkalibrasi, dan bukan jaminan hasil.</small>`;
 
     }
 
