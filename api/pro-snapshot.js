@@ -31,8 +31,9 @@ function resolveProviderSymbol(market, raw) {
 }
 
 function normalizeProviderCandles(values, intervalSeconds, nowSeconds) {
-  if (!Array.isArray(values)) return [];
-  return values.map((item) => {
+  if (!Array.isArray(values)) return { candles: [], rejected: [] };
+  const rejected = [];
+  const candles = values.map((item, index) => {
     const parsed = Date.parse(item.datetime || "");
     const time = Number.isFinite(parsed) ? Math.floor(parsed / 1000) : NaN;
     const open = Number(item.open), high = Number(item.high);
@@ -41,7 +42,10 @@ function normalizeProviderCandles(values, intervalSeconds, nowSeconds) {
     if (!Number.isInteger(time) || time <= 0 ||
         ![open, high, low, close, volume].every(Number.isFinite) ||
         open <= 0 || high <= 0 || low <= 0 || close <= 0 || volume < 0 ||
-        high < Math.max(open, close) || low > Math.min(open, close) || high < low) return null;
+        high < Math.max(open, close) || low > Math.min(open, close) || high < low) {
+      rejected.push({ index, reason: "PROVIDER_CANDLE_SCHEMA_OR_OHLC_INVALID" });
+      return null;
+    }
     const isClosed = time + intervalSeconds <= nowSeconds;
     return {
       time, open, high, low, close, volume,
@@ -49,6 +53,7 @@ function normalizeProviderCandles(values, intervalSeconds, nowSeconds) {
       providerTimestamp: null
     };
   }).filter(Boolean).sort((a, b) => a.time - b.time).slice(-600);
+  return { candles, rejected };
 }
 
 module.exports = async function handler(req, res) {
@@ -92,7 +97,8 @@ module.exports = async function handler(req, res) {
     }
 
     const now = Date.now();
-    const candles = normalizeProviderCandles(payload.values, interval.seconds, Math.floor(now / 1000));
+    const normalized = normalizeProviderCandles(payload.values, interval.seconds, Math.floor(now / 1000));
+    const candles = normalized.candles;
     if (!candles.length) return res.status(502).json({ error: "Tidak ada candle OHLC valid dari provider.", provider: "Twelve Data" });
 
     const snapshot = proEngine.buildSnapshot({
@@ -103,6 +109,12 @@ module.exports = async function handler(req, res) {
       ingestedAt: now,
       streamVerified: false
     });
+    if (normalized.rejected.length) {
+      snapshot.rejected.push(...normalized.rejected);
+      snapshot.rejectedCount += normalized.rejected.length;
+      snapshot.status = "PARTIAL";
+      snapshot.dataQualityScore = Math.max(0, snapshot.dataQualityScore - Math.min(0.25, normalized.rejected.length / Math.max(1, payload.values.length) * 0.25));
+    }
     snapshot.sourceType = "REST time_series";
     snapshot.streamVerified = false;
     snapshot.dataDelay = "Tidak diklaim real-time; mengikuti paket dan timestamp provider.";
