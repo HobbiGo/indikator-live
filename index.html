@@ -178,6 +178,18 @@
       color: var(--text-muted);
     }
 
+    /* Keep market-session context; hide provider diagnostics from the user-facing terminal. */
+    .status-bar > div:first-child,
+    .sidebar > .card.provider-diagnostics,
+    #dataQualityBadge,
+    #dataQualityDetails,
+    #streamProbeBadge,
+    #streamProbeDetails,
+    .provider-diagnostics,
+    #connInfo {
+      display: none !important;
+    }
+
     .badge {
       padding: 3px 9px;
       border-radius: 999px;
@@ -662,6 +674,228 @@
       text-align: center;
       padding: 10px 18px 18px;
     }
+  
+    /* Premium terminal skin: presentation-only overrides; preserve all data and chart logic. */
+    :root {
+      --bg-main: #07090f;
+      --bg-card: #10141e;
+      --bg-card-2: #171e2b;
+      --border: rgba(194, 160, 92, 0.20);
+      --cyan: #d7b56d;
+      --teal: #7dd3c7;
+      --green: #45c49a;
+      --red: #ef7180;
+      --amber: #e5bd73;
+      --purple: #b7a2e8;
+      --text-main: #f4f1e9;
+      --text-muted: #9ba5b4;
+    }
+    body {
+      background:
+        radial-gradient(ellipse at 14% -12%, rgba(184,145,76,.13), transparent 34%),
+        radial-gradient(ellipse at 92% 4%, rgba(73,111,150,.13), transparent 31%),
+        var(--bg-main);
+    }
+    header {
+      background: rgba(8, 11, 18, .94);
+      border-bottom: 1px solid rgba(215,181,109,.25);
+      padding: 15px clamp(14px, 2.2vw, 30px);
+      box-shadow: 0 12px 34px rgba(0,0,0,.24);
+    }
+    .brand { gap: 12px; letter-spacing: 1.1px; font-size: 1.02rem; }
+    .brand-dot {
+      width: 12px; height: 12px;
+      background: linear-gradient(135deg, #f0d69a, #a77a37);
+      box-shadow: 0 0 18px rgba(215,181,109,.55);
+    }
+    .brand-subtitle {
+      display: inline-block; margin-left: 8px; color: #d7b56d;
+      font-size: .64rem; letter-spacing: 1.7px; vertical-align: 2px;
+    }
+    .controls { gap: 9px; }
+    .search-group, select, button, input[type="number"], input[type="password"], input[type="text"] {
+      border-color: rgba(190,200,215,.15);
+      background-color: #151c29;
+    }
+    .search-group:focus-within, select:focus, input:focus {
+      border-color: rgba(215,181,109,.72);
+      box-shadow: 0 0 0 3px rgba(215,181,109,.10);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #f0d69a, #b98a43);
+      color: #17130c;
+      box-shadow: 0 5px 18px rgba(185,138,67,.22);
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .dyor-banner {
+      margin: 14px clamp(14px, 2.2vw, 30px) 0;
+      text-align: left;
+      background: linear-gradient(100deg, rgba(215,181,109,.13), rgba(87,119,154,.10));
+      border: 1px solid rgba(215,181,109,.24);
+      color: #e8d6ae;
+      letter-spacing: .8px;
+      font-size: .76rem;
+      border-radius: 12px;
+    }
+    .status-bar {
+      background: rgba(16,20,30,.78);
+      border-color: rgba(190,200,215,.10);
+      padding: 9px clamp(14px, 2.2vw, 30px);
+    }
+    .main-grid {
+      gap: 18px;
+      padding: 18px clamp(14px, 2.2vw, 30px);
+      grid-template-columns: minmax(0,1fr) minmax(330px, 390px);
+      max-width: 1900px; width: 100%; margin: 0 auto;
+    }
+    .left-col, .sidebar { gap: 18px; }
+    .card {
+      background: linear-gradient(145deg, rgba(19,25,37,.98), rgba(13,17,26,.98));
+      border: 1px solid rgba(190,200,215,.12);
+      border-radius: 16px;
+      padding: clamp(13px, 1.3vw, 20px);
+      box-shadow: 0 14px 38px rgba(0,0,0,.25), inset 0 1px rgba(255,255,255,.025);
+    }
+    .card:hover { border-color: rgba(215,181,109,.24); }
+    .chart-header { margin-bottom: 14px; }
+    .pair-title { font-size: clamp(1rem,1.25vw,1.25rem); gap: 10px; }
+    .price-tag { color: #e3c27e; font-size: clamp(1.18rem,1.6vw,1.5rem); }
+    .market-tag {
+      background: rgba(215,181,109,.10);
+      border-color: rgba(215,181,109,.28);
+      color: #e2c27f;
+      letter-spacing: .7px;
+    }
+    .indicator-toolbar, .candle-live-strip {
+      background: rgba(23,30,43,.72);
+      border-color: rgba(190,200,215,.10);
+      border-radius: 12px;
+    }
+    .ind-toggle-btn { background: #111824; border-color: rgba(190,200,215,.14); }
+    .ind-toggle-btn.active {
+      background: rgba(215,181,109,.12);
+      border-color: rgba(215,181,109,.42);
+      color: #f4e4bf;
+    }
+    #chart-container, #macd-container {
+      border-color: rgba(190,200,215,.13);
+      border-radius: 12px;
+      background: #0b1019;
+    }
+    #chart-container { height: min(48vh, 470px); min-height: 330px; }
+    .countdown-pill {
+      background: rgba(215,181,109,.12);
+      color: #e8c982;
+      border-color: rgba(215,181,109,.35);
+    }
+    .section-title {
+      color: #ead9b7;
+      letter-spacing: .55px;
+      font-size: .82rem;
+    }
+    .signal-box, .trigger-banner, .trade-item, .target-row, .ind-row,
+    .pressure-box, .news-item, .ai-reasoning {
+      border-color: rgba(190,200,215,.12);
+      border-radius: 12px;
+    }
+    .signal-box, .trade-item, .target-row, .ind-row, .news-item, .ai-reasoning {
+      background: rgba(23,30,43,.68);
+    }
+    .confidence-val { color: #e5c47f; }
+    .disclaimer { color: #7e8999; padding-bottom: 22px; }
+    @media (max-width: 1024px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .sidebar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 640px) {
+      header { align-items: flex-start; }
+      .brand { width: 100%; }
+      .brand-subtitle { font-size: .56rem; }
+      .controls { width: 100%; }
+      .search-group { width: 100%; }
+      .search-group input { min-width: 0; flex: 1; width: 100%; }
+      .controls select, .controls button { flex: 1 1 auto; min-width: 0; }
+      .sidebar { display: flex; }
+      .main-grid { padding-top: 12px; gap: 12px; }
+      .card { padding: 12px; }
+      #chart-container { height: 340px; min-height: 300px; }
+      .chart-header > span:last-child { display: none; }
+      .dyor-banner { margin-top: 10px; }
+    }
+
+  
+    /* Three-panel terminal layout and watchlist; UI-only, no synthetic market data. */
+    .main-grid {
+      grid-template-columns: 236px minmax(420px, 1fr) minmax(320px, 360px);
+      align-items: start;
+    }
+    .watchlist-card { position: sticky; top: 88px; gap: 10px; }
+    .watchlist-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .watchlist-caption { color:var(--text-muted); font-size:.68rem; line-height:1.45; }
+    .watchlist-items { display:flex; flex-direction:column; gap:7px; }
+    .watchlist-row {
+      width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto;
+      align-items:center; gap:8px; text-align:left; padding:10px;
+      border:1px solid rgba(190,200,215,.11); border-radius:11px;
+      background:rgba(23,30,43,.56); color:var(--text-main); cursor:pointer;
+    }
+    .watchlist-row:hover, .watchlist-row.active {
+      border-color:rgba(215,181,109,.56);
+      background:linear-gradient(110deg,rgba(215,181,109,.13),rgba(23,30,43,.76));
+    }
+    .watchlist-symbol { display:block; font-size:.82rem; font-weight:800; letter-spacing:.2px; }
+    .watchlist-name { display:block; color:var(--text-muted); font-size:.66rem; margin-top:3px; }
+    .watchlist-price { font:700 .75rem ui-monospace,monospace; text-align:right; }
+    .watchlist-change { display:block; color:var(--text-muted); font: .64rem ui-monospace,monospace; margin-top:3px; }
+    .market-pulse {
+      border:1px solid rgba(215,181,109,.22); border-radius:12px;
+      padding:12px; background:linear-gradient(145deg,rgba(215,181,109,.09),rgba(23,30,43,.55));
+    }
+    .market-pulse-label { color:var(--text-muted); font-size:.67rem; text-transform:uppercase; letter-spacing:.6px; }
+    .market-pulse-value { font:800 1.15rem ui-monospace,monospace; margin-top:6px; color:#e3c27e; }
+    .market-pulse-meta { color:var(--text-muted); font-size:.66rem; margin-top:5px; line-height:1.4; }
+    .performance-grid {
+      max-width:1900px; width:calc(100% - clamp(28px,4.4vw,60px));
+      margin:0 auto 18px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px;
+    }
+    .performance-card {
+      padding:16px 18px; border:1px solid rgba(190,200,215,.12); border-radius:15px;
+      background:linear-gradient(145deg,rgba(19,25,37,.98),rgba(13,17,26,.98));
+      box-shadow:0 12px 30px rgba(0,0,0,.18);
+    }
+    .performance-label { color:var(--text-muted); font-size:.7rem; text-transform:uppercase; letter-spacing:.8px; }
+    .performance-value { font:800 1.5rem ui-monospace,monospace; color:#e3c27e; margin-top:8px; }
+    .performance-note { color:var(--text-muted); font-size:.66rem; margin-top:5px; }
+    @media (max-width: 1180px) {
+      .main-grid { grid-template-columns:1fr; }
+      .watchlist-card { position:static; }
+      .watchlist-items { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
+    @media (max-width: 640px) {
+      .watchlist-items { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .watchlist-row { padding:9px 8px; }
+      .performance-grid { grid-template-columns:1fr; gap:9px; }
+      .performance-card { padding:13px 15px; }
+    }
+
+  
+    /* User-facing terminal: keep diagnostics running internally, hide implementation telemetry. */
+    #lastUpdated,
+    #lastTick,
+    #latency,
+    #tickCount,
+    #tickRateBadge,
+    #dataQualityBadge,
+    #dataQualityDetails,
+    #streamProbeBadge,
+    #streamProbeDetails,
+    #candlePhaseText,
+    .provider-diagnostics,
+    .sidebar > .card:has(#log),
+    .candle-live-strip > div:first-child {
+      display: none !important;
+    }
+
   </style>
 </head>
 <body>
@@ -669,7 +903,7 @@
   <header>
     <div class="brand">
       <div class="brand-dot"></div>
-      <span>AI TRADING ANALYZER <span style="color:var(--cyan);font-size:0.8rem;">PRO TERMINAL • MULTI-MARKET DATA</span></span>
+      <span>TRADING ANALYZER <span class="brand-subtitle">MARKET INTELLIGENCE</span></span>
     </div>
 
     <div class="controls">
@@ -684,29 +918,19 @@
         </select>
       </div>
 
-      <select id="symbolSelect">
-        <optgroup label="Metals (Gold & Silver)">
-          <option value="METAL:XAU" selected>GOLD / XAU/USD (Spot Metal)</option>
-          <option value="METAL:XAG">SILVER / XAG/USD (Spot Metal)</option>
+      <select id="symbolSelect" aria-label="Pilih instrumen">
+        <optgroup label="Metals">
+          <option value="METAL:XAU" selected>GOLD / XAU/USD</option>
+          <option value="METAL:XAG">SILVER / XAG/USD</option>
         </optgroup>
-        <optgroup label="Crypto (Multi-Feed 1s)">
+        <optgroup label="Crypto">
           <option value="CRYPTO:BTCUSDT">BTC / USDT</option>
           <option value="CRYPTO:ETHUSDT">ETH / USDT</option>
           <option value="CRYPTO:SOLUSDT">SOL / USDT</option>
           <option value="CRYPTO:BNBUSDT">BNB / USDT</option>
         </optgroup>
-        <optgroup label="US Stocks & ETF">
-          <option value="US:SPY">SPY</option>
-          <option value="US:NVDA">NVDA</option>
-          <option value="US:AAPL">AAPL</option>
-          <option value="US:TSLA">TSLA</option>
-        </optgroup>
-        <optgroup label="IDX Saham Indonesia">
-          <option value="IDX:BBCA">BBCA</option>
-          <option value="IDX:BBRI">BBRI</option>
-          <option value="IDX:BMRI">BMRI</option>
-          <option value="IDX:^JKSE">IHSG (^JKSE)</option>
-        </optgroup>
+        <optgroup label="US Common Stocks (loading...)"></optgroup>
+        <optgroup label="IDX Common Stocks (loading...)"></optgroup>
       </select>
 
       <select id="intervalSelect">
@@ -728,14 +952,20 @@
   </header>
 
   <div class="dyor-banner">
-    DATA PASAR ASLI • Finnhub + Twelve Data melalui server • Pembaruan mengikuti timestamp dan paket provider • Tanpa candle simulasi.
+    DATA PASAR ASLI • Tanpa candle simulasi.
   </div>
 
   <div class="status-bar">
     <div>
-      <span class="badge badge-live" id="feedBadge">● DATA PROVIDER</span>
-      <span id="lastUpdated" style="margin-left: 8px;">Siap menerima tick server...</span>
-      <span style="margin-left: 10px;">Latency: <b id="latency">—</b> • Tick: <b id="tickCount">0</b> • Server TS: <span id="lastTick">—</span></span>
+      <span class="badge badge-live" id="feedBadge">● DATA PASAR</span>
+      <span id="lastUpdated" style="margin-left: 8px;">Menunggu pemeriksaan data...</span>
+      <span style="margin-left: 10px;">Pembaruan: <b id="lastTick">—</b></span>
+      <div style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;">
+        <span class="badge badge-market" id="dataQualityBadge">KUALITAS DATA: DIPERIKSA</span>
+        <span id="dataQualityDetails" style="font-size:0.72rem;color:var(--text-muted);">Kualitas dan kesegaran data belum diverifikasi.</span>
+        <span class="badge badge-market" id="streamProbeBadge" hidden></span>
+        <span id="streamProbeDetails" hidden></span>
+      </div>
     </div>
     <div>
       <span class="badge badge-market" id="marketSessionBadge">MARKET: Mengecek...</span>
@@ -744,6 +974,43 @@
   </div>
 
   <div class="main-grid">
+
+    <aside class="card watchlist-card" aria-label="Market watchlist">
+      <div class="watchlist-heading">
+        <div class="section-title" style="margin:0;">MARKET WATCHLIST</div>
+        <span class="badge badge-market">MARKETS</span>
+      </div>
+      <div class="watchlist-caption">Pilih instrumen untuk memuat chart dan analisis dari sumber data yang tersedia.</div>
+      <div class="watchlist-items" id="watchlistItems">
+        <button type="button" class="watchlist-row active" data-market="METAL" data-symbol="XAU" data-watch-key="METAL:XAU">
+          <span><span class="watchlist-symbol">XAU / USD</span><span class="watchlist-name">Gold · Metals</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Aktif</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="METAL" data-symbol="XAG" data-watch-key="METAL:XAG">
+          <span><span class="watchlist-symbol">XAG / USD</span><span class="watchlist-name">Silver · Metals</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="CRYPTO" data-symbol="BTCUSDT" data-watch-key="CRYPTO:BTCUSDT">
+          <span><span class="watchlist-symbol">BTC / USDT</span><span class="watchlist-name">Bitcoin · Crypto</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="CRYPTO" data-symbol="ETHUSDT" data-watch-key="CRYPTO:ETHUSDT">
+          <span><span class="watchlist-symbol">ETH / USDT</span><span class="watchlist-name">Ethereum · Crypto</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="US" data-symbol="MCD" data-watch-key="US:MCD">
+          <span><span class="watchlist-symbol">MCD</span><span class="watchlist-name">McDonald's · US Equity</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="US" data-symbol="QQQ" data-watch-key="US:QQQ">
+          <span><span class="watchlist-symbol">NASDAQ 100</span><span class="watchlist-name">QQQ ETF · US-listed proxy</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="IDX" data-symbol="JKSE" data-watch-key="IDX:JKSE">
+          <span><span class="watchlist-symbol">IHSG</span><span class="watchlist-name">Jakarta Composite · IDX</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+      </div>
+      <div class="market-pulse">
+        <div class="market-pulse-label">Instrumen aktif</div>
+        <div class="market-pulse-value" id="marketPulseValue">—</div>
+        <div class="market-pulse-meta" id="marketPulseMeta">Menunggu quote/candle valid. Tidak ada harga perkiraan.</div>
+      </div>
+    </aside>
+
     <div class="left-col">
       <div class="card">
         <div class="chart-header">
@@ -808,14 +1075,14 @@
 
         <div class="pressure-box">
           <div class="pressure-labels">
-            <span style="color:var(--green);" id="buyPressureLabel">BUY PRESSURE: 50%</span>
-            <span style="color:var(--red);" id="sellPressureLabel">SELL PRESSURE: 50%</span>
+            <span style="color:var(--green);" id="buyPressureLabel">BUY BIAS EST.: —</span>
+            <span style="color:var(--red);" id="sellPressureLabel">SELL BIAS EST.: —</span>
           </div>
           <div class="pressure-bar">
-            <div class="pressure-buy-fill" id="buyPressureBar" style="width:50%;"></div>
+            <div class="pressure-buy-fill" id="buyPressureBar" style="width:0%;"></div>
           </div>
           <div class="pressure-note">
-            Estimasi tekanan beli/jual dari struktur candle & momentum (bukan antrian orderbook lantai bursa).
+            Estimasi bias dari OHLC candle, RSI, dan MACD. Bukan data order book, volume transaksi pembeli/penjual, atau order flow bursa.
           </div>
         </div>
       </div>
@@ -832,11 +1099,9 @@
     </div>
 
     <div class="sidebar">
-      <div class="card">
-        <div class="section-title">🌐 Koneksi Data Provider</div>
-        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Finnhub menyediakan quote pada simbol yang didukung. Twelve Data menyediakan histori OHLC. API key tersimpan aman di server Vercel, bukan di browser.</div>
-        <div class="news-item" style="margin-top:10px;">Tidak ada candle buatan. Jika sumber gagal, terminal menunggu data asli.</div>
-
+      <div class="card provider-diagnostics" aria-hidden="true" hidden>
+        <div class="section-title">Koneksi Data Provider</div>
+        <div id="connInfo"></div>
       </div>
 
       <div class="card">
@@ -847,8 +1112,8 @@
             <div class="signal-direction neutral" id="signalText">MENGANALISIS...</div>
           </div>
           <div>
-            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:2px;text-align:right;">CONFLUENCE</div>
-            <div class="confidence-val" id="confidenceText">--%</div>
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:2px;text-align:right;">CONFLUENCE SCORE (0–100)</div>
+            <div class="confidence-val" id="confidenceText">—/100</div><div style="font-size:0.65rem;color:var(--text-muted);text-align:right;">Skor keselarasan, bukan probabilitas profit</div>
           </div>
         </div>
         <div class="trigger-banner">
@@ -903,12 +1168,114 @@
     </div>
   </div>
 
+
+  <section class="performance-grid" aria-label="Backtest performance metrics">
+    <article class="performance-card">
+      <div class="performance-label">Win Rate</div>
+      <div class="performance-value" id="winRateMetric">N/A</div>
+      <div class="performance-note">Menunggu hasil backtest tervalidasi</div>
+    </article>
+    <article class="performance-card">
+      <div class="performance-label">Profit Factor</div>
+      <div class="performance-value" id="profitFactorMetric">N/A</div>
+      <div class="performance-note">Belum ada jurnal trade/backtest yang terhubung</div>
+    </article>
+    <article class="performance-card">
+      <div class="performance-label">Sharpe Ratio</div>
+      <div class="performance-value" id="sharpeMetric">N/A</div>
+      <div class="performance-note">Tidak dihitung dari sinyal atau candle saja</div>
+    </article>
+  </section>
+
   <div class="disclaimer">
     INDIKATOR BERFUNGSI MEMBANTU + DO YOUR RESEARCH ON YOUR SELF. Selalu kelola risiko dan gunakan Stop Loss.
   </div>
 
   <script>
-    const IDX_TICKERS = ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'GOTO', 'UNVR', 'ADRO', 'PTBA', 'INDF', 'JKSE', '^JKSE'];
+
+    const watchlistRoot = document.getElementById('watchlistItems');
+    const marketPulseValue = document.getElementById('marketPulseValue');
+    const marketPulseMeta = document.getElementById('marketPulseMeta');
+
+    function setActiveWatchlist(market, symbol) {
+      if (!watchlistRoot) return;
+      const key = market + ':' + symbol;
+      watchlistRoot.querySelectorAll('.watchlist-row').forEach(row => {
+        const active = row.dataset.watchKey === key;
+        row.classList.toggle('active', active);
+        const change = row.querySelector('[data-watch-change]');
+        if (active && change && change.textContent === 'Belum dimuat') change.textContent = 'Instrumen aktif';
+      });
+    }
+
+    function syncActiveWatchlistQuote() {
+      if (!watchlistRoot || !livePriceEl) return;
+      const key = currentMarketType + ':' + currentSymbol;
+      const row = watchlistRoot.querySelector('[data-watch-key="' + key + '"]');
+      const value = livePriceEl.textContent || '—';
+      const changeText = document.getElementById('change')?.textContent || '—';
+      if (row) {
+        const price = row.querySelector('[data-watch-price]');
+        const change = row.querySelector('[data-watch-change]');
+        if (price) price.textContent = value;
+        if (change) change.textContent = changeText === '—' ? 'Quote tersedia' : changeText;
+      }
+      if (marketPulseValue) marketPulseValue.textContent = value;
+      if (marketPulseMeta) marketPulseMeta.textContent = document.getElementById('lastUpdated')?.textContent || 'Menunggu data valid.';
+    }
+
+    if (watchlistRoot) {
+      watchlistRoot.addEventListener('click', event => {
+        const row = event.target.closest('.watchlist-row');
+        if (!row) return;
+        const market = row.dataset.market;
+        const symbol = row.dataset.symbol;
+        if (!market || !symbol) return;
+        searchMarketType.value = market;
+        customSearchInput.value = symbol;
+        setActiveWatchlist(market, symbol);
+        runFullAnalysis(true);
+      });
+    }
+
+    const IDX_TICKERS = ['JKSE', '^JKSE'];
+    let marketSymbolDirectory = { US: [], IDX: [] };
+    let marketSymbolDirectoryLoaded = false;
+
+    async function loadMarketSymbolDirectory() {
+      const groups = { US: 'US Common Stocks', IDX: 'IDX Common Stocks' };
+      for (const market of ['US', 'IDX']) {
+        try {
+          const response = await fetch('/api/market-symbols?market=' + market, { cache: 'no-store' });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !Array.isArray(payload.data)) throw new Error(payload.error || 'Symbol directory unavailable');
+          marketSymbolDirectory[market] = payload.data;
+          const group = Array.from(symbolSelect.querySelectorAll('optgroup')).find(el => el.label.startsWith(groups[market]));
+          if (!group) continue;
+          group.replaceChildren();
+          group.label = groups[market] + ' (' + payload.data.length + ')';
+          for (const item of payload.data) {
+            const option = new Option(item.symbol + ' — ' + item.name, market + ':' + item.symbol);
+            group.appendChild(option);
+          }
+        } catch (error) {
+          const group = Array.from(symbolSelect.querySelectorAll('optgroup')).find(el => el.label.startsWith(groups[market]));
+          if (group) group.label = groups[market] + ' (directory unavailable)';
+          logFeed(market + ' symbol directory gagal dimuat: ' + (error.message || 'provider unavailable'));
+        }
+      }
+      marketSymbolDirectoryLoaded = true;
+    }
+
+    function findDirectoryInstrument(query, market) {
+      const q = String(query || '').trim().toUpperCase();
+      if (!q || !['US', 'IDX'].includes(market)) return null;
+      const list = marketSymbolDirectory[market] || [];
+      return list.find(item => item.symbol.toUpperCase() === q) ||
+        list.find(item => item.name.toUpperCase() === q) ||
+        list.find(item => item.symbol.toUpperCase().startsWith(q)) ||
+        list.find(item => item.name.toUpperCase().includes(q)) || null;
+    }
 
     const INDICATOR_REFRESH_MS = 1000;
 
@@ -941,6 +1308,8 @@
     };
 
     let finnhubWs = null;
+    let finnhubEventSource = null;
+    let streamProbeTickCount = 0;
     let exchangeWs = null;
     let exchangeWsReconnectTimer = null;
     let activeExchangeStream = '';
@@ -976,6 +1345,13 @@
     const resetIntervalSecBtn = document.getElementById('resetIntervalSecBtn');
     const livePriceEl = document.getElementById('livePrice');
     const tickRateBadgeEl = document.getElementById('tickRateBadge');
+
+    if (livePriceEl && typeof MutationObserver !== 'undefined') {
+      const quoteObserver = new MutationObserver(syncActiveWatchlistQuote);
+      quoteObserver.observe(livePriceEl, {childList:true, characterData:true, subtree:true});
+      const changeNode = document.getElementById('change');
+      if (changeNode) quoteObserver.observe(changeNode, {childList:true, characterData:true, subtree:true});
+    }
 
     function logFeed(msg) {
       const el = document.getElementById('log');
@@ -1014,6 +1390,45 @@
       });
     }
 
+    function renderDataQuality(quality, fallbackMessage = '') {
+      const badge = document.getElementById('dataQualityBadge');
+      const details = document.getElementById('dataQualityDetails');
+      if (!badge || !details) return;
+      if (!quality) {
+        badge.textContent = 'DATA QUALITY: BELUM TERVERIFIKASI';
+        badge.className = 'badge badge-market';
+        details.textContent = fallbackMessage || 'Belum ada metadata kualitas data dari provider.';
+        return;
+      }
+      const degraded = quality.integrityStatus === 'DEGRADED';
+      badge.textContent = degraded ? 'DATA QUALITY: DEGRADED' : 'DATA QUALITY: STRUCTURE CHECKED';
+      badge.className = degraded ? 'badge' : 'badge badge-market';
+      if (degraded) {
+        badge.style.background = 'rgba(244,63,94,0.14)';
+        badge.style.color = 'var(--red)';
+        badge.style.border = '1px solid rgba(244,63,94,0.35)';
+      } else {
+        badge.style.background = '';
+        badge.style.color = '';
+        badge.style.border = '';
+      }
+      const age = quality.latestCandleAgeSeconds != null && Number.isFinite(Number(quality.latestCandleAgeSeconds))
+        ? Math.round(Number(quality.latestCandleAgeSeconds)) + 's since candle open'
+        : 'candle age N/A';
+      const gaps = Number(quality.gapCount) || 0;
+      const invalid = Number(quality.invalidRows) || 0;
+      const duplicates = Number(quality.duplicateTimestamps) || 0;
+      const closedLag = quality.estimatedClosedCandleLagSeconds != null &&
+        Number.isFinite(Number(quality.estimatedClosedCandleLagSeconds))
+        ? Math.round(Number(quality.estimatedClosedCandleLagSeconds)) + 's'
+        : 'N/A';
+      const candlePhase = quality.latestCandleIsForming ? 'FORMING' : 'CLOSED';
+      details.textContent = age + ' • closed-candle lag: ' + closedLag + ' • ' + candlePhase +
+        ' • gaps: ' + gaps + ' • invalid: ' + invalid + ' • duplicates: ' + duplicates +
+        ' • REST snapshot; stream: ' + (quality.streamActive ? 'active' : 'inactive') +
+        ' • freshness: unverified';
+    }
+
     function formatCountdownDisplay(remainingSec, totalSec) {
       const safe = Math.max(0, Math.floor(remainingSec));
       const hrs = Math.floor(safe / 3600);
@@ -1042,23 +1457,29 @@
       if (!Array.isArray(list) || !list.length) return [];
       const mapByTime = new Map();
       for (const item of list) {
-        const t = Math.floor(Number(item.time));
+        if (!item || typeof item !== 'object') continue;
+        const rawTime = item.time ?? item.timestamp ?? item.datetime ?? item.date;
+        let t = typeof rawTime === 'number' ? rawTime : Number(rawTime);
+        if (!Number.isFinite(t) && typeof rawTime === 'string') t = Date.parse(rawTime) / 1000;
+        if (Number.isFinite(t) && t > 100000000000) t = t / 1000;
+        t = Math.floor(t);
         const o = Number(item.open);
         const h = Number(item.high);
         const l = Number(item.low);
         const c = Number(item.close);
         if (!Number.isFinite(t) || t <= 0) continue;
         if (![o, h, l, c].every(v => Number.isFinite(v) && v > 0)) continue;
+        if (h < Math.max(o, c, l) || l > Math.min(o, c, h)) continue;
         mapByTime.set(t, {
           time: t,
           open: o,
-          high: Math.max(o, h, l, c),
-          low: Math.min(o, h, l, c),
+          high: h,
+          low: l,
           close: c,
-          volume: Number.isFinite(Number(item.volume)) ? Number(item.volume) : 0
+          volume: Number.isFinite(Number(item.volume)) && Number(item.volume) > 0 ? Number(item.volume) : 0
         });
       }
-      return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-240);
+      return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-500);
     }
 
     const chartContainer = document.getElementById('chart-container');
@@ -1247,12 +1668,18 @@
       return { adx, plusDI: last.pdi, minusDI: last.mdi };
     }
 
-    function calculateVolumeRatio(candles, period = 20) {
-      if (!Array.isArray(candles) || candles.length < period + 1) return null;
-      const prev = candles.slice(-period - 1, -1);
-      if (prev.some(c => !Number.isFinite(c.volume) || c.volume <= 0) || !Number.isFinite(candles.at(-1).volume) || candles.at(-1).volume <= 0) return null;
-      const avg = prev.reduce((sum, c) => sum + c.volume, 0) / prev.length;
-      return avg > 0 ? candles.at(-1).volume / avg : null;
+    function calculateVolumeRatio(candles, period = 20, interval = "1m") {
+      if (!Array.isArray(candles) || !candles.length) return null;
+      const intervalSeconds = getIntervalSeconds(interval);
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      const closed = candles.filter(c => Number.isFinite(c.time) && c.time + intervalSeconds <= nowSeconds);
+      if (closed.length < period + 1) return null;
+      const sample = closed.slice(-(period + 1));
+      if (sample.some(c => !Number.isFinite(c.volume) || c.volume <= 0)) return null;
+      const current = sample.at(-1).volume;
+      const previous = sample.slice(0, -1);
+      const average = previous.reduce((sum, c) => sum + c.volume, 0) / previous.length;
+      return average > 0 ? current / average : null;
     }
 
     function buildSwingBuySellMarkers(candles, macdInfo, lookback = 4) {
@@ -1276,9 +1703,12 @@
     }
 
     function computeBuySellPressure(ctx) {
-      if (!ctx || !ctx.lastCandle) return { buyPct: 50, sellPct: 50, pill: '<span class="sig-pill sig-wait">BALANCED</span>' };
-      const c = ctx.lastCandle;
-      const rng = Math.max(1e-9, c.high - c.low);
+      const c = ctx && ctx.lastCandle;
+      const inputs = c ? [c.open, c.high, c.low, c.close, ctx.rsi, ctx.macd && ctx.macd.histogram] : [];
+      if (!c || !inputs.every(Number.isFinite) || c.high <= c.low) {
+        return { buyPct: null, sellPct: null, pill: '<span class="sig-pill sig-wait">DATA BELUM CUKUP</span>' };
+      }
+      const rng = c.high - c.low;
       const closePos = (c.close - c.low) / rng;
       const bodyRatio = (c.close - c.open) / rng;
       const rsiBias = (ctx.rsi - 50) / 50;
@@ -1288,42 +1718,45 @@
       const buyPct = Math.round(rawBuy * 100);
       const sellPct = 100 - buyPct;
       const pill = buyPct >= 56
-        ? '<span class="sig-pill sig-buy">BUY FLOW</span>'
+        ? '<span class="sig-pill sig-buy">BUY BIAS EST.</span>'
         : sellPct >= 56
-        ? '<span class="sig-pill sig-sell">SELL FLOW</span>'
-        : '<span class="sig-pill sig-wait">BALANCED</span>';
+        ? '<span class="sig-pill sig-sell">SELL BIAS EST.</span>'
+        : '<span class="sig-pill sig-wait">BALANCED EST.</span>';
       return { buyPct, sellPct, pill };
     }
 
     function updatePressureUI(ctx) {
       const p = computeBuySellPressure(ctx);
-      document.getElementById('buyPressureLabel').textContent = `BUY PRESSURE: ${p.buyPct}%`;
-      document.getElementById('sellPressureLabel').textContent = `SELL PRESSURE: ${p.sellPct}%`;
+      if (!Number.isFinite(p.buyPct) || !Number.isFinite(p.sellPct)) {
+        document.getElementById('buyPressureLabel').textContent = 'BUY BIAS EST.: —';
+        document.getElementById('sellPressureLabel').textContent = 'SELL BIAS EST.: —';
+        document.getElementById('buyPressureBar').style.width = '0%';
+        document.getElementById('pressureIndVal').innerHTML = p.pill;
+        return;
+      }
+      document.getElementById('buyPressureLabel').textContent = `BUY BIAS EST.: ${p.buyPct}%`;
+      document.getElementById('sellPressureLabel').textContent = `SELL BIAS EST.: ${p.sellPct}%`;
       document.getElementById('buyPressureBar').style.width = `${p.buyPct}%`;
       document.getElementById('pressureIndVal').innerHTML = `${p.buyPct}% / ${p.sellPct}% ${p.pill}`;
     }
 
     function computeNextCandleDirection(ctx) {
-      if (!ctx) return { label: 'NEXT: MENUNGGU DATA', cls: 'next-wait', pill: '<span class="sig-pill sig-wait">WAIT</span>', prob: 50 };
-      const c = ctx.lastCandle || { open: ctx.currentPrice, close: ctx.currentPrice, high: ctx.currentPrice, low: ctx.currentPrice };
-      const rng = Math.max(1e-9, c.high - c.low);
-      const closePos = (c.close - c.low) / rng;
+      const c = ctx && ctx.lastCandle;
+      const values = c ? [ctx.currentPrice, ctx.ema20, ctx.rsi, ctx.macd && ctx.macd.histogram, c.open, c.high, c.low, c.close] : [];
+      if (!c || !values.every(Number.isFinite) || c.high <= c.low) {
+        return { label: "NEXT: MENUNGGU DATA VALID", cls: "next-wait", pill: '<span class="sig-pill sig-wait">DATA BELUM CUKUP</span>', score: 0 };
+      }
+      const range = c.high - c.low;
+      const closePosition = (c.close - c.low) / range;
       let score = 0;
-      if (c.close > c.open) score += 1.5; else if (c.close < c.open) score -= 1.5;
-      if (closePos >= 0.65) score += 1; else if (closePos <= 0.35) score -= 1;
-      if (ctx.currentPrice > ctx.ema20) score += 1; else score -= 1;
-      if (ctx.macd.histogram > 0) score += 1; else score -= 1;
-      if (ctx.rsi > 75) score -= 1; else if (ctx.rsi < 25) score += 1;
-
-      if (score >= 2.0) {
-        const prob = Math.min(84, Math.round(58 + score * 4.5));
-        return { label: `NEXT: CENDERUNG NAIK (${prob}%)`, cls: 'next-up', pill: '<span class="sig-pill sig-buy">NEXT UP</span>', prob };
-      }
-      if (score <= -2.0) {
-        const prob = Math.min(84, Math.round(58 + Math.abs(score) * 4.5));
-        return { label: `NEXT: CENDERUNG TURUN (${prob}%)`, cls: 'next-down', pill: '<span class="sig-pill sig-sell">NEXT DOWN</span>', prob };
-      }
-      return { label: 'NEXT: POTENSI RETRACE / WAIT', cls: 'next-wait', pill: '<span class="sig-pill sig-wait">NEXT WAIT</span>', prob: 52 };
+      if (c.close > c.open) score += 1; else if (c.close < c.open) score -= 1;
+      if (closePosition >= 0.7) score += 1; else if (closePosition <= 0.3) score -= 1;
+      if (ctx.currentPrice > ctx.ema20) score += 1; else if (ctx.currentPrice < ctx.ema20) score -= 1;
+      if (ctx.macd.histogram > 0) score += 1; else if (ctx.macd.histogram < 0) score -= 1;
+      if (ctx.rsi >= 55 && ctx.rsi <= 70) score += 1; else if (ctx.rsi <= 45 && ctx.rsi >= 30) score -= 1;
+      if (score >= 3) return { label: "NEXT: UP BIAS (HEURISTIC)", cls: "next-up", pill: '<span class="sig-pill sig-buy">UP BIAS</span>', score };
+      if (score <= -3) return { label: "NEXT: DOWN BIAS (HEURISTIC)", cls: "next-down", pill: '<span class="sig-pill sig-sell">DOWN BIAS</span>', score };
+      return { label: "NEXT: WAIT • BUKTI BELUM KUAT", cls: "next-wait", pill: '<span class="sig-pill sig-wait">WAIT</span>', score };
     }
 
     function updateNextCandleUI(ctx) {
@@ -1331,7 +1764,7 @@
       const badge = document.getElementById('nextDirectionBadge');
       badge.textContent = n.label;
       badge.className = `next-pill ${n.cls}`;
-      document.getElementById('nextIndVal').innerHTML = `${n.prob}% ${n.pill}`;
+      document.getElementById('nextIndVal').innerHTML = `BIAS ${n.score > 0 ? "+" : ""}${n.score} ${n.pill}`;
     }
 
     function seedInitialCandles() {
@@ -1377,45 +1810,124 @@
       try{
         const params=new URLSearchParams({market:marketType,symbol,interval:intervalSelect.value});
         const response=await fetch('/api/market-history?'+params.toString(),{cache:'no-store'}),payload=await response.json().catch(()=>({}));
-        if(!response.ok)throw new Error(payload.error||('Twelve Data HTTP '+response.status));
+        if(!response.ok)throw new Error(payload.error||('HTTP '+response.status));
         if(seq!==requestSeq)return false;
-        if (payload.provider !== 'Twelve Data') throw new Error('Respons histori tidak terverifikasi sebagai Twelve Data.');
-        const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
-        if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
+        if (payload.provider !== 'Twelve Data') throw new Error('Respons histori data tidak terverifikasi.');
+        renderDataQuality(payload.dataQuality || null, 'Provider belum mengirim metadata kualitas candle.');
+        const rawCandles = Array.isArray(payload.candles) ? payload.candles
+          : Array.isArray(payload.values) ? payload.values
+          : Array.isArray(payload.data?.candles) ? payload.data.candles
+          : [];
+        const normalized = normalizeCandleSeries(rawCandles);
+        if(!normalized.length)throw new Error('Respons berhasil diterima, tetapi format/waktu/OHLC candle tidak valid.');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
         currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
-        let quotePrice=lastCandle.close,quoteTime=null,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
+        let quotePrice=lastCandle.close,quoteTime=null,quoteSource='harga penutupan pasar',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
         try{
           const qp=new URLSearchParams({market:marketType,symbol}),qr=await fetch('/api/market-quote?'+qp.toString(),{cache:'no-store'}),qd=await qr.json().catch(()=>({}));
           if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||null;quoteFetchedAt=qd.fetchedAt||null;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
           else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
-        }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
+        }catch(_){logFeed('Quote terpisah gagal; menggunakan harga penutupan candle terakhir.');}
         lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
         document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
-        document.getElementById('latency').textContent=quoteAvailable?quoteSource:'Close candle Twelve Data';
-        document.getElementById('latency').className=quoteAvailable?'ok':'warn';
+        document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
+        document.getElementById('latency').className='warn';
         document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
-        currentSourceLabel='TWELVE DATA OHLC + '+(quoteAvailable?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
+        currentSourceLabel='OHLC ASLI + '+(quoteAvailable?'QUOTE TERBARU':'HARGA PENUTUPAN');
         publicMarketPollMode=true;
-        document.getElementById('feedBadge').textContent=quoteAvailable?'● TWELVE DATA + '+quoteSource.toUpperCase():'● TWELVE DATA OHLC • CLOSE';
-        document.getElementById('connInfo').textContent=quoteAvailable?'Histori candle dan quote berasal dari Twelve Data. Timestamp server ditampilkan hanya jika provider mengirimkannya. Poll aplikasi setiap 30 detik; bukan streaming tick 1 detik.':'Histori dan harga close berasal dari Twelve Data. Quote terpisah tidak tersedia; tidak ada data simulasi.';
+        document.getElementById('feedBadge').textContent=quoteAvailable?'● DATA PASAR TERBARU':'● DATA OHLC ASLI';
+        document.getElementById('connInfo').textContent=quoteAvailable?'Data OHLC dan harga terbaru berhasil diterima. Pembaruan mengikuti ketersediaan sumber data.':'Data OHLC asli tersedia; quote terbaru terpisah belum tersedia. Tidak ada data simulasi.';
         renderHeavyIndicators(currentCandles,marketType,symbol,intervalSelect.value,currentSourceLabel);
-        if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed('Twelve Data '+payload.ticker+': '+currentCandles.length+' candle OHLC asli dimuat.');}
+        if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed(payload.ticker+': '+currentCandles.length+' candle OHLC asli berhasil dimuat.');}
         else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
         if(Number.isFinite(Number(quoteChange))){const el=document.getElementById('change');el.textContent=(Number(quoteChange)>=0?'▲ ':'▼ ')+Math.abs(Number(quoteChange)).toFixed(2)+(Number.isFinite(Number(quotePercent))?' ('+Number(quotePercent).toFixed(2)+'%)':'');el.className=Number(quoteChange)>=0?'ok':'bad';}
-        if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
+        if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),60000);
         return true;
-      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori Twelve Data gagal. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Twelve Data gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Refresh Twelve Data gagal; data terakhir ditandai stale dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';}}return false;}
+      }catch(error){if(seq===requestSeq){const reason=String(error&&error.message||'request gagal').slice(0,110);if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA • '+reason;document.getElementById('connInfo').textContent='Histori data pasar gagal dimuat. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Data pasar gagal untuk '+symbol+': '+reason);}else{document.getElementById('feedBadge').textContent='● DATA STALE • refresh gagal';logFeed('Pembaruan data gagal: '+reason+'; data terakhir tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
+    async function startFinnhubStreamProbe(marketType, symbol) {
+      const badge = document.getElementById('streamProbeBadge');
+      const details = document.getElementById('streamProbeDetails');
+      if (finnhubEventSource) { finnhubEventSource.close(); finnhubEventSource = null; }
+      streamProbeTickCount = 0;
+      if (marketType === 'IDX') {
+        badge.textContent = 'STREAM: TIDAK TERSEDIA';
+        details.textContent = 'IDX belum mendukung streaming pada pengujian ini.';
+        return;
+      }
+      const params = new URLSearchParams({ market: marketType, symbol });
+      const endpoint = '/api/market-stream?' + params.toString();
+      badge.textContent = 'STREAM: MEMERIKSA';
+      details.textContent = 'Memeriksa kesiapan gateway Preview tanpa membuka koneksi provider.';
+      try {
+        const preflight = await fetch(endpoint, { method: 'HEAD', cache: 'no-store' });
+        if (!preflight.ok) {
+          const messages = {
+            403: 'Gateway stream hanya diaktifkan untuk Preview.',
+            422: 'Mapping simbol belum tersedia untuk streaming.',
+            503: 'Layanan streaming belum tersedia. Periksa konfigurasi Preview.'
+          };
+          badge.textContent = 'STREAM: BELUM SIAP';
+          details.textContent = messages[preflight.status] || ('Preflight gagal: HTTP ' + preflight.status);
+          return;
+        }
+        const source = new EventSource(endpoint);
+        finnhubEventSource = source;
+        badge.textContent = 'STREAM: MENGHUBUNGKAN';
+        details.textContent = 'Menguji koneksi server-side. Tick belum dipakai untuk memperbarui chart.';
+        source.addEventListener('status', (event) => {
+          let status;
+          try { status = JSON.parse(event.data); } catch (_) { return; }
+          const state = String(status.status || 'unknown').toUpperCase();
+          badge.textContent = 'STREAM: ' + state;
+          if (status.message || status.note) details.textContent = String(status.message || status.note);
+          else if (status.subscribedSymbols) details.textContent = 'Terhubung • simbol: ' + status.subscribedSymbols.join(', ') + ' • menunggu tick.';
+          else details.textContent = 'Status koneksi: ' + state;
+        });
+        source.addEventListener('tick', (event) => {
+          let tick;
+          try { tick = JSON.parse(event.data); } catch (_) { return; }
+          streamProbeTickCount++;
+          // Merge only genuine provider ticks for the currently selected market/symbol.
+          // The SSE gateway is diagnostic for unsupported symbols; no synthetic ticks are generated.
+          const tickMarket = String(tick.market || '').toUpperCase();
+          const tickSymbol = String(tick.requestedSymbol || '').toUpperCase();
+          if (tickMarket === String(currentMarketType).toUpperCase() &&
+              tickSymbol === String(currentSymbol).toUpperCase() &&
+              Number.isFinite(Number(tick.timestampMs)) && Number(tick.timestampMs) > 0) {
+            onTick(Number(tick.price), Number(tick.timestampMs), Number(tick.volume) || 0);
+          }
+          const browserReceivedAtMs = Date.now();
+          const providerTimestampAgeMs = Number.isFinite(Number(tick.timestampMs))
+            ? Math.max(0, browserReceivedAtMs - Number(tick.timestampMs))
+            : null;
+          const serverAge = Number.isFinite(Number(tick.providerToServerLatencyMs))
+            ? Math.round(Number(tick.providerToServerLatencyMs))
+            : null;
+          const browserAge = providerTimestampAgeMs === null ? 'N/A' : Math.round(providerTimestampAgeMs) + 'ms';
+          badge.textContent = 'STREAM: MENERIMA • ' + streamProbeTickCount + ' TICKS';
+          details.textContent = String(tick.providerSymbol || 'symbol') +
+            ' • timestamp age server: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
+            ' • timestamp age browser: ' + browserAge +
+            ' • valid provider tick merged into the active candle';
+        });
+        source.onerror = () => {
+          if (finnhubEventSource !== source) return;
+          badge.textContent = 'STREAM: MENYAMBUNG ULANG / TIDAK TERSEDIA';
+          details.textContent = 'Periksa akses simbol dan konfigurasi layanan streaming Preview. Chart tetap memakai histori data yang tersedia.';
+        };
+      } catch (_) {
+        badge.textContent = 'STREAM: PEMERIKSAAN GAGAL';
+        details.textContent = 'Tidak dapat memeriksa gateway stream. Chart tetap memakai histori REST.';
+      }
+    }
+
     function renderTechnicalCommentary(ctx) {
-      const el=document.getElementById('aiReasoningText');if(!el||!ctx)return;
-      const trend=ctx.currentPrice>ctx.ema200?'Harga di atas EMA200':ctx.currentPrice<ctx.ema200?'Harga di bawah EMA200':'Harga dekat EMA200';
-      const momentum=ctx.rsi>=55?'momentum RSI cenderung positif':ctx.rsi<=45?'momentum RSI cenderung negatif':'momentum RSI netral';
-      const macd=ctx.macd.histogram>0?'MACD histogram positif':ctx.macd.histogram<0?'MACD histogram negatif':'MACD histogram mendatar';
-      const di=ctx.plusDI>ctx.minusDI?'DI+ lebih tinggi dari DI-':ctx.minusDI>ctx.plusDI?'DI- lebih tinggi dari DI+':'DI seimbang';
-      el.textContent='RINGKASAN TEKNIKAL DARI DATA PASAR\n'+trend+'. '+momentum+'. '+macd+'. '+di+'. ADX '+Number(ctx.adx).toFixed(1)+' mengukur kekuatan tren, bukan arah. Bukan prediksi atau jaminan hasil.';
+      // Signal rationale is rendered by applySignalBaselineToUI.
+      // Keep this function from overwriting that analysis on every indicator refresh.
+      if (!ctx || !document.getElementById('aiReasoningText')) return;
     }
 
     function renderHeavyIndicators(candles, marketType, symbol, interval, sourceLabel) {
@@ -1443,7 +1955,7 @@
       const macdInfo = calculateMACDSeries(closes);
       const atr = calculateATR(candles, 14);
       const adxInfo = calculateADX(candles, 14);
-      const volRatio = calculateVolumeRatio(candles, 20);
+      const volRatio = calculateVolumeRatio(candles, 20, interval);
 
       const recent = candles.slice(-30);
       const resistance = Math.max(...recent.map(c => c.high));
@@ -1478,13 +1990,9 @@
         document.getElementById('aiReasoningText').textContent = `Histori belum cukup untuk seluruh indikator. EMA200 membutuhkan sedikitnya 200 candle; ADX membutuhkan lebih banyak data. Saat ini tersedia ${candles.length} candle.`;
       }
 
-      const adxStrong = adxInfo.adx >= 22;
-      const adxBull = adxInfo.plusDI >= adxInfo.minusDI;
-      const adxPill = !adxStrong
-        ? '<span class="sig-pill sig-wait">WEAK/CHOP</span>'
-        : adxBull
-        ? '<span class="sig-pill sig-buy">STRONG BUY</span>'
-        : '<span class="sig-pill sig-sell">STRONG SELL</span>';
+      const adxStrength = adxInfo.adx >= 25 ? "STRONG" : adxInfo.adx >= 20 ? "DEVELOPING" : "WEAK / RANGE";
+      const diDirection = adxInfo.plusDI > adxInfo.minusDI ? "DI+ DOMINANT" : adxInfo.minusDI > adxInfo.plusDI ? "DI- DOMINANT" : "DI BALANCED";
+      const adxPill = '<span class="sig-pill sig-wait">TREND STRENGTH: ' + adxStrength + '</span>';
 
       const emaStackBull = lastEma20 > lastEma50 && currentPrice >= lastEma200;
       const emaStackBear = lastEma20 < lastEma50 && currentPrice <= lastEma200;
@@ -1520,11 +2028,11 @@
         ? '<span class="sig-pill sig-buy">NEAR SUP</span>'
         : '<span class="sig-pill sig-sell">NEAR RES</span>';
 
-      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}`;
+      document.getElementById('adxVal').innerHTML = `${adxInfo.adx.toFixed(1)} ${adxPill}<div style="font-size:0.66rem;color:var(--text-muted);margin-top:3px;">DI+ ${adxInfo.plusDI.toFixed(1)} / DI- ${adxInfo.minusDI.toFixed(1)} · ${diDirection}</div>`;
       document.getElementById('emaVal').innerHTML = `${currentPrice >= lastEma200 ? '>EMA200' : '<EMA200'} ${emaPill}`;
       document.getElementById('rsiVal').innerHTML = `${rsi.toFixed(1)} ${rsiSignal}`;
       document.getElementById('macdVal').innerHTML = `${macdInfo.lastHist.toFixed(2)} ${macdSignal}`;
-      document.getElementById('volVal').innerHTML = `${volRatio === null ? 'N/A' : `${volRatio.toFixed(2)}x`} ${volSignal}`;
+      document.getElementById('volVal').innerHTML = volRatio === null ? 'N/A <span class="sig-pill sig-wait">NO VALID CLOSED-CANDLE VOLUME</span>' : `${volRatio.toFixed(2)}x ${volSignal}`;
       document.getElementById('srVal').innerHTML = `${formatPricePrefix(support, marketType)} / ${formatPricePrefix(resistance, marketType)} ${srSignal}`;
 
       latestContext = {
@@ -1592,59 +2100,99 @@
       }).join('');
     }
 
+    function calculateConfluenceScore(ctx) {
+      const weights = { trend: 30, price: 15, rsi: 15, macd: 20, dmi: 20 };
+      let bullish = 0, bearish = 0, available = 0;
+      const reasons = [];
+      const add = (weight, direction, detail) => {
+        available += weight;
+        if (direction > 0) { bullish += weight; reasons.push('Bullish: ' + detail); }
+        else if (direction < 0) { bearish += weight; reasons.push('Bearish: ' + detail); }
+        else reasons.push('Netral: ' + detail);
+      };
+      const values = [ctx.currentPrice, ctx.ema20, ctx.ema50, ctx.ema200, ctx.rsi,
+        ctx.macd && ctx.macd.histogram, ctx.adx, ctx.plusDI, ctx.minusDI];
+      if (!values.every(Number.isFinite)) {
+        return { score: 50, bullish: 0, bearish: 0, available: 0, ready: false,
+          reasons: ['Data indikator belum lengkap atau belum valid.'] };
+      }
+
+      const emaStack = ctx.ema20 > ctx.ema50 && ctx.ema50 > ctx.ema200 ? 1
+        : ctx.ema20 < ctx.ema50 && ctx.ema50 < ctx.ema200 ? -1 : 0;
+      add(weights.trend, emaStack, 'susunan EMA20/50/200');
+      const priceDirection = ctx.currentPrice > ctx.ema20 ? 1 : ctx.currentPrice < ctx.ema20 ? -1 : 0;
+      add(weights.price, priceDirection, 'harga terhadap EMA20');
+      // RSI extremes are not automatically treated as reversal signals.
+      const rsiDirection = ctx.rsi >= 52 && ctx.rsi <= 68 ? 1
+        : ctx.rsi <= 48 && ctx.rsi >= 32 ? -1 : 0;
+      add(weights.rsi, rsiDirection, 'momentum RSI');
+      const macdDirection = ctx.macd.histogram > 0 ? 1 : ctx.macd.histogram < 0 ? -1 : 0;
+      add(weights.macd, macdDirection, 'arah MACD histogram');
+      const dmiDirection = ctx.plusDI > ctx.minusDI ? 1 : ctx.minusDI > ctx.plusDI ? -1 : 0;
+      add(weights.dmi, dmiDirection, 'dominasi DI+/DI-');
+
+      const score = available ? Math.round(50 + ((bullish - bearish) / available) * 50) : 50;
+      return { score: Math.max(0, Math.min(100, score)), bullish, bearish, available,
+        ready: available === 100, emaStack, priceDirection, rsiDirection, macdDirection, dmiDirection, reasons };
+    }
+
     function applySignalBaselineToUI(ctx) {
       if (!ctx) return;
       const mode = document.getElementById('modeSelect').value;
-      let bullScore = 0, bearScore = 0;
-      if (ctx.currentPrice > ctx.ema200) bullScore += 1.5; else bearScore += 1.5;
-      if (ctx.ema20 > ctx.ema50) bullScore += 1.5; else bearScore += 1.5;
-      if (ctx.macd.histogram >= 0) bullScore += 1; else bearScore += 1;
-      if (ctx.rsi >= 53 && ctx.rsi <= 75) bullScore += 1; else if (ctx.rsi < 30) bullScore += 1;
-      if (ctx.rsi <= 47 && ctx.rsi >= 25) bearScore += 1; else if (ctx.rsi > 70) bearScore += 1;
-      if (ctx.plusDI > ctx.minusDI && ctx.adx >= 20) bullScore += 1;
-      if (ctx.minusDI > ctx.plusDI && ctx.adx >= 20) bearScore += 1;
+      const confluence = calculateConfluenceScore(ctx);
+      const minAdx = mode === 'STRICT_5M_15M' ? 20 : 16;
+      const threshold = mode === 'STRICT_5M_15M' ? 70 : 65;
+      const buyConfirmed = confluence.ready && ctx.adx >= minAdx && confluence.score >= threshold &&
+        confluence.emaStack === 1 && confluence.priceDirection === 1 &&
+        confluence.macdDirection === 1 && confluence.dmiDirection === 1 &&
+        ctx.rsi >= 52 && ctx.rsi < 70;
+      const sellConfirmed = confluence.ready && ctx.adx >= minAdx && confluence.score <= (100 - threshold) &&
+        confluence.emaStack === -1 && confluence.priceDirection === -1 &&
+        confluence.macdDirection === -1 && confluence.dmiDirection === -1 &&
+        ctx.rsi <= 48 && ctx.rsi > 30;
 
-      const net = bullScore - bearScore;
-      const maxAligned = Math.max(bullScore, bearScore);
-      let direction = 'WAIT / CHOPPY';
-      if (mode === 'STRICT_5M_15M') {
-        if (ctx.adx >= 20 && maxAligned >= 3.5 && net >= 2.0) direction = 'BUY STRENGTH';
-        else if (ctx.adx >= 20 && maxAligned >= 3.5 && net <= -2.0) direction = 'SELL STRENGTH';
-      } else {
-        direction = net >= 0 ? 'BUY STRENGTH' : 'SELL STRENGTH';
-      }
-
-      const isBuy = direction.includes('BUY');
-      const isSell = direction.includes('SELL');
-      const conf = (isBuy || isSell)
-        ? Math.min(92, Math.max(62, Math.round(56 + maxAligned * 5.2)))
-        : Math.max(45, Math.min(60, Math.round(45 + ctx.adx * 0.5)));
-
-      const sigPlan = syncActiveSignalEntry(ctx, direction);
-      const entry = sigPlan.entryPrice;
-
+      const direction = buyConfirmed ? 'BUY • KONFIRMASI' : sellConfirmed ? 'SELL • KONFIRMASI' : 'WAIT • BELUM SELARAS';
       const sigEl = document.getElementById('signalText');
       sigEl.textContent = direction;
-      sigEl.className = 'signal-direction ' + (isBuy ? 'bullish' : isSell ? 'bearish' : 'neutral');
-      document.getElementById('confidenceText').textContent = `${conf}%`;
-      document.getElementById('triggerStatusText').textContent = isBuy
-        ? `Strength Above ${formatPrice(ctx.ema20, ctx.marketType)}`
-        : isSell
-        ? `Weakness Below ${formatPrice(ctx.ema20, ctx.marketType)}`
-        : `Menunggu ADX >= 20 / Konfluensi`;
+      sigEl.className = 'signal-direction ' + (buyConfirmed ? 'bullish' : sellConfirmed ? 'bearish' : 'neutral');
+      document.getElementById('confidenceText').textContent = confluence.ready ? `${confluence.score}/100` : 'DATA BELUM CUKUP';
+      document.getElementById('triggerStatusText').textContent = buyConfirmed
+        ? 'Konfirmasi bullish: harga di atas EMA20 dan indikator utama searah.'
+        : sellConfirmed
+        ? 'Konfirmasi bearish: harga di bawah EMA20 dan indikator utama searah.'
+        : !confluence.ready ? 'Menunggu seluruh indikator valid.'
+        : ctx.adx < minAdx ? 'Kekuatan tren belum memenuhi batas ADX.'
+        : 'Sinyal belum dikonfirmasi: EMA, harga, RSI, MACD, dan DI harus selaras.';
       document.getElementById('triggerPriceText').textContent = formatPricePrefix(ctx.ema20, ctx.marketType);
-      document.getElementById('entryVal').textContent = formatPricePrefix(entry, ctx.marketType);
-      document.getElementById('slVal').textContent = formatPricePrefix(sigPlan.sl, ctx.marketType);
 
-      updateTargetsBookedStatus(ctx);
-
-      document.getElementById('aiReasoningText').textContent =
-        `${ctx.symbol} (${ctx.interval.toUpperCase()}) Last ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} (Entry ${formatPricePrefix(entry, ctx.marketType)}) • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Indikator berfungsi membantu + do your research on your self.`;
-      const aiKey = [ctx.marketType, ctx.symbol, ctx.interval].join(':');
-      if (latestAICommentaryKey === aiKey && latestAICommentary) {
-        document.getElementById('aiReasoningText').textContent = latestAICommentary;
+      if (buyConfirmed || sellConfirmed) {
+        const sigPlan = syncActiveSignalEntry(ctx, direction);
+        document.getElementById('entryVal').textContent = formatPricePrefix(sigPlan.entryPrice, ctx.marketType);
+        document.getElementById('slVal').textContent = formatPricePrefix(sigPlan.sl, ctx.marketType);
+        updateTargetsBookedStatus(ctx);
+      } else {
+        activeSignalState = { key: '', direction, entryPrice: null, sl: null, t1: null, t2: null, t3: null };
+        document.getElementById('entryVal').textContent = '—';
+        document.getElementById('slVal').textContent = '—';
+        document.getElementById('targetsList').innerHTML = '<div class="target-row"><span>T1–T3</span><span>Menunggu sinyal valid</span><span class="pending-tag">WAIT</span></div>';
       }
+
+      const summary = [
+        `${ctx.symbol} • ${ctx.interval.toUpperCase()} • Harga ${formatPricePrefix(ctx.currentPrice, ctx.marketType)}`,
+        `BUY ${buyConfirmed ? 'terkonfirmasi' : 'belum terkonfirmasi'}; SELL ${sellConfirmed ? 'terkonfirmasi' : 'belum terkonfirmasi'}.`,
+        `Confluence ${confluence.score}/100 • ADX ${ctx.adx.toFixed(1)} • RSI ${ctx.rsi.toFixed(1)} • MACD histogram ${ctx.macd.histogram.toFixed(4)}.`,
+        confluence.reasons.join(' | '),
+        'Skor adalah ukuran keselarasan indikator, bukan probabilitas keuntungan atau instruksi transaksi.'
+      ].join(' ');
+      document.getElementById('aiReasoningText').textContent =
+        latestAICommentaryKey === [ctx.marketType, ctx.symbol, ctx.interval].join(':') && latestAICommentary
+          ? latestAICommentary + ' ' + summary : summary;
       renderNewsContextCommentary();
+    }
+
+    function renderTechnicalCommentary(ctx) {
+      // Do not overwrite the complete signal analysis rendered above.
+      if (!ctx || !document.getElementById('aiReasoningText')) return;
     }
 
     function onTick(price, serverTsMs, qty = 0) {
@@ -1660,9 +2208,12 @@
 
       const latency = Math.max(0, (Date.now() - ts) / 1000);
       const latEl = document.getElementById('latency');
-      latEl.textContent = latency.toFixed(1) + 's';
-      latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
-      document.getElementById('tickCount').textContent = tickCount;
+      if (latEl) {
+        latEl.textContent = latency.toFixed(1) + 's';
+        latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
+      }
+      const tickCountEl = document.getElementById('tickCount');
+      if (tickCountEl) tickCountEl.textContent = tickCount;
       document.getElementById('lastTick').textContent = new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false });
 
       if (lastPrice !== 0) {
@@ -1784,6 +2335,7 @@
     }
 
     function stopAllLiveFeeds() {
+      if (finnhubEventSource) { try { finnhubEventSource.close(); } catch (_) {} finnhubEventSource = null; }
       if (finnhubWs) { try { finnhubWs.onclose = null; finnhubWs.close(); } catch (_) {} finnhubWs = null; }
       if (exchangeWsReconnectTimer) { clearTimeout(exchangeWsReconnectTimer); exchangeWsReconnectTimer = null; }
       if (exchangeWs) { try { exchangeWs.onclose = null; exchangeWs.close(); } catch (_) {} exchangeWs = null; }
@@ -1823,9 +2375,13 @@
       else if (marketType === 'CRYPTO') marketTerms = [/crypto|bitcoin|btc|ethereum|eth|digital asset|blockchain|stablecoin|exchange|etf/];
       else if (marketType === 'IDX') marketTerms = [/indonesia|rupiah|idr|bank indonesia|ihsg|jakarta|idx|nickel|coal|palm oil|foreign investor/];
       else marketTerms = [/united states|wall street|nasdaq|s&p|dow jones|earnings|treasury|federal reserve|us economy/];
-      const marketSpecific = marketTerms.some(re => re.test(text)) || (marketType !== 'IDX' && common);
+      const goldDriver = /(gold|xau|bullion|precious metal|safe haven|us dollar|usd|dxy|treasury yield|bond yield|federal reserve|fed|fomc|cpi|pce|us inflation|nonfarm payroll|us payroll|us jobs|united states|sanction|geopolitical|war|conflict|oil supply|crude oil)/.test(text);
+      const usMacro = item.region === 'US' && categories.some(x => ['monetary','inflation','labor','growth'].includes(x));
+      const marketSpecific = marketType === 'METAL'
+        ? (marketTerms.some(re => re.test(text)) || goldDriver || usMacro)
+        : (marketTerms.some(re => re.test(text)) || (marketType !== 'IDX' && common));
       const impact = categories.some(x => ['monetary','inflation','labor','geopolitics'].includes(x)) ? 'TINGGI' : categories.length || marketSpecific ? 'SEDANG' : 'RENDAH';
-      const relevance = (marketSpecific ? 4 : 0) + categories.length * 2 + (impact === 'TINGGI' ? 3 : impact === 'SEDANG' ? 1 : 0);
+      const relevance = marketSpecific ? (4 + categories.length * 2 + (impact === 'TINGGI' ? 3 : impact === 'SEDANG' ? 1 : 0)) : 0;
       const focusNames = {monetary:'Bank sentral / suku bunga',inflation:'Inflasi',labor:'Tenaga kerja',growth:'Pertumbuhan ekonomi',geopolitics:'Geopolitik / perdagangan',energy:'Energi / komoditas',regulation:'Regulasi / aset digital'};
       const focus = categories.map(x => focusNames[x]).slice(0,2);
       return {...item, impact, relevance, focus: focus.length ? focus.join(' • ') : 'Makro umum'};
@@ -1871,26 +2427,42 @@
       }
     }
     function detectMarketTypeAuto(cleanSym) {
-      if (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(cleanSym)) return 'METAL';
-      if (IDX_TICKERS.includes(cleanSym) || cleanSym.endsWith('.JK')) return 'IDX';
-      if (cleanSym.endsWith('USDT') || ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE'].includes(cleanSym)) return 'CRYPTO';
+      const candidate = String(cleanSym || '').trim().toUpperCase();
+      if (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(candidate)) return 'METAL';
+      if (IDX_TICKERS.includes(candidate) || candidate.endsWith('.JK') ||
+          (marketSymbolDirectory.IDX || []).some(item => item.symbol.toUpperCase() === candidate || item.name.toUpperCase() === candidate)) return 'IDX';
+      if (candidate.endsWith('USDT') || ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE'].includes(candidate)) return 'CRYPTO';
+      if ((marketSymbolDirectory.US || []).some(item => item.symbol.toUpperCase() === candidate || item.name.toUpperCase() === candidate)) return 'US';
       return 'US';
     }
 
     async function runFullAnalysis(resetZoom=false){
       requestSeq++;const seq=requestSeq;if(resetZoom)shouldResetZoomNextRender=true;
       const raw=(customSearchInput.value||'').trim(),forced=searchMarketType.value;let market=currentMarketType,symbol=currentSymbol;
-      if(raw){const clean=raw.toUpperCase().replace(/[^A-Z0-9^._]/g,'');if(clean){symbol=clean;market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;}}
+      if(raw){
+        const clean=raw.toUpperCase().replace(/[^A-Z0-9^._& -]/g,'').trim();
+        if(clean){
+          market=forced==='AUTO'?detectMarketTypeAuto(clean):forced;
+          const matched=findDirectoryInstrument(clean,market);
+          symbol=matched?matched.symbol:clean.replace(/\s+/g,'');
+        }
+      }
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
+      if(publicMarketRefreshTimer){clearInterval(publicMarketRefreshTimer);publicMarketRefreshTimer=null;}
       stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
-      currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
+      currentMarketType=market;currentSymbol=symbol;setActiveWatchlist(market,symbol);document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
+      if(market==='IDX'&&intervalSelect.value!=='1d'){
+        intervalSelect.value='1d';
+        logFeed('Data IDX bersifat akhir hari (EOD). Timeframe disetel ke 1D agar tidak menampilkan data intraday yang tidak tersedia.');
+      }
       activeBucketSeconds=getIntervalSeconds(intervalSelect.value);customIntervalSecInput.value=activeBucketSeconds;livePriceEl.textContent='—';
       document.getElementById('feedBadge').textContent='● MENGHUBUNGKAN MARKET DATA';
-      document.getElementById('connInfo').textContent='Mengambil candle OHLC dan quote dari provider yang sesuai. Tanpa data demo.';
+      document.getElementById('connInfo').textContent='Mengambil candle OHLC dan harga pasar. Tanpa data demo.';
       const loaded=await fetchPublicYahooHistory(seq,market,symbol);
       if(seq!==requestSeq)return;
-      if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Data Twelve Data tidak berhasil dimuat. Tidak ada fallback Yahoo, Binance, atau candle simulasi.';seedInitialCandles();}
+      if(!loaded){currentSourceLabel=symbol+' DATA UNAVAILABLE';document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';livePriceEl.textContent='—';document.getElementById('connInfo').textContent='Data pasar belum berhasil dimuat. Tidak ada fallback atau candle simulasi.';seedInitialCandles();}
+      else startFinnhubStreamProbe(market,symbol);
       fetchLiveMarketNews(market,symbol);
       document.getElementById('lastUpdated').textContent='Pemeriksaan sumber: '+formatClockWIB(Math.floor(Date.now()/1000))+' WIB';
     }
@@ -1943,6 +2515,7 @@
     customIntervalSecInput.value = initTfSec;
     activeBucketSeconds = initTfSec;
     applyIndicatorVisibility();
+    loadMarketSymbolDirectory();
     runFullAnalysis(true);
     const loop1sId = setInterval(tickOneSecondLoop, 1000);
 
