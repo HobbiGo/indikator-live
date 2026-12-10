@@ -817,6 +817,61 @@
       .dyor-banner { margin-top: 10px; }
     }
 
+  
+    /* Three-panel terminal layout and watchlist; UI-only, no synthetic market data. */
+    .main-grid {
+      grid-template-columns: 236px minmax(420px, 1fr) minmax(320px, 360px);
+      align-items: start;
+    }
+    .watchlist-card { position: sticky; top: 88px; gap: 10px; }
+    .watchlist-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .watchlist-caption { color:var(--text-muted); font-size:.68rem; line-height:1.45; }
+    .watchlist-items { display:flex; flex-direction:column; gap:7px; }
+    .watchlist-row {
+      width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto;
+      align-items:center; gap:8px; text-align:left; padding:10px;
+      border:1px solid rgba(190,200,215,.11); border-radius:11px;
+      background:rgba(23,30,43,.56); color:var(--text-main); cursor:pointer;
+    }
+    .watchlist-row:hover, .watchlist-row.active {
+      border-color:rgba(215,181,109,.56);
+      background:linear-gradient(110deg,rgba(215,181,109,.13),rgba(23,30,43,.76));
+    }
+    .watchlist-symbol { display:block; font-size:.82rem; font-weight:800; letter-spacing:.2px; }
+    .watchlist-name { display:block; color:var(--text-muted); font-size:.66rem; margin-top:3px; }
+    .watchlist-price { font:700 .75rem ui-monospace,monospace; text-align:right; }
+    .watchlist-change { display:block; color:var(--text-muted); font: .64rem ui-monospace,monospace; margin-top:3px; }
+    .market-pulse {
+      border:1px solid rgba(215,181,109,.22); border-radius:12px;
+      padding:12px; background:linear-gradient(145deg,rgba(215,181,109,.09),rgba(23,30,43,.55));
+    }
+    .market-pulse-label { color:var(--text-muted); font-size:.67rem; text-transform:uppercase; letter-spacing:.6px; }
+    .market-pulse-value { font:800 1.15rem ui-monospace,monospace; margin-top:6px; color:#e3c27e; }
+    .market-pulse-meta { color:var(--text-muted); font-size:.66rem; margin-top:5px; line-height:1.4; }
+    .performance-grid {
+      max-width:1900px; width:calc(100% - clamp(28px,4.4vw,60px));
+      margin:0 auto 18px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px;
+    }
+    .performance-card {
+      padding:16px 18px; border:1px solid rgba(190,200,215,.12); border-radius:15px;
+      background:linear-gradient(145deg,rgba(19,25,37,.98),rgba(13,17,26,.98));
+      box-shadow:0 12px 30px rgba(0,0,0,.18);
+    }
+    .performance-label { color:var(--text-muted); font-size:.7rem; text-transform:uppercase; letter-spacing:.8px; }
+    .performance-value { font:800 1.5rem ui-monospace,monospace; color:#e3c27e; margin-top:8px; }
+    .performance-note { color:var(--text-muted); font-size:.66rem; margin-top:5px; }
+    @media (max-width: 1180px) {
+      .main-grid { grid-template-columns:1fr; }
+      .watchlist-card { position:static; }
+      .watchlist-items { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
+    @media (max-width: 640px) {
+      .watchlist-items { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .watchlist-row { padding:9px 8px; }
+      .performance-grid { grid-template-columns:1fr; gap:9px; }
+      .performance-card { padding:13px 15px; }
+    }
+
   </style>
 </head>
 <body>
@@ -895,6 +950,43 @@
   </div>
 
   <div class="main-grid">
+
+    <aside class="card watchlist-card" aria-label="Market watchlist">
+      <div class="watchlist-heading">
+        <div class="section-title" style="margin:0;">MARKET WATCHLIST</div>
+        <span class="badge badge-market">MARKETS</span>
+      </div>
+      <div class="watchlist-caption">Pilih instrumen untuk memuat chart dan analisis dari sumber data yang tersedia.</div>
+      <div class="watchlist-items" id="watchlistItems">
+        <button type="button" class="watchlist-row active" data-market="METAL" data-symbol="XAU" data-watch-key="METAL:XAU">
+          <span><span class="watchlist-symbol">XAU / USD</span><span class="watchlist-name">Gold · Metals</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Aktif</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="METAL" data-symbol="XAG" data-watch-key="METAL:XAG">
+          <span><span class="watchlist-symbol">XAG / USD</span><span class="watchlist-name">Silver · Metals</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="CRYPTO" data-symbol="BTCUSDT" data-watch-key="CRYPTO:BTCUSDT">
+          <span><span class="watchlist-symbol">BTC / USDT</span><span class="watchlist-name">Bitcoin · Crypto</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="CRYPTO" data-symbol="ETHUSDT" data-watch-key="CRYPTO:ETHUSDT">
+          <span><span class="watchlist-symbol">ETH / USDT</span><span class="watchlist-name">Ethereum · Crypto</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="US" data-symbol="MCD" data-watch-key="US:MCD">
+          <span><span class="watchlist-symbol">MCD</span><span class="watchlist-name">McDonald's · US Equity</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="US" data-symbol="QQQ" data-watch-key="US:QQQ">
+          <span><span class="watchlist-symbol">NASDAQ 100</span><span class="watchlist-name">QQQ ETF · US-listed proxy</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+        <button type="button" class="watchlist-row" data-market="IDX" data-symbol="JKSE" data-watch-key="IDX:JKSE">
+          <span><span class="watchlist-symbol">IHSG</span><span class="watchlist-name">Jakarta Composite · IDX</span></span><span><span class="watchlist-price" data-watch-price>—</span><span class="watchlist-change" data-watch-change>Belum dimuat</span></span>
+        </button>
+      </div>
+      <div class="market-pulse">
+        <div class="market-pulse-label">Instrumen aktif</div>
+        <div class="market-pulse-value" id="marketPulseValue">—</div>
+        <div class="market-pulse-meta" id="marketPulseMeta">Menunggu quote/candle valid. Tidak ada harga perkiraan.</div>
+      </div>
+    </aside>
+
     <div class="left-col">
       <div class="card">
         <div class="chart-header">
@@ -1052,11 +1144,82 @@
     </div>
   </div>
 
+
+  <section class="performance-grid" aria-label="Backtest performance metrics">
+    <article class="performance-card">
+      <div class="performance-label">Win Rate</div>
+      <div class="performance-value" id="winRateMetric">N/A</div>
+      <div class="performance-note">Menunggu hasil backtest tervalidasi</div>
+    </article>
+    <article class="performance-card">
+      <div class="performance-label">Profit Factor</div>
+      <div class="performance-value" id="profitFactorMetric">N/A</div>
+      <div class="performance-note">Belum ada jurnal trade/backtest yang terhubung</div>
+    </article>
+    <article class="performance-card">
+      <div class="performance-label">Sharpe Ratio</div>
+      <div class="performance-value" id="sharpeMetric">N/A</div>
+      <div class="performance-note">Tidak dihitung dari sinyal atau candle saja</div>
+    </article>
+  </section>
+
   <div class="disclaimer">
     INDIKATOR BERFUNGSI MEMBANTU + DO YOUR RESEARCH ON YOUR SELF. Selalu kelola risiko dan gunakan Stop Loss.
   </div>
 
   <script>
+
+    const watchlistRoot = document.getElementById('watchlistItems');
+    const marketPulseValue = document.getElementById('marketPulseValue');
+    const marketPulseMeta = document.getElementById('marketPulseMeta');
+
+    function setActiveWatchlist(market, symbol) {
+      if (!watchlistRoot) return;
+      const key = market + ':' + symbol;
+      watchlistRoot.querySelectorAll('.watchlist-row').forEach(row => {
+        const active = row.dataset.watchKey === key;
+        row.classList.toggle('active', active);
+        const change = row.querySelector('[data-watch-change]');
+        if (active && change && change.textContent === 'Belum dimuat') change.textContent = 'Instrumen aktif';
+      });
+    }
+
+    function syncActiveWatchlistQuote() {
+      if (!watchlistRoot || !livePriceEl) return;
+      const key = currentMarketType + ':' + currentSymbol;
+      const row = watchlistRoot.querySelector('[data-watch-key="' + key + '"]');
+      const value = livePriceEl.textContent || '—';
+      const changeText = document.getElementById('change')?.textContent || '—';
+      if (row) {
+        const price = row.querySelector('[data-watch-price]');
+        const change = row.querySelector('[data-watch-change]');
+        if (price) price.textContent = value;
+        if (change) change.textContent = changeText === '—' ? 'Quote tersedia' : changeText;
+      }
+      if (marketPulseValue) marketPulseValue.textContent = value;
+      if (marketPulseMeta) marketPulseMeta.textContent = document.getElementById('lastUpdated')?.textContent || 'Menunggu data valid.';
+    }
+
+    if (watchlistRoot) {
+      watchlistRoot.addEventListener('click', event => {
+        const row = event.target.closest('.watchlist-row');
+        if (!row) return;
+        const market = row.dataset.market;
+        const symbol = row.dataset.symbol;
+        if (!market || !symbol) return;
+        searchMarketType.value = market;
+        customSearchInput.value = symbol;
+        setActiveWatchlist(market, symbol);
+        runFullAnalysis(true);
+      });
+    }
+    if (livePriceEl && typeof MutationObserver !== 'undefined') {
+      const quoteObserver = new MutationObserver(syncActiveWatchlistQuote);
+      quoteObserver.observe(livePriceEl, {childList:true, characterData:true, subtree:true});
+      const changeNode = document.getElementById('change');
+      if (changeNode) quoteObserver.observe(changeNode, {childList:true, characterData:true, subtree:true});
+    }
+
     const IDX_TICKERS = ['JKSE', '^JKSE'];
     let marketSymbolDirectory = { US: [], IDX: [] };
     let marketSymbolDirectoryLoaded = false;
@@ -2214,7 +2377,7 @@
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
       stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
-      currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
+      currentMarketType=market;currentSymbol=symbol;setActiveWatchlist(market,symbol);document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       if(market==='IDX'&&intervalSelect.value!=='1d'){
         intervalSelect.value='1d';
         logFeed('IDX melalui Twelve Data XIDX bersifat EOD. Timeframe disetel ke 1D agar tidak menampilkan data intraday yang tidak tersedia.');
