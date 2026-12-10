@@ -1457,23 +1457,29 @@
       if (!Array.isArray(list) || !list.length) return [];
       const mapByTime = new Map();
       for (const item of list) {
-        const t = Math.floor(Number(item.time));
+        if (!item || typeof item !== 'object') continue;
+        const rawTime = item.time ?? item.timestamp ?? item.datetime ?? item.date;
+        let t = typeof rawTime === 'number' ? rawTime : Number(rawTime);
+        if (!Number.isFinite(t) && typeof rawTime === 'string') t = Date.parse(rawTime) / 1000;
+        if (Number.isFinite(t) && t > 100000000000) t = t / 1000;
+        t = Math.floor(t);
         const o = Number(item.open);
         const h = Number(item.high);
         const l = Number(item.low);
         const c = Number(item.close);
         if (!Number.isFinite(t) || t <= 0) continue;
         if (![o, h, l, c].every(v => Number.isFinite(v) && v > 0)) continue;
+        if (h < Math.max(o, c, l) || l > Math.min(o, c, h)) continue;
         mapByTime.set(t, {
           time: t,
           open: o,
-          high: Math.max(o, h, l, c),
-          low: Math.min(o, h, l, c),
+          high: h,
+          low: l,
           close: c,
-          volume: Number.isFinite(Number(item.volume)) ? Number(item.volume) : 0
+          volume: Number.isFinite(Number(item.volume)) && Number(item.volume) > 0 ? Number(item.volume) : 0
         });
       }
-      return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-240);
+      return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-500);
     }
 
     const chartContainer = document.getElementById('chart-container');
@@ -1808,8 +1814,12 @@
         if(seq!==requestSeq)return false;
         if (payload.provider !== 'Twelve Data') throw new Error('Respons histori data tidak terverifikasi.');
         renderDataQuality(payload.dataQuality || null, 'Provider belum mengirim metadata kualitas candle.');
-        const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
-        if(!normalized.length)throw new Error('Sumber data tidak mengirim candle OHLC valid');
+        const rawCandles = Array.isArray(payload.candles) ? payload.candles
+          : Array.isArray(payload.values) ? payload.values
+          : Array.isArray(payload.data?.candles) ? payload.data.candles
+          : [];
+        const normalized = normalizeCandleSeries(rawCandles);
+        if(!normalized.length)throw new Error('Respons berhasil diterima, tetapi format/waktu/OHLC candle tidak valid.');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
         currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
@@ -1834,7 +1844,7 @@
         if(Number.isFinite(Number(quoteChange))){const el=document.getElementById('change');el.textContent=(Number(quoteChange)>=0?'▲ ':'▼ ')+Math.abs(Number(quoteChange)).toFixed(2)+(Number.isFinite(Number(quotePercent))?' ('+Number(quotePercent).toFixed(2)+'%)':'');el.className=Number(quoteChange)>=0?'ok':'bad';}
         if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),60000);
         return true;
-      }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori data pasar gagal dimuat. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Data pasar gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Pembaruan data gagal; data terakhir ditandai lama dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
+      }catch(error){if(seq===requestSeq){const reason=String(error&&error.message||'request gagal').slice(0,110);if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA • '+reason;document.getElementById('connInfo').textContent='Histori data pasar gagal dimuat. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Data pasar gagal untuk '+symbol+': '+reason);}else{document.getElementById('feedBadge').textContent='● DATA STALE • refresh gagal';logFeed('Pembaruan data gagal: '+reason+'; data terakhir tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
     }
     async function startFinnhubStreamProbe(marketType, symbol) {
