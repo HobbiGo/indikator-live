@@ -1441,6 +1441,14 @@
       applySupportResistanceLines();
       document.getElementById('feedBadge').textContent = '● MENUNGGU DATA ASLI';
       document.getElementById('aiReasoningText').textContent = 'Belum ada histori candle dari penyedia data. Indikator tidak dihitung dari harga simulasi.';
+      document.getElementById('signalText').textContent = 'MENUNGGU DATA';
+      document.getElementById('signalText').className = 'signal-direction neutral';
+      document.getElementById('confidenceText').textContent = '--%';
+      document.getElementById('buyScoreText').textContent = '--%';
+      document.getElementById('sellScoreText').textContent = '--%';
+      document.getElementById('buyScoreBar').style.width = '0%';
+      document.getElementById('sellScoreBar').style.width = '0%';
+      document.getElementById('signalMeaning').textContent = 'Menunggu data candle yang valid.';
       logFeed('Pembuatan candle sintetis dinonaktifkan. Menunggu data OHLC asli.');
       return false;
     }
