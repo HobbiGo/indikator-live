@@ -1,6 +1,7 @@
 const INTERVALS={"1m":"1min","5m":"5min","15m":"15min","1h":"1h","4h":"4h","1d":"1day"};
 const INTERVAL_SECONDS={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400};
 const { normalizeTwelveDataCandles, inspectCandleSeries } = require("../lib/market-data-quality");
+const { buildMarketSnapshot } = require("../lib/market-snapshot");
 
 function resolveSymbol(market,raw){
   const s=String(raw||"").trim().toUpperCase();
@@ -36,8 +37,11 @@ module.exports=async function(req,res){
     if(!candles.length)return res.status(502).json({error:"Twelve Data tidak mengembalikan candle OHLC valid.",provider:"Twelve Data",symbol:providerSymbol});
     const fetchedAt=new Date(),nowSeconds=Math.floor(fetchedAt.getTime()/1000),quality=inspectCandleSeries(candles,intervalSeconds,nowSeconds);
     const meta=payload.meta||{};
-    res.setHeader("Cache-Control","public, s-maxage=30, stale-while-revalidate=30");
+    const fetchedAtIso=fetchedAt.toISOString();
+    const snapshot=buildMarketSnapshot({market,symbol:providerSymbol,interval:requestedInterval,provider:"Twelve Data",providerType:"REST time_series",fetchedAt:fetchedAtIso,candles,quality:{...quality,invalidRows:normalized.invalidRows,duplicateTimestamps:normalized.duplicateTimestamps}});
+    res.setHeader("Cache-Control","no-store, max-age=0");
     return res.status(200).json({
+      snapshot,
       provider:"Twelve Data",
       providerType:"REST time_series",
       instrumentType:market==="METAL"?"spot metal pair":market==="CRYPTO"?"digital currency pair":market==="IDX"?"Indonesia-listed instrument":"US-listed instrument",
@@ -49,13 +53,16 @@ module.exports=async function(req,res){
       timezone:meta.timezone||"UTC",
       regularMarketPrice:candles[candles.length-1].close,
       regularMarketTime:candles[candles.length-1].time,
-      fetchedAt:fetchedAt.toISOString(),
+      fetchedAt:fetchedAtIso,
       dataQuality:{
         ...quality,
         invalidRows:normalized.invalidRows,
         duplicateTimestamps:normalized.duplicateTimestamps,
         integrityStatus:normalized.invalidRows||normalized.duplicateTimestamps?"DEGRADED":"CHECKED",
-        freshnessStatus:"UNVERIFIED_REST_SNAPSHOT",
+        freshnessStatus:snapshot.quality.freshnessStatus,
+        integrityStatus:snapshot.quality.integrityStatus,
+        analysisReady:snapshot.analysisReady,
+        snapshotStatus:snapshot.status,
         streamActive:false
       },
       candles
