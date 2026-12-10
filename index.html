@@ -1756,6 +1756,18 @@
 
     function applySignalBaselineToUI(ctx) {
       if (!ctx) return;
+      if (ctx.dataQuality && (!ctx.dataQuality.valid || !ctx.dataQuality.fresh)) {
+        document.getElementById('signalText').textContent = ctx.dataQuality.valid ? 'WAIT / DATA STALE' : 'WAIT / DATA INVALID';
+        document.getElementById('signalText').className = 'signal-direction neutral';
+        document.getElementById('confidenceText').textContent = '--%';
+        document.getElementById('buyScoreText').textContent = '--%';
+        document.getElementById('sellScoreText').textContent = '--%';
+        document.getElementById('buyScoreBar').style.width = '0%';
+        document.getElementById('sellScoreBar').style.width = '0%';
+        document.getElementById('signalMeaning').textContent = 'Sinyal ditahan sampai timestamp dan kesegaran data tervalidasi.';
+        document.getElementById('aiReasoningText').textContent = 'Data candle tersedia, tetapi sudah melewati batas freshness. AI Analyzer dan Market Intelligence tidak boleh membuat sinyal baru dari snapshot stale.';
+        return;
+      }
       const mode = document.getElementById('modeSelect').value;
       let bullScore = 0, bearScore = 0;
       const hasEma200 = Number.isFinite(ctx.ema200);
