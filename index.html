@@ -178,6 +178,12 @@
       color: var(--text-muted);
     }
 
+    /* Keep market-session context; hide provider diagnostics from the user-facing terminal. */
+    .status-bar > div:first-child,
+    .sidebar > .card.provider-diagnostics {
+      display: none !important;
+    }
+
     .badge {
       padding: 3px 9px;
       border-radius: 999px;
@@ -718,7 +724,7 @@
   </header>
 
   <div class="dyor-banner">
-    DATA PASAR ASLI • Twelve Data REST untuk histori • Finnhub stream diuji terpisah • Timestamp dan kualitas data ditampilkan • Tanpa candle simulasi.
+    DATA PASAR ASLI • Tanpa candle simulasi.
   </div>
 
   <div class="status-bar">
@@ -828,11 +834,9 @@
     </div>
 
     <div class="sidebar">
-      <div class="card">
-        <div class="section-title">🌐 Koneksi Data Provider</div>
-        <div id="connInfo" style="font-size:0.78rem;line-height:1.55;">Finnhub menyediakan quote pada simbol yang didukung. Twelve Data menyediakan histori OHLC. API key tersimpan aman di server Vercel, bukan di browser.</div>
-        <div class="news-item" style="margin-top:10px;">Tidak ada candle buatan. Jika sumber gagal, terminal menunggu data asli.</div>
-
+      <div class="card provider-diagnostics" aria-hidden="true" hidden>
+        <div class="section-title">Koneksi Data Provider</div>
+        <div id="connInfo"></div>
       </div>
 
       <div class="card">
