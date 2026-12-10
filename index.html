@@ -2063,7 +2063,7 @@
 
     document.getElementById('modeSelect').addEventListener('change', () => {
       activeSignalState.key = '';
-      if (latestContext) applySignalBaselineToUI(latestContext);
+      if (latestContext && (!latestSnapshot || (latestSnapshot.status === 'LIVE' && latestSnapshot.aiContext?.ready === true))) applySignalBaselineToUI(latestContext);
     });
 
     const initTfSec = getIntervalSeconds(intervalSelect.value);
