@@ -33,3 +33,17 @@ Setelah mengubah Environment Variables, buat deployment baru agar function mener
 - Refresh market data berjalan dengan polling 30 detik; ini bukan jaminan tick 1 detik atau streaming exchange.
 - Indikator dihitung dari candle OHLC yang dikembalikan provider. Quote terpisah dapat digunakan untuk menampilkan harga terakhir, tetapi tidak mengubah candle historis.
 - Untuk IDX, exchange Twelve Data memakai kode `XIDX`; listing exchange menyatakan data EOD dan minimum paket individual Pro. Periksa juga ketersediaan simbol, batas kredit, dan hak akses akun.
+
+## Live candle behavior
+
+- Provider SSE ticks are merged into the selected chart only when both market and requested symbol match the active selection.
+- Candle OHLC updates use the provider event timestamp; the one-second UI loop is only a countdown/refresh scheduler and never invents a price.
+- The Finnhub stream gateway currently has mappings for supported Metal, Crypto, and US symbols. Provider entitlement and symbol availability still apply.
+- IDX is intentionally restricted to Twelve Data EOD (1d). It must not be presented as a per-second live market.
+- If the stream is unavailable, the chart keeps its last valid history and marks refresh/data status accordingly; it must not generate replacement prices.
+
+## Monthly subscription entitlement foundation
+
+lib/subscription-plans.js defines monthly Standard, Pro, and Premium entitlements. All three tiers include the four requested market groups (Metal/Silver, Crypto, IDX, and US); higher tiers unlock additional analysis features. Unknown plans, inactive subscriptions, and expired billing periods fail closed.
+
+This is the entitlement catalog only. Payment collection, webhook verification, and persistent subscription records are not enabled until a payment provider and its server-side credentials are configured. Do not treat a frontend plan selection as proof of payment.
