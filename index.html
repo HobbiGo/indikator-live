@@ -1551,7 +1551,7 @@
           details.textContent = String(tick.providerSymbol || 'symbol') +
             ' • timestamp age server: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
             ' • timestamp age browser: ' + browserAge +
-            ' • diagnostic only; candle source not merged';
+            ' • valid provider tick merged into the active candle';
         });
         source.onerror = () => {
           if (finnhubEventSource !== source) return;
