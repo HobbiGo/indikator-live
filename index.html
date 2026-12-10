@@ -1213,12 +1213,6 @@
         runFullAnalysis(true);
       });
     }
-    if (livePriceEl && typeof MutationObserver !== 'undefined') {
-      const quoteObserver = new MutationObserver(syncActiveWatchlistQuote);
-      quoteObserver.observe(livePriceEl, {childList:true, characterData:true, subtree:true});
-      const changeNode = document.getElementById('change');
-      if (changeNode) quoteObserver.observe(changeNode, {childList:true, characterData:true, subtree:true});
-    }
 
     const IDX_TICKERS = ['JKSE', '^JKSE'];
     let marketSymbolDirectory = { US: [], IDX: [] };
@@ -1327,6 +1321,13 @@
     const resetIntervalSecBtn = document.getElementById('resetIntervalSecBtn');
     const livePriceEl = document.getElementById('livePrice');
     const tickRateBadgeEl = document.getElementById('tickRateBadge');
+
+    if (livePriceEl && typeof MutationObserver !== 'undefined') {
+      const quoteObserver = new MutationObserver(syncActiveWatchlistQuote);
+      quoteObserver.observe(livePriceEl, {childList:true, characterData:true, subtree:true});
+      const changeNode = document.getElementById('change');
+      if (changeNode) quoteObserver.observe(changeNode, {childList:true, characterData:true, subtree:true});
+    }
 
     function logFeed(msg) {
       const el = document.getElementById('log');
