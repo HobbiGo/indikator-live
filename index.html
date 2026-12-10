@@ -1801,7 +1801,7 @@
         if(!isRefresh||!visibleRange){chart.timeScale().fitContent();macdChart.timeScale().fitContent();shouldResetZoomNextRender=false;logFeed(payload.ticker+': '+currentCandles.length+' candle OHLC asli berhasil dimuat.');}
         else{try{chart.timeScale().setVisibleLogicalRange(visibleRange);}catch(_){}}
         if(Number.isFinite(Number(quoteChange))){const el=document.getElementById('change');el.textContent=(Number(quoteChange)>=0?'▲ ':'▼ ')+Math.abs(Number(quoteChange)).toFixed(2)+(Number.isFinite(Number(quotePercent))?' ('+Number(quotePercent).toFixed(2)+'%)':'');el.className=Number(quoteChange)>=0?'ok':'bad';}
-        if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),30000);
+        if(!isRefresh&&!publicMarketRefreshTimer)publicMarketRefreshTimer=setInterval(()=>fetchPublicYahooHistory(seq,marketType,symbol,true),60000);
         return true;
       }catch(error){if(seq===requestSeq){if(!isRefresh){seedInitialCandles();document.getElementById('feedBadge').textContent='● DATA TIDAK TERSEDIA';document.getElementById('connInfo').textContent='Histori data pasar gagal dimuat. Tidak ada candle atau indikator lama yang dipertahankan.';logFeed('Data pasar gagal untuk '+symbol+': '+(error.message||'request gagal'));}else{logFeed('Pembaruan data gagal; data terakhir ditandai lama dan tidak dianggap live.');document.getElementById('latency').textContent='DATA STALE';document.getElementById('latency').className='bad';renderDataQuality(null, 'Refresh gagal. Data sebelumnya tidak boleh dianggap sebagai data terkini.');}}return false;}
       finally{if(publicMarketRefreshRequestSeq===seq){publicMarketRefreshInFlight=false;publicMarketRefreshRequestSeq=null;}}
@@ -2167,9 +2167,12 @@
 
       const latency = Math.max(0, (Date.now() - ts) / 1000);
       const latEl = document.getElementById('latency');
-      latEl.textContent = latency.toFixed(1) + 's';
-      latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
-      document.getElementById('tickCount').textContent = tickCount;
+      if (latEl) {
+        latEl.textContent = latency.toFixed(1) + 's';
+        latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
+      }
+      const tickCountEl = document.getElementById('tickCount');
+      if (tickCountEl) tickCountEl.textContent = tickCount;
       document.getElementById('lastTick').textContent = new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false });
 
       if (lastPrice !== 0) {
@@ -2405,6 +2408,7 @@
       }
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
+      if(publicMarketRefreshTimer){clearInterval(publicMarketRefreshTimer);publicMarketRefreshTimer=null;}
       stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;setActiveWatchlist(market,symbol);document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       if(market==='IDX'&&intervalSelect.value!=='1d'){
