@@ -43,7 +43,7 @@ module.exports = async function(req, res) {
     url.searchParams.set("country", config.country);
     url.searchParams.set("type", "Common Stock");
     url.searchParams.set("format", "JSON");
-    url.searchParams.set("outputsize", "5000");
+    url.searchParams.set("outputsize", "1000");
     url.searchParams.set("page", "1");
     if (config.micCode) url.searchParams.set("mic_code", config.micCode);
     const response = await fetch(url.toString(), {
