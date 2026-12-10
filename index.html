@@ -2029,9 +2029,12 @@
       }
     }
     function detectMarketTypeAuto(cleanSym) {
-      if (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(cleanSym)) return 'METAL';
-      if (IDX_TICKERS.includes(cleanSym) || cleanSym.endsWith('.JK')) return 'IDX';
-      if (cleanSym.endsWith('USDT') || ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE'].includes(cleanSym)) return 'CRYPTO';
+      const candidate = String(cleanSym || '').trim().toUpperCase();
+      if (['XAU', 'XAG', 'GOLD', 'SILVER', 'PAXG'].includes(candidate)) return 'METAL';
+      if (IDX_TICKERS.includes(candidate) || candidate.endsWith('.JK') ||
+          (marketSymbolDirectory.IDX || []).some(item => item.symbol.toUpperCase() === candidate || item.name.toUpperCase() === candidate)) return 'IDX';
+      if (candidate.endsWith('USDT') || ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE'].includes(candidate)) return 'CRYPTO';
+      if ((marketSymbolDirectory.US || []).some(item => item.symbol.toUpperCase() === candidate || item.name.toUpperCase() === candidate)) return 'US';
       return 'US';
     }
 

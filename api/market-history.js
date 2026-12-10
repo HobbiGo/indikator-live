@@ -18,6 +18,7 @@ module.exports=async function(req,res){
   if(!key)return res.status(503).json({error:"TWELVEDATA_API_KEY belum tersedia di Vercel Environment Variables."});
   const market=String(req.query.market||"").toUpperCase(),symbol=String(req.query.symbol||"").toUpperCase(),requestedInterval=String(req.query.interval||"1m").toLowerCase(),interval=INTERVALS[requestedInterval],intervalSeconds=INTERVAL_SECONDS[requestedInterval];
   if(!["METAL","CRYPTO","US","IDX"].includes(market)||!interval)return res.status(400).json({error:"Market atau interval tidak didukung."});
+  if(market==="IDX"&&requestedInterval!=="1d")return res.status(422).json({error:"Twelve Data menandai exchange XIDX sebagai EOD. Untuk saham IDX, gunakan timeframe 1D; intraday tidak akan ditampilkan sebagai data live.",provider:"Twelve Data",marketDataMode:"EOD_ONLY",requestedInterval});
   const providerSymbol=resolveSymbol(market,symbol);
   if(!providerSymbol)return res.status(400).json({error:"Simbol tidak valid untuk market yang dipilih.",provider:"Twelve Data"});
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
