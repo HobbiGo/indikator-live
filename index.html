@@ -988,6 +988,9 @@
 
     let currentCandles = [];
     let lastAcceptedTradeTsMs = 0;
+    let marketDataSnapshot = null;
+    const DATA_FRESHNESS_MIN_SECONDS = 90;
+    const LIVE_TICK_MAX_AGE_MS = 6000;
     let exchangeClockOffsetMs = 0;
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
@@ -1145,6 +1148,51 @@
         mapByTime.set(t, { time:t, open:o, high:h, low:l, close, volume:Number.isFinite(volume) && volume>=0 ? volume : 0 });
       }
       return Array.from(mapByTime.values()).sort((a, b) => a.time - b.time).slice(-500);
+    }
+
+    function buildMarketDataSnapshot({ provider, source, marketType, symbol, interval, candles, fetchedAtMs = Date.now(), streamActive = false, lastEventTsMs = 0 }) {
+      const clean = normalizeCandleSeries(candles || []);
+      const latest = clean.length ? clean[clean.length - 1] : null;
+      const intervalMs = getIntervalSeconds(interval) * 1000;
+      const candleAgeMs = latest ? Math.max(0, Date.now() - latest.time * 1000) : Infinity;
+      const freshLimitMs = Math.max(DATA_FRESHNESS_MIN_SECONDS * 1000, intervalMs * 2);
+      const tickAgeMs = lastEventTsMs ? Math.max(0, Date.now() - lastEventTsMs) : Infinity;
+      return { provider, source, marketType, symbol, interval, fetchedAt:fetchedAtMs, candles:clean,
+        candleTimestamp:latest?.time ?? null, candleTimestampMs:latest ? latest.time*1000 : null,
+        candleAgeMs, tickTimestampMs:lastEventTsMs || null, tickAgeMs, intervalMs,
+        dataValid:clean.length>0, dataFresh:Boolean(latest && candleAgeMs<=freshLimitMs),
+        streamActive:Boolean(streamActive), live:Boolean(streamActive && lastEventTsMs && tickAgeMs<=LIVE_TICK_MAX_AGE_MS), freshLimitMs };
+    }
+
+    function publishMarketDataSnapshot(options) {
+      marketDataSnapshot = buildMarketDataSnapshot(options);
+      refreshMarketDataStatus();
+      return marketDataSnapshot;
+    }
+
+    function refreshMarketDataStatus() {
+      if (!marketDataSnapshot) return;
+      const s=marketDataSnapshot, badge=document.getElementById('feedBadge');
+      const ageSec=Number.isFinite(s.candleAgeMs)?Math.round(s.candleAgeMs/1000):null;
+      const tickAgeSec=Number.isFinite(s.tickAgeMs)?(s.tickAgeMs/1000).toFixed(1):null;
+      if(s.live){badge.textContent='● LIVE — STREAM TERVERIFIKASI';badge.className='badge badge-live';}
+      else if(!s.dataValid){badge.textContent='● DATA TIDAK VALID';badge.className='badge badge-market';}
+      else if(!s.dataFresh){badge.textContent='● DATA STALE — ANALISIS DIBATASI';badge.className='badge badge-market';}
+      else {badge.textContent=s.streamActive?'● CONNECTED — MENUNGGU TICK VALID':'● REST SNAPSHOT — BUKAN LIVE';badge.className='badge badge-market';}
+      const candleText=ageSec===null?'timestamp candle tidak tersedia':`candle ${ageSec}s`;
+      const tickText=tickAgeSec===null?'tanpa stream tick':`tick ${tickAgeSec}s`;
+      document.getElementById('lastUpdated').textContent=`${s.provider} • ${s.symbol} • ${s.interval} • ${candleText} • ${tickText} • ${new Date(s.fetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})} WIB`;
+      if(!s.dataFresh && latestContext){
+        latestContext.dataQuality={valid:s.dataValid,fresh:false,live:false,candleTimestamp:s.candleTimestamp,fetchedAt:s.fetchedAt};
+        document.getElementById('signalText').textContent='WAIT / DATA STALE';
+        document.getElementById('signalText').className='signal-direction neutral';
+        document.getElementById('confidenceText').textContent='--%';
+        document.getElementById('signalMeaning').textContent='Data candle melewati batas kesegaran; sinyal baru ditahan.';
+      }
+    }
+
+    function isSameMarketSource(provider) {
+      return !marketDataSnapshot || String(marketDataSnapshot.provider).toUpperCase()===String(provider).toUpperCase();
     }
 
     const chartContainer = document.getElementById('chart-container');
@@ -1450,6 +1498,7 @@
 
     function clearMarketDataState() {
       currentCandles = [];
+      marketDataSnapshot = null;
       lastAcceptedTradeTsMs = 0;
       exchangeClockOffsetMs = 0;
       latestContext = null;
@@ -1510,6 +1559,7 @@
             });
             currentCandles = normalizeCandleSeries(mapped);
             if (currentCandles.length > 0) {
+              publishMarketDataSnapshot({provider:'Twelve Data',source:pairSym,marketType:'METAL',symbol,interval:intervalSelect.value,candles:currentCandles,fetchedAtMs:Date.now(),streamActive:false});
               candleSeries.setData(currentCandles);
               lastPrice = currentCandles[currentCandles.length - 1].close;
               livePriceEl.textContent = formatPricePrefix(lastPrice, 'METAL');
@@ -1638,8 +1688,11 @@
       document.getElementById('volVal').textContent += ` • ${volSignal}`;
       document.getElementById('srVal').textContent += Math.abs(currentPrice-support)<Math.abs(resistance-currentPrice) ? ' • NEAR SUPPORT' : ' • NEAR RESISTANCE';
 
+      const snapshot = marketDataSnapshot && marketDataSnapshot.symbol===symbol && marketDataSnapshot.interval===interval ? marketDataSnapshot : null;
       latestContext = {
         marketType, symbol, interval, currentPrice, lastCandle,
+        source:snapshot?.source || sourceLabel, provider:snapshot?.provider || sourceLabel,
+        dataQuality:snapshot?{valid:snapshot.dataValid,fresh:snapshot.dataFresh,live:snapshot.live,candleTimestamp:snapshot.candleTimestamp,fetchedAt:snapshot.fetchedAt}:{valid:true,fresh:true,live:false,candleTimestamp:lastCandle.time,fetchedAt:Date.now()},
         ema20:lastEma20, ema50:lastEma50, ema200:lastEma200, rsi,
         macd:{histogram:macdInfo.lastHist,macd:macdInfo.lastMacd,signal:macdInfo.lastSignal},
         ao:{value:aoLast,previous:aoPrev}, atr, adx:adxInfo.adx,
@@ -1777,7 +1830,12 @@
 
     }
 
-    function onTick(price, serverTsMs, qty = 0) {
+    function onTick(price, serverTsMs, qty = 0, provider = 'Unknown') {
+      if (marketDataSnapshot && !isSameMarketSource(provider)) {
+        if (marketDataSnapshot.provider==='Twelve Data' && provider==='Finnhub') document.getElementById('connInfo').textContent='Finnhub tick berasal dari venue berbeda; tick tidak dicampur ke candle Twelve Data.';
+        refreshMarketDataStatus();
+        return;
+      }
       const px = Number(price);
       const ts = Number(serverTsMs);
       const eventClockNowMs = Date.now() + (currentMarketType === 'CRYPTO' ? exchangeClockOffsetMs : 0);
@@ -1846,6 +1904,7 @@ tickCount++;
         updateTargetsBookedStatus(latestContext);
       }
 
+      publishMarketDataSnapshot({provider,source:marketDataSnapshot?.source || currentSourceLabel,marketType:currentMarketType,symbol:currentSymbol,interval:intervalSelect.value,candles:currentCandles,fetchedAtMs:marketDataSnapshot?.fetchedAt || Date.now(),streamActive:true,lastEventTsMs:ts});
       needsIndicatorRecalc = true;
       const nowMs = performance.now();
       if (nowMs - lastHeavyCalcMs >= INDICATOR_REFRESH_MS) {
@@ -1862,6 +1921,14 @@ tickCount++;
       const stepSec = getSyncedStepSeconds();
       const clockNowMs = Date.now() + (currentMarketType === 'CRYPTO' ? exchangeClockOffsetMs : 0);
       const nowSec = Math.floor(clockNowMs / 1000);
+      if (marketDataSnapshot) {
+        marketDataSnapshot.candleAgeMs=marketDataSnapshot.candleTimestampMs?Math.max(0,Date.now()-marketDataSnapshot.candleTimestampMs):Infinity;
+        marketDataSnapshot.tickAgeMs=marketDataSnapshot.tickTimestampMs?Math.max(0,Date.now()-marketDataSnapshot.tickTimestampMs):Infinity;
+        const limit=Math.max(DATA_FRESHNESS_MIN_SECONDS*1000,marketDataSnapshot.intervalMs*2);
+        marketDataSnapshot.dataFresh=Boolean(marketDataSnapshot.candleTimestampMs && marketDataSnapshot.candleAgeMs<=limit);
+        marketDataSnapshot.live=Boolean(marketDataSnapshot.streamActive && marketDataSnapshot.tickTimestampMs && marketDataSnapshot.tickAgeMs<=LIVE_TICK_MAX_AGE_MS);
+        refreshMarketDataStatus();
+      }
       if (lastAcceptedTradeTsMs && clockNowMs - lastAcceptedTradeTsMs > 6000) {
         const badge = document.getElementById('feedBadge');
         if (badge.textContent.includes('LIVE')) {
@@ -1970,7 +2037,7 @@ tickCount++;
           if (d.type === 'ping') return;
           if (Array.isArray(d.data) && d.data.length > 0) {
             const t = d.data[0];
-            onTick(t.p, t.t, t.v || 0);
+            onTick(t.p, t.t, t.v || 0, 'Finnhub');
             document.getElementById("feedBadge").textContent = "● FINNHUB LIVE — TICK DITERIMA";
           }
           if (d.type === 'error') {
@@ -2050,7 +2117,7 @@ tickCount++;
           const msg = JSON.parse(evt.data);
           if (msg && msg.p) {
             if (Number.isFinite(Number(msg.T)) && Number(msg.T) > 0) {
-              onTick(parseFloat(msg.p), Number(msg.T), parseFloat(msg.q || "0"));
+              onTick(parseFloat(msg.p), Number(msg.T), parseFloat(msg.q || "0"), 'Binance');
               document.getElementById("feedBadge").textContent = `● ${wsSymbol.toUpperCase()} LIVE — TRADE DITERIMA`;
               document.getElementById("connInfo").textContent = "Trade exchange valid diterima.";
             }
@@ -2122,6 +2189,7 @@ tickCount++;
       stopAllLiveFeeds();
       activeSignalState.key = '';
       currentCandles = [];
+      marketDataSnapshot = null;
       lastAcceptedTradeTsMs = 0;
       exchangeClockOffsetMs = 0;
       latestContext = null;
@@ -2165,6 +2233,7 @@ tickCount++;
               close: parseFloat(d[4]),
               volume: parseFloat(d[5])
             })));
+            publishMarketDataSnapshot({provider:'Binance',source:'Binance Spot',marketType:'CRYPTO',symbol:cSym,interval:intervalSelect.value,candles:currentCandles,fetchedAtMs:Date.now(),streamActive:false});
             candleSeries.setData(currentCandles);
             chart.priceScale('right').applyOptions({ autoScale: true });
             lastPrice = currentCandles[currentCandles.length - 1].close;
