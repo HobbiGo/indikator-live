@@ -2,7 +2,7 @@
 
 Branch: feature/real-live-no-demo
 
-This is an isolated foundation addition. It does not replace the current dashboard, provider routes, or production deployment.
+This work remains isolated to `feature/real-live-no-demo`; it does not touch `main` or Production. The PRO snapshot path is now connected to the Preview dashboard.
 
 ## What was added
 
@@ -11,11 +11,11 @@ This is an isolated foundation addition. It does not replace the current dashboa
 
 ## Workstream status
 
-1. **Data Foundation — partial.** Canonical validation and normalization primitives exist. Provider adapters, source-specific timestamp semantics, and a production gateway are not connected.
-2. **Live Candle Engine — partial.** Deterministic merge and gap detection exist. A verified exchange WebSocket adapter, heartbeat transport, reconnect loop, and REST backfill are not connected.
-3. **Snapshot Builder — foundation added.** Snapshot contract, unique ID, hash, quality evidence, and conservative status handling exist. Existing dashboard and APIs do not yet consume it.
-4. **Visual Candle Sync — not yet integrated.** Comparison helper exists. The chart still needs to consume the same snapshot and display provider, timeframe, status, latency, gap count, and FORMING state.
-5. **Market Intelligence — foundation added.** Trend, EMA20/EMA50, RSI14, 20-candle range, and volatility context use closed candles only. ADX, MACD, multi-timeframe confluence, robust structure detection, and historical evaluation remain.
+1. **Data Foundation — integrated baseline.** Twelve Data REST is routed through a dedicated snapshot endpoint; OHLC validation rejects impossible bars, gaps/rejected bars are recorded, and REST is never labelled LIVE.
+2. **Live Candle Engine — partial, provider REST only.** The dashboard refreshes provider OHLC snapshots every 30 seconds. A true provider WebSocket adapter, verified event timestamps, heartbeat, reconnect, and REST resync are not implemented yet. No tick is fabricated.
+3. **Snapshot Builder — integrated.** Snapshot ID/hash, candle status, data quality metadata, provider provenance, and a fail-closed AI context are returned by `/api/pro-snapshot`.
+4. **Visual Candle Sync — integrated for REST snapshots.** The chart consumes the snapshot candles, highlights a provider-supplied `FORMING` candle, and exposes snapshot ID/status. The separate quote cannot mutate chart OHLC.
+5. **Market Intelligence — integrated baseline.** Existing dashboard indicators and descriptive context consume closed candles from the same snapshot. Forming candles are excluded. Multi-timeframe confluence, robust structure evaluation, and historical performance evaluation remain.
 6. **AI Analysis — not connected.** Snapshot includes a constrained AI context contract. No AI provider call is made by this module and no AI result is represented as completed.
 7. **Final Testing — partial.** Automated unit tests were added. They must be run in the project environment, then provider integration, reconnect, stale-data, visual parity, and preview runtime tests must pass.
 
@@ -29,10 +29,11 @@ This is an isolated foundation addition. It does not replace the current dashboa
 
 ## Integration gates
 
-Do not wire this module into the current dashboard until:
-1. Existing fetchPublicYahooHistory and onTick paths are audited against the no-fallback/no-synthetic-candle policy.
-2. The chosen provider's actual streaming support and account entitlement are verified per market.
-3. REST bootstrap and stream updates are reconciled against provider-native closed candles.
-4. Unit tests and Preview runtime checks pass.
+Remaining gates before claiming a fully real-time PRO engine:
+1. Verify each provider's actual WebSocket entitlement and commercial display rights by asset class.
+2. Implement provider-specific WebSocket adapters with heartbeat, reconnect/backoff, event timestamps, and REST resync.
+3. Reconcile each closed stream candle with provider-native REST OHLC; reject conflicts and preserve audit events.
+4. Connect a real AI service only after snapshot + analytics grounding is complete; the current technical commentary is deterministic dashboard text, not an OpenAI response.
+5. Run automated tests, Preview runtime checks, stale/disconnect tests, and chart/snapshot parity checks after the requested implementation stages are complete.
 
 No Production or main changes are part of this work.
