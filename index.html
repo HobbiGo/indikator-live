@@ -2038,7 +2038,7 @@ tickCount++;
           if (Array.isArray(d.data) && d.data.length > 0) {
             const t = d.data[0];
             onTick(t.p, t.t, t.v || 0, 'Finnhub');
-            document.getElementById("feedBadge").textContent = "● FINNHUB LIVE — TICK DITERIMA";
+            document.getElementById("feedBadge").textContent = "● FINNHUB TICK — VALIDASI SUMBER";
           }
           if (d.type === 'error') {
             logFeed('Finnhub Error: ' + JSON.stringify(d));
