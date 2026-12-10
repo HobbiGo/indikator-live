@@ -878,6 +878,24 @@
       .performance-card { padding:13px 15px; }
     }
 
+  
+    /* User-facing terminal: keep diagnostics running internally, hide implementation telemetry. */
+    #lastUpdated,
+    #lastTick,
+    #latency,
+    #tickCount,
+    #tickRateBadge,
+    #dataQualityBadge,
+    #dataQualityDetails,
+    #streamProbeBadge,
+    #streamProbeDetails,
+    #candlePhaseText,
+    .provider-diagnostics,
+    .sidebar > .card:has(#log),
+    .candle-live-strip > div:first-child {
+      display: none !important;
+    }
+
   </style>
 </head>
 <body>
@@ -1057,11 +1075,11 @@
 
         <div class="pressure-box">
           <div class="pressure-labels">
-            <span style="color:var(--green);" id="buyPressureLabel">BUY PRESSURE: 50%</span>
-            <span style="color:var(--red);" id="sellPressureLabel">SELL PRESSURE: 50%</span>
+            <span style="color:var(--green);" id="buyPressureLabel">BUY BIAS EST.: —</span>
+            <span style="color:var(--red);" id="sellPressureLabel">SELL BIAS EST.: —</span>
           </div>
           <div class="pressure-bar">
-            <div class="pressure-buy-fill" id="buyPressureBar" style="width:50%;"></div>
+            <div class="pressure-buy-fill" id="buyPressureBar" style="width:0%;"></div>
           </div>
           <div class="pressure-note">
             Estimasi bias dari OHLC candle, RSI, dan MACD. Bukan data order book, volume transaksi pembeli/penjual, atau order flow bursa.
@@ -1679,9 +1697,12 @@
     }
 
     function computeBuySellPressure(ctx) {
-      if (!ctx || !ctx.lastCandle) return { buyPct: 50, sellPct: 50, pill: '<span class="sig-pill sig-wait">BALANCED</span>' };
-      const c = ctx.lastCandle;
-      const rng = Math.max(1e-9, c.high - c.low);
+      const c = ctx && ctx.lastCandle;
+      const inputs = c ? [c.open, c.high, c.low, c.close, ctx.rsi, ctx.macd && ctx.macd.histogram] : [];
+      if (!c || !inputs.every(Number.isFinite) || c.high <= c.low) {
+        return { buyPct: null, sellPct: null, pill: '<span class="sig-pill sig-wait">DATA BELUM CUKUP</span>' };
+      }
+      const rng = c.high - c.low;
       const closePos = (c.close - c.low) / rng;
       const bodyRatio = (c.close - c.open) / rng;
       const rsiBias = (ctx.rsi - 50) / 50;
@@ -1700,6 +1721,13 @@
 
     function updatePressureUI(ctx) {
       const p = computeBuySellPressure(ctx);
+      if (!Number.isFinite(p.buyPct) || !Number.isFinite(p.sellPct)) {
+        document.getElementById('buyPressureLabel').textContent = 'BUY BIAS EST.: —';
+        document.getElementById('sellPressureLabel').textContent = 'SELL BIAS EST.: —';
+        document.getElementById('buyPressureBar').style.width = '0%';
+        document.getElementById('pressureIndVal').innerHTML = p.pill;
+        return;
+      }
       document.getElementById('buyPressureLabel').textContent = `BUY BIAS EST.: ${p.buyPct}%`;
       document.getElementById('sellPressureLabel').textContent = `SELL BIAS EST.: ${p.sellPct}%`;
       document.getElementById('buyPressureBar').style.width = `${p.buyPct}%`;
@@ -1707,9 +1735,12 @@
     }
 
     function computeNextCandleDirection(ctx) {
-      if (!ctx) return { label: "NEXT: MENUNGGU DATA", cls: "next-wait", pill: '<span class="sig-pill sig-wait">WAIT</span>', score: 0 };
-      const c = ctx.lastCandle || { open: ctx.currentPrice, close: ctx.currentPrice, high: ctx.currentPrice, low: ctx.currentPrice };
-      const range = Math.max(1e-9, c.high - c.low);
+      const c = ctx && ctx.lastCandle;
+      const values = c ? [ctx.currentPrice, ctx.ema20, ctx.rsi, ctx.macd && ctx.macd.histogram, c.open, c.high, c.low, c.close] : [];
+      if (!c || !values.every(Number.isFinite) || c.high <= c.low) {
+        return { label: "NEXT: MENUNGGU DATA VALID", cls: "next-wait", pill: '<span class="sig-pill sig-wait">DATA BELUM CUKUP</span>', score: 0 };
+      }
+      const range = c.high - c.low;
       const closePosition = (c.close - c.low) / range;
       let score = 0;
       if (c.close > c.open) score += 1; else if (c.close < c.open) score -= 1;
