@@ -897,7 +897,7 @@
           <div class="ind-row"><span>EMA 20 / 50 / 200 Bias</span><strong id="emaVal">--</strong></div>
           <div class="ind-row"><span>RSI (14) Momentum</span><strong id="rsiVal">--</strong></div>
           <div class="ind-row"><span>MACD (12, 26, 9)</span><strong id="macdVal">--</strong></div>
-        <div class="ind-row"><span>AO (5, 34)</span><strong id="aoVal">--</strong></div>
+          <div class="ind-row"><span>AO (5, 34)</span><strong id="aoVal">--</strong></div>
           <div class="ind-row"><span>Volume Relatif (20)</span><strong id="volVal">--</strong></div>
           <div class="ind-row"><span>Support / Resistance</span><strong id="srVal">--</strong></div>
           <div class="ind-row"><span>Market News Sentiment</span><strong id="newsSentimentVal" style="color:var(--cyan)">--</strong></div>
@@ -1378,6 +1378,9 @@
       candleSeries.setData([]);
       ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
       macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]);
+      aoSeries.setData([]);
+      document.getElementById('aoSummary').textContent = 'Menunggu 34 candle';
+      document.getElementById('aoVal').textContent = 'Menunggu candle asli';
       cachedMarkers = []; cachedSR = { support: null, resistance: null };
       latestContext = null;
       latestAICommentaryKey = ''; latestAICommentary = '';
@@ -1475,7 +1478,7 @@
         : 'N/A — perlu 34 candle';
       if (candles.length < 200) {
         ema20Series.setData([]); ema50Series.setData([]); ema200Series.setData([]);
-        macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]); aoSeries.setData([]);
+        macdLineSeries.setData([]); macdSignalSeries.setData([]); macdHistSeries.setData([]);
         document.getElementById('adxVal').textContent = 'Butuh histori lebih banyak';
         document.getElementById('emaVal').textContent = 'Butuh 200 candle';
         document.getElementById('rsiVal').textContent = 'Menunggu data';
