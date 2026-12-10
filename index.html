@@ -180,7 +180,13 @@
 
     /* Keep market-session context; hide provider diagnostics from the user-facing terminal. */
     .status-bar > div:first-child,
-    .sidebar > .card.provider-diagnostics {
+    .sidebar > .card.provider-diagnostics,
+    #dataQualityBadge,
+    #dataQualityDetails,
+    #streamProbeBadge,
+    #streamProbeDetails,
+    .provider-diagnostics,
+    #connInfo {
       display: none !important;
     }
 
@@ -2057,73 +2063,98 @@
     }
 
     function calculateConfluenceScore(ctx) {
-      const weights = { trend: 35, rsi: 25, macd: 20, dmi: 20 };
-      let bullish = 0;
-      let bearish = 0;
-      let available = 0;
-      const add = (weight, direction) => {
+      const weights = { trend: 30, price: 15, rsi: 15, macd: 20, dmi: 20 };
+      let bullish = 0, bearish = 0, available = 0;
+      const reasons = [];
+      const add = (weight, direction, detail) => {
         available += weight;
-        if (direction > 0) bullish += weight;
-        else if (direction < 0) bearish += weight;
+        if (direction > 0) { bullish += weight; reasons.push('Bullish: ' + detail); }
+        else if (direction < 0) { bearish += weight; reasons.push('Bearish: ' + detail); }
+        else reasons.push('Netral: ' + detail);
       };
+      const values = [ctx.currentPrice, ctx.ema20, ctx.ema50, ctx.ema200, ctx.rsi,
+        ctx.macd && ctx.macd.histogram, ctx.adx, ctx.plusDI, ctx.minusDI];
+      if (!values.every(Number.isFinite)) {
+        return { score: 50, bullish: 0, bearish: 0, available: 0, ready: false,
+          reasons: ['Data indikator belum lengkap atau belum valid.'] };
+      }
 
-      const priceVsEma200 = ctx.currentPrice > ctx.ema200 ? 1 : ctx.currentPrice < ctx.ema200 ? -1 : 0;
-      const ema20Vs50 = ctx.ema20 > ctx.ema50 ? 1 : ctx.ema20 < ctx.ema50 ? -1 : 0;
-      const trendDirection = priceVsEma200 === ema20Vs50 ? priceVsEma200 : 0;
-      add(weights.trend, trendDirection);
-
-      const rsiDirection = ctx.rsi >= 55 ? 1 : ctx.rsi <= 45 ? -1 : 0;
-      add(weights.rsi, rsiDirection);
-
+      const emaStack = ctx.ema20 > ctx.ema50 && ctx.ema50 > ctx.ema200 ? 1
+        : ctx.ema20 < ctx.ema50 && ctx.ema50 < ctx.ema200 ? -1 : 0;
+      add(weights.trend, emaStack, 'susunan EMA20/50/200');
+      const priceDirection = ctx.currentPrice > ctx.ema20 ? 1 : ctx.currentPrice < ctx.ema20 ? -1 : 0;
+      add(weights.price, priceDirection, 'harga terhadap EMA20');
+      // RSI extremes are not automatically treated as reversal signals.
+      const rsiDirection = ctx.rsi >= 52 && ctx.rsi <= 68 ? 1
+        : ctx.rsi <= 48 && ctx.rsi >= 32 ? -1 : 0;
+      add(weights.rsi, rsiDirection, 'momentum RSI');
       const macdDirection = ctx.macd.histogram > 0 ? 1 : ctx.macd.histogram < 0 ? -1 : 0;
-      add(weights.macd, macdDirection);
-
+      add(weights.macd, macdDirection, 'arah MACD histogram');
       const dmiDirection = ctx.plusDI > ctx.minusDI ? 1 : ctx.minusDI > ctx.plusDI ? -1 : 0;
-      add(weights.dmi, Number.isFinite(ctx.adx) && ctx.adx >= 20 ? dmiDirection : 0);
+      add(weights.dmi, dmiDirection, 'dominasi DI+/DI-');
 
       const score = available ? Math.round(50 + ((bullish - bearish) / available) * 50) : 50;
-      return { score: Math.max(0, Math.min(100, score)), bullish, bearish, available };
+      return { score: Math.max(0, Math.min(100, score)), bullish, bearish, available,
+        ready: available === 100, emaStack, priceDirection, rsiDirection, macdDirection, dmiDirection, reasons };
     }
 
     function applySignalBaselineToUI(ctx) {
       if (!ctx) return;
       const mode = document.getElementById('modeSelect').value;
       const confluence = calculateConfluenceScore(ctx);
-      const minAdx = mode === 'STRICT_5M_15M' ? 20 : 18;
-      const buyThreshold = mode === 'STRICT_5M_15M' ? 70 : 62;
-      const sellThreshold = mode === 'STRICT_5M_15M' ? 30 : 38;
+      const minAdx = mode === 'STRICT_5M_15M' ? 20 : 16;
+      const threshold = mode === 'STRICT_5M_15M' ? 70 : 65;
+      const buyConfirmed = confluence.ready && ctx.adx >= minAdx && confluence.score >= threshold &&
+        confluence.emaStack === 1 && confluence.priceDirection === 1 &&
+        confluence.macdDirection === 1 && confluence.dmiDirection === 1 &&
+        ctx.rsi >= 52 && ctx.rsi < 70;
+      const sellConfirmed = confluence.ready && ctx.adx >= minAdx && confluence.score <= (100 - threshold) &&
+        confluence.emaStack === -1 && confluence.priceDirection === -1 &&
+        confluence.macdDirection === -1 && confluence.dmiDirection === -1 &&
+        ctx.rsi <= 48 && ctx.rsi > 30;
 
-      let direction = 'WAIT / CHOPPY';
-      if (Number.isFinite(ctx.adx) && ctx.adx >= minAdx && confluence.score >= buyThreshold) direction = 'BUY STRENGTH';
-      else if (Number.isFinite(ctx.adx) && ctx.adx >= minAdx && confluence.score <= sellThreshold) direction = 'SELL STRENGTH';
-
-      const isBuy = direction.includes('BUY');
-      const isSell = direction.includes('SELL');
-      const sigPlan = syncActiveSignalEntry(ctx, direction);
-      const entry = sigPlan.entryPrice;
-
+      const direction = buyConfirmed ? 'BUY • KONFIRMASI' : sellConfirmed ? 'SELL • KONFIRMASI' : 'WAIT • BELUM SELARAS';
       const sigEl = document.getElementById('signalText');
       sigEl.textContent = direction;
-      sigEl.className = 'signal-direction ' + (isBuy ? 'bullish' : isSell ? 'bearish' : 'neutral');
-      document.getElementById('confidenceText').textContent = `${confluence.score}/100`;
-      document.getElementById('triggerStatusText').textContent = isBuy
-        ? `Strength Above ${formatPrice(ctx.ema20, ctx.marketType)}`
-        : isSell
-        ? `Weakness Below ${formatPrice(ctx.ema20, ctx.marketType)}`
-        : 'Menunggu keselarasan indikator dan kekuatan tren yang memadai';
+      sigEl.className = 'signal-direction ' + (buyConfirmed ? 'bullish' : sellConfirmed ? 'bearish' : 'neutral');
+      document.getElementById('confidenceText').textContent = confluence.ready ? `${confluence.score}/100` : 'DATA BELUM CUKUP';
+      document.getElementById('triggerStatusText').textContent = buyConfirmed
+        ? 'Konfirmasi bullish: harga di atas EMA20 dan indikator utama searah.'
+        : sellConfirmed
+        ? 'Konfirmasi bearish: harga di bawah EMA20 dan indikator utama searah.'
+        : !confluence.ready ? 'Menunggu seluruh indikator valid.'
+        : ctx.adx < minAdx ? 'Kekuatan tren belum memenuhi batas ADX.'
+        : 'Sinyal belum dikonfirmasi: EMA, harga, RSI, MACD, dan DI harus selaras.';
       document.getElementById('triggerPriceText').textContent = formatPricePrefix(ctx.ema20, ctx.marketType);
-      document.getElementById('entryVal').textContent = formatPricePrefix(entry, ctx.marketType);
-      document.getElementById('slVal').textContent = formatPricePrefix(sigPlan.sl, ctx.marketType);
 
-      updateTargetsBookedStatus(ctx);
-
-      document.getElementById('aiReasoningText').textContent =
-        `${ctx.symbol} (${ctx.interval.toUpperCase()}) Last ${formatPricePrefix(ctx.currentPrice, ctx.marketType)} • RSI ${ctx.rsi.toFixed(1)} • ADX ${ctx.adx.toFixed(1)} • MACD Hist ${ctx.macd.histogram.toFixed(2)}. Confluence ${confluence.score}/100 (alignment score, not profit probability). Bullish weight ${confluence.bullish}; bearish weight ${confluence.bearish}. Gunakan sebagai informasi analitis, bukan kepastian hasil.`;
-      const aiKey = [ctx.marketType, ctx.symbol, ctx.interval].join(':');
-      if (latestAICommentaryKey === aiKey && latestAICommentary) {
-        document.getElementById('aiReasoningText').textContent = latestAICommentary;
+      if (buyConfirmed || sellConfirmed) {
+        const sigPlan = syncActiveSignalEntry(ctx, direction);
+        document.getElementById('entryVal').textContent = formatPricePrefix(sigPlan.entryPrice, ctx.marketType);
+        document.getElementById('slVal').textContent = formatPricePrefix(sigPlan.sl, ctx.marketType);
+        updateTargetsBookedStatus(ctx);
+      } else {
+        activeSignalState = { key: '', direction, entryPrice: null, sl: null, t1: null, t2: null, t3: null };
+        document.getElementById('entryVal').textContent = '—';
+        document.getElementById('slVal').textContent = '—';
+        document.getElementById('targetsList').innerHTML = '<div class="target-row"><span>T1–T3</span><span>Menunggu sinyal valid</span><span class="pending-tag">WAIT</span></div>';
       }
+
+      const summary = [
+        `${ctx.symbol} • ${ctx.interval.toUpperCase()} • Harga ${formatPricePrefix(ctx.currentPrice, ctx.marketType)}`,
+        `BUY ${buyConfirmed ? 'terkonfirmasi' : 'belum terkonfirmasi'}; SELL ${sellConfirmed ? 'terkonfirmasi' : 'belum terkonfirmasi'}.`,
+        `Confluence ${confluence.score}/100 • ADX ${ctx.adx.toFixed(1)} • RSI ${ctx.rsi.toFixed(1)} • MACD histogram ${ctx.macd.histogram.toFixed(4)}.`,
+        confluence.reasons.join(' | '),
+        'Skor adalah ukuran keselarasan indikator, bukan probabilitas keuntungan atau instruksi transaksi.'
+      ].join(' ');
+      document.getElementById('aiReasoningText').textContent =
+        latestAICommentaryKey === [ctx.marketType, ctx.symbol, ctx.interval].join(':') && latestAICommentary
+          ? latestAICommentary + ' ' + summary : summary;
       renderNewsContextCommentary();
+    }
+
+    function renderTechnicalCommentary(ctx) {
+      // Do not overwrite the complete signal analysis rendered above.
+      if (!ctx || !document.getElementById('aiReasoningText')) return;
     }
 
     function onTick(price, serverTsMs, qty = 0) {
