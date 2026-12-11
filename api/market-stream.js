@@ -1,4 +1,5 @@
 const STATE_KEY = "__indicatorFinnhubStreamState";
+const { quality: marketDataQuality } = require("../lib/market-data-quality");
 
 function getState() {
   if (!globalThis[STATE_KEY]) {
@@ -103,20 +104,43 @@ function connectUpstream(state) {
         if (!providerSymbol || !Number.isFinite(timestampMs) || !Number.isFinite(price) || price <= 0) continue;
 
         const ids = state.subscribers.get(providerSymbol);
-        if (ids) {
-          for (const id of ids) {
-            const client = state.clients.get(id);
-            writeEvent(client, "tick", {
-              provider: "Finnhub",
-              providerSymbol,
-              market: client && client.market,
-              requestedSymbol: client && client.requestedSymbol,
-              price,
-              volume: Number.isFinite(volume) && volume > 0 ? volume : 0,
-              timestampMs,
-              receivedAtMs: messageReceivedAtMs,
-              providerToServerLatencyMs: messageReceivedAtMs - timestampMs
-            });
+        let qualityResult = null;
+        if (ids && ids.size) {
+          const firstClient = state.clients.get(ids.values().next().value);
+          qualityResult = marketDataQuality.checkTick({
+            symbol: (firstClient && firstClient.requestedSymbol) || providerSymbol,
+            price: price,
+            time: timestampMs,
+            id: trade.i || trade.id || null
+          });
+          const blockingIssues = ["INVALID_PRICE", "INVALID_TIME", "STALE_TICK", "DUPLICATE_TICK", "OUT_OF_ORDER"];
+          const rejectTick = qualityResult.issues.some(function(issue) { return blockingIssues.includes(issue); });
+          if (!rejectTick) {
+            for (const id of ids) {
+              const client = state.clients.get(id);
+              writeEvent(client, "tick", {
+                provider: "Finnhub",
+                providerSymbol: providerSymbol,
+                market: client && client.market,
+                requestedSymbol: client && client.requestedSymbol,
+                price: price,
+                volume: Number.isFinite(volume) && volume > 0 ? volume : 0,
+                timestampMs: timestampMs,
+                receivedAtMs: messageReceivedAtMs,
+                providerToServerLatencyMs: messageReceivedAtMs - timestampMs,
+                dataQuality: {
+                  quality: qualityResult.quality,
+                  score: qualityResult.score,
+                  issues: qualityResult.issues
+                }
+              });
+            }
+          } else {
+            console.warn("[MARKET_DATA_QUALITY_REJECT] " + JSON.stringify({
+              symbol: qualityResult.symbol,
+              issues: qualityResult.issues,
+              timestampMs: timestampMs
+            }));
           }
         }
 
