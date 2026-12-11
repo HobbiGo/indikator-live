@@ -31,10 +31,11 @@ module.exports=async function(req,res){
     const response=await fetch(url.toString(),{signal:controller.signal,headers:{Authorization:"apikey "+key,Accept:"application/json"}});
     const payload=await response.json().catch(()=>({}));
     if(!response.ok||payload.status==="error"||!Array.isArray(payload.values))return res.status(response.status===429?429:502).json({error:String(payload.message||"Twelve Data tidak mengembalikan histori OHLC. Periksa simbol, paket, dan kuota API.").slice(0,260),provider:"Twelve Data",symbol:providerSymbol,code:payload.code||null});
-    const normalized=normalizeTwelveDataCandles(payload.values);
+    const fetchedAt=new Date(),nowSeconds=Math.floor(fetchedAt.getTime()/1000);
+    const normalized=normalizeTwelveDataCandles(payload.values,{nowSeconds,maxFutureSeconds:120,maxKeep:600});
     const candles=normalized.candles;
-    if(!candles.length)return res.status(502).json({error:"Twelve Data tidak mengembalikan candle OHLC valid.",provider:"Twelve Data",symbol:providerSymbol});
-    const fetchedAt=new Date(),nowSeconds=Math.floor(fetchedAt.getTime()/1000),quality=inspectCandleSeries(candles,intervalSeconds,nowSeconds);
+    if(!candles.length)return res.status(502).json({error:"Twelve Data tidak mengembalikan candle OHLC valid setelah validasi waktu dan harga.",provider:"Twelve Data",symbol:providerSymbol,dataQuality:{invalidRows:normalized.invalidRows,duplicateTimestamps:normalized.duplicateTimestamps,futureRows:normalized.futureRows}});
+    const quality=inspectCandleSeries(candles,intervalSeconds,nowSeconds);
     const meta=payload.meta||{};
     res.setHeader("Cache-Control","private, max-age=0, no-store");
     return res.status(200).json({
@@ -54,7 +55,9 @@ module.exports=async function(req,res){
         ...quality,
         invalidRows:normalized.invalidRows,
         duplicateTimestamps:normalized.duplicateTimestamps,
-        integrityStatus:normalized.invalidRows||normalized.duplicateTimestamps?"DEGRADED":"CHECKED",
+        futureRows:normalized.futureRows,
+        droppedFutureRows:normalized.droppedFutureRows,
+        integrityStatus:normalized.invalidRows||normalized.duplicateTimestamps||normalized.futureRows?"DEGRADED":"CHECKED",
         freshnessStatus:"UNVERIFIED_REST_SNAPSHOT",
         streamActive:false
       },
