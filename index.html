@@ -959,6 +959,11 @@
     };
 
     let currentCandles = [];
+    // Server receive time synchronizes the UI clock; provider event time anchors OHLC buckets.
+    let serverClockOffsetMs = 0;
+    let latestLiveEventTimeMs = 0;
+    const liveTickCandles = new Map();
+    const liveTickLastEventMs = new Map();
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
     let currentSourceLabel = 'PROVIDER SNAPSHOT';
@@ -1461,7 +1466,18 @@
         const normalized=normalizeCandleSeries(Array.isArray(payload.candles)?payload.candles:[]);
         if(!normalized.length)throw new Error('Twelve Data tidak mengirim candle OHLC valid');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
-        currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
+        // Keep stream updates when the slower REST history refresh arrives.
+        const mergedByTime = new Map(normalized.map(c => [c.time, { ...c }]));
+        for (const [time, live] of liveTickCandles.entries()) {
+          const base = mergedByTime.get(time);
+          mergedByTime.set(time, base ? {
+            time, open: base.open, high: Math.max(base.high, live.high),
+            low: Math.min(base.low, live.low), close: live.close,
+            volume: Math.max(Number(base.volume)||0, Number(live.volume)||0)
+          } : { ...live });
+        }
+        currentCandles=Array.from(mergedByTime.values()).sort((a,b)=>a.time-b.time).slice(-600);
+        candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
         let quotePrice=lastCandle.close,quoteTime=null,quoteSource='Twelve Data candle close',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
         try{
@@ -1530,6 +1546,13 @@
           let tick;
           try { tick = JSON.parse(event.data); } catch (_) { return; }
           streamProbeTickCount++;
+          const tickMarket = String(tick.market || '').toUpperCase();
+          const tickSymbol = String(tick.requestedSymbol || '').toUpperCase();
+          if (tickMarket === String(currentMarketType).toUpperCase() &&
+              tickSymbol === String(currentSymbol).toUpperCase() &&
+              Number.isFinite(Number(tick.timestampMs)) && Number(tick.timestampMs) > 0) {
+            onTick(Number(tick.price), Number(tick.timestampMs), Number(tick.volume) || 0, tick);
+          }
           const browserReceivedAtMs = Date.now();
           const providerTimestampAgeMs = Number.isFinite(Number(tick.timestampMs))
             ? Math.max(0, browserReceivedAtMs - Number(tick.timestampMs))
@@ -1537,12 +1560,12 @@
           const serverAge = Number.isFinite(Number(tick.providerToServerLatencyMs))
             ? Math.round(Number(tick.providerToServerLatencyMs))
             : null;
-          const browserAge = providerTimestampAgeMs === null ? 'N/A' : Math.round(providerTimestampAgeMs) + 'ms';
+          const browserAge = 'not used (device clock may drift)';
           badge.textContent = 'FINNHUB STREAM: RECEIVING • ' + streamProbeTickCount + ' TICKS';
           details.textContent = String(tick.providerSymbol || 'symbol') +
-            ' • timestamp age server: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
-            ' • timestamp age browser: ' + browserAge +
-            ' • diagnostic only; candle source not merged';
+            ' • provider→server delay: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
+            ' • device clock excluded from latency measurement' +
+            ' • provider event timestamp drives candle bucket';
         });
         source.onerror = () => {
           if (finnhubEventSource !== source) return;
@@ -1804,34 +1827,45 @@
       renderNewsContextCommentary();
     }
 
-    function onTick(price, serverTsMs, qty = 0) {
+    function onTick(price, providerTsMs, qty = 0, tickMeta = {}) {
       const px = Number(price);
-      const ts = Number(serverTsMs) || Date.now();
-      if (!Number.isFinite(px) || px <= 0) return;
+      const rawTs = Number(providerTsMs);
+      const ts = Number.isFinite(rawTs) && rawTs > 0 ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : 0;
+      if (!Number.isFinite(px) || px <= 0 || !ts) return;
+      const receivedAtMs = Number(tickMeta.receivedAtMs);
+      if (Number.isFinite(receivedAtMs) && receivedAtMs > 0) serverClockOffsetMs = receivedAtMs - Date.now();
 
       const stepSec = getSyncedStepSeconds();
       if (!currentCandles.length) seedInitialCandles();
 
       tickCount++;
       tickCountThisSec++;
+      const isNewestEvent = ts >= latestLiveEventTimeMs;
+      if (isNewestEvent) latestLiveEventTimeMs = ts;
 
-      const latency = Math.max(0, (Date.now() - ts) / 1000);
+      const providerLatencyMs = Number(tickMeta.providerToServerLatencyMs);
       const latEl = document.getElementById('latency');
-      latEl.textContent = latency.toFixed(1) + 's';
-      latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
-      document.getElementById('tickCount').textContent = tickCount;
-      document.getElementById('lastTick').textContent = new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false });
-
-      if (lastPrice !== 0) {
-        const diff = px - lastPrice;
-        const chgEl = document.getElementById('change');
-        chgEl.textContent = `${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff).toFixed(2)}`;
-        chgEl.className = diff >= 0 ? 'ok' : 'bad';
+      if (Number.isFinite(providerLatencyMs) && providerLatencyMs >= 0) {
+        const latency = providerLatencyMs / 1000;
+        latEl.textContent = latency.toFixed(1) + 's (server)';
+        latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
+      } else {
+        latEl.textContent = 'N/A • provider timing unavailable';
+        latEl.className = 'warn';
       }
-
-      livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
-      document.getElementById('lastUpdated').textContent = `Live: ${formatClockWIB(Math.floor(ts / 1000))} WIB`;
-      lastPrice = px;
+      document.getElementById('tickCount').textContent = tickCount;
+      if (isNewestEvent) {
+        document.getElementById('lastTick').textContent = new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false });
+        if (lastPrice !== 0) {
+          const diff = px - lastPrice;
+          const chgEl = document.getElementById('change');
+          chgEl.textContent = `${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff).toFixed(2)}`;
+          chgEl.className = diff >= 0 ? 'ok' : 'bad';
+        }
+        livePriceEl.textContent = formatPricePrefix(px, currentMarketType);
+        document.getElementById('lastUpdated').textContent = `Live: ${formatClockWIB(Math.floor(ts / 1000))} WIB`;
+        lastPrice = px;
+      }
 
       const bucket = Math.floor(Math.floor(ts / 1000) / stepSec) * stepSec;
       const lastIdx = currentCandles.length - 1;
@@ -1843,7 +1877,13 @@
         currentCandles = [updatedC];
         candleSeries.setData(currentCandles);
       } else if (bucket < lastC.time) {
-        return;
+        const olderIdx = currentCandles.findIndex(c => c.time === bucket);
+        if (olderIdx < 0) return;
+        const older = currentCandles[olderIdx];
+        const previousEventMs = liveTickLastEventMs.get(bucket) || 0;
+        updatedC = { time: bucket, open: older.open, high: Math.max(older.high, px), low: Math.min(older.low, px), close: ts >= previousEventMs ? px : older.close, volume: Math.max(Number(older.volume)||0, Number(qty)||0) };
+        currentCandles[olderIdx] = updatedC;
+        candleSeries.setData(currentCandles);
       } else if (bucket > lastC.time) {
         updatedC = {
           time: bucket,
@@ -1857,21 +1897,31 @@
         if (currentCandles.length > 240) currentCandles.shift();
         candleSeries.update(updatedC);
       } else if (bucket === lastC.time) {
+        const previousEventMs = liveTickLastEventMs.get(bucket) || 0;
         updatedC = {
           time: lastC.time,
           open: lastC.open,
           high: Math.max(lastC.high, px),
           low: Math.min(lastC.low, px),
-          close: px,
+          close: ts >= previousEventMs ? px : lastC.close,
           volume: (lastC.volume || 0) + (qty || 0)
         };
         currentCandles[lastIdx] = updatedC;
         candleSeries.update(updatedC);
       }
 
+      if (updatedC) {
+        liveTickCandles.set(bucket, { ...updatedC });
+        liveTickLastEventMs.set(bucket, Math.max(liveTickLastEventMs.get(bucket)||0, ts));
+        while (liveTickCandles.size > 600) {
+          const oldest = Math.min(...liveTickCandles.keys());
+          liveTickCandles.delete(oldest); liveTickLastEventMs.delete(oldest);
+        }
+      }
+
       if (latestContext) {
-        latestContext.currentPrice = px;
-        if (updatedC) latestContext.lastCandle = updatedC;
+        if (isNewestEvent) latestContext.currentPrice = px;
+        if (updatedC && updatedC.time === currentCandles[currentCandles.length - 1].time) latestContext.lastCandle = updatedC;
         updatePressureUI(latestContext);
         updateNextCandleUI(latestContext);
         updateTargetsBookedStatus(latestContext);
@@ -1891,7 +1941,7 @@
     function tickOneSecondLoop() {
       const nowMs = performance.now();
       const stepSec = getSyncedStepSeconds();
-      const nowSec = Math.floor(Date.now() / 1000);
+      const nowSec = Math.floor((Date.now() + serverClockOffsetMs) / 1000);
       const currentBucket = Math.floor(nowSec / stepSec);
       const nextBucketSec = (currentBucket + 1) * stepSec;
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
@@ -2055,7 +2105,7 @@
       }
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
-      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
+      stopAllLiveFeeds();liveTickCandles.clear();liveTickLastEventMs.clear();serverClockOffsetMs=0;latestLiveEventTimeMs=0;activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
       currentMarketType=market;currentSymbol=symbol;document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
       if(market==='IDX'&&intervalSelect.value!=='1d'){
         intervalSelect.value='1d';
