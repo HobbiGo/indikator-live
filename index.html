@@ -2060,7 +2060,7 @@
         const riskLabel = highCount >= 3 ? 'RISIKO MAKRO TINGGI' : highCount >= 1 ? 'ADA KATALIS MAKRO PENTING' : mediumCount >= 2 ? 'PANTAU PERKEMBANGAN MAKRO' : items.length ? 'DAMPAK TERBATAS / CAMPURAN' : 'BELUM ADA HEADLINE RELEVAN';
         latestNewsAnalysis = {items, riskLabel, highCount, mediumCount, sourceCount:payload.sourceCount || 0, updatedAt:payload.updatedAt || null};
         if (latestContext) latestContext.marketNews = latestNewsAnalysis;
-        sourceLabelEl.textContent = (payload.sourceCount || 0) + '/' + (payload.sourceTotal || 0) + ' SUMBER • AUTO 3 MENIT';
+        sourceLabelEl.textContent = (payload.sourceCount || 0) + '/' + (payload.sourceTotal || 0) + ' SUMBER • AUTO 1 MENIT';
         if (!items.length) newsListEl.textContent = 'Feed terhubung, tetapi belum ada berita relevan untuk pasar ini. Berita tidak dibuat-buat.';
         else newsListEl.innerHTML = items.map(item => {
           const date = item.publishedAt ? new Date(item.publishedAt).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'}) + ' WIB' : 'Waktu tidak tersedia';
@@ -2076,7 +2076,7 @@
         sourceLabelEl.textContent = 'RSS TIDAK TERSEDIA'; newsListEl.textContent = 'Server berita belum dapat mengambil RSS. Tidak menampilkan headline palsu. Coba lagi otomatis beberapa menit lagi.';
         document.getElementById('newsSentimentVal').innerHTML = 'N/A <span class="sig-pill sig-wait">FEED OFFLINE</span>'; logFeed('News RSS gagal dimuat. Indikator teknikal tetap berjalan tanpa konteks berita.');
       } finally {
-        newsRequestInFlight = false; if (!newsRefreshTimer) newsRefreshTimer = setInterval(() => fetchLiveMarketNews(currentMarketType, currentSymbol), 180000);
+        newsRequestInFlight = false; if (!newsRefreshTimer) newsRefreshTimer = setInterval(() => fetchLiveMarketNews(currentMarketType, currentSymbol), 60000);
       }
     }
     function detectMarketTypeAuto(cleanSym) {
