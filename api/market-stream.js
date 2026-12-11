@@ -214,9 +214,7 @@ module.exports = function handler(req, res) {
     res.setHeader("Allow", "GET, HEAD");
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (process.env.VERCEL_ENV === "production") {
-    return res.status(403).json({ error: "Finnhub stream test endpoint is disabled in Production." });
-  }
+  // Live market stream is enabled in Production; API credentials remain server-side.
   const origin = req.headers.origin;
   const host = req.headers.host;
   if (origin && host) {
