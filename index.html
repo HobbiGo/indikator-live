@@ -1290,6 +1290,10 @@
     };
 
     let currentCandles = [];
+    // Provider event time drives candle buckets; server receive time drives latency/clock sync.
+    let serverClockOffsetMs = 0;
+    const liveTickCandles = new Map();
+    const liveTickLastEventMs = new Map();
     let currentMarketType = 'METAL';
     let currentSymbol = 'XAU';
     let currentSourceLabel = 'PROVIDER SNAPSHOT';
@@ -1827,7 +1831,18 @@
         const normalized = normalizeCandleSeries(rawCandles);
         if(!normalized.length)throw new Error('Respons berhasil diterima, tetapi format/waktu/OHLC candle tidak valid.');
         const visibleRange=isRefresh?chart.timeScale().getVisibleLogicalRange():null;
-        currentCandles=normalized;candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
+        // REST refresh must never roll back a candle already advanced by a newer stream tick.
+        const mergedByTime = new Map(normalized.map(c => [c.time, { ...c }]));
+        for (const [time, live] of liveTickCandles.entries()) {
+          const base = mergedByTime.get(time);
+          mergedByTime.set(time, base ? {
+            time, open: base.open, high: Math.max(base.high, live.high),
+            low: Math.min(base.low, live.low), close: live.close,
+            volume: Math.max(Number(base.volume)||0, Number(live.volume)||0)
+          } : { ...live });
+        }
+        currentCandles=Array.from(mergedByTime.values()).sort((a,b)=>a.time-b.time).slice(-600);
+        candleSeries.setData(currentCandles);chart.priceScale('right').applyOptions({autoScale:true});
         const lastCandle=currentCandles[currentCandles.length-1];
         let quotePrice=lastCandle.close,quoteTime=null,quoteSource='harga penutupan pasar',quoteAvailable=false,quoteDelay='provider delay unknown',quoteChange=null,quotePercent=null,quoteFetchedAt=null;
         try{
@@ -1904,7 +1919,7 @@
           if (tickMarket === String(currentMarketType).toUpperCase() &&
               tickSymbol === String(currentSymbol).toUpperCase() &&
               Number.isFinite(Number(tick.timestampMs)) && Number(tick.timestampMs) > 0) {
-            onTick(Number(tick.price), Number(tick.timestampMs), Number(tick.volume) || 0);
+            onTick(Number(tick.price), Number(tick.timestampMs), Number(tick.volume) || 0, tick);
           }
           const browserReceivedAtMs = Date.now();
           const providerTimestampAgeMs = Number.isFinite(Number(tick.timestampMs))
@@ -2237,9 +2252,13 @@
       }
     }
 
-    function onTick(price, serverTsMs, qty = 0) {
+    function onTick(price, providerTsMs, qty = 0, tickMeta = {}) {
       const px = Number(price);
-      const ts = Number(serverTsMs) || Date.now();
+      const rawTs = Number(providerTsMs);
+      const ts = Number.isFinite(rawTs) && rawTs > 0 ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : 0;
+      if (!ts) return;
+      const receivedAtMs = Number(tickMeta.receivedAtMs);
+      if (Number.isFinite(receivedAtMs) && receivedAtMs > 0) serverClockOffsetMs = receivedAtMs - Date.now();
       if (!Number.isFinite(px) || px <= 0) return;
 
       const stepSec = getSyncedStepSeconds();
@@ -2248,11 +2267,17 @@
       tickCount++;
       tickCountThisSec++;
 
-      const latency = Math.max(0, (Date.now() - ts) / 1000);
+      const providerLatencyMs = Number(tickMeta.providerToServerLatencyMs);
       const latEl = document.getElementById('latency');
       if (latEl) {
-        latEl.textContent = latency.toFixed(1) + 's';
-        latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
+        if (Number.isFinite(providerLatencyMs) && providerLatencyMs >= 0) {
+          const latency = providerLatencyMs / 1000;
+          latEl.textContent = latency.toFixed(1) + 's (server)';
+          latEl.className = latency <= 3 ? 'ok' : latency <= 6 ? 'warn' : 'bad';
+        } else {
+          latEl.textContent = 'N/A • waktu provider tidak tersedia';
+          latEl.className = 'warn';
+        }
       }
       const tickCountEl = document.getElementById('tickCount');
       if (tickCountEl) tickCountEl.textContent = tickCount;
@@ -2279,7 +2304,13 @@
         currentCandles = [updatedC];
         candleSeries.setData(currentCandles);
       } else if (bucket < lastC.time) {
-        return;
+        const olderIdx = currentCandles.findIndex(c => c.time === bucket);
+        if (olderIdx < 0) return;
+        const older = currentCandles[olderIdx];
+        const previousEventMs = liveTickLastEventMs.get(bucket) || 0;
+        updatedC = { time: bucket, open: older.open, high: Math.max(older.high, px), low: Math.min(older.low, px), close: ts >= previousEventMs ? px : older.close, volume: Math.max(Number(older.volume)||0, Number(qty)||0) };
+        currentCandles[olderIdx] = updatedC;
+        candleSeries.setData(currentCandles);
       } else if (bucket > lastC.time) {
         updatedC = {
           time: bucket,
@@ -2305,6 +2336,15 @@
         candleSeries.update(updatedC);
       }
 
+      if (updatedC) {
+        liveTickCandles.set(bucket, { ...updatedC });
+        liveTickLastEventMs.set(bucket, Math.max(liveTickLastEventMs.get(bucket)||0, ts));
+        while (liveTickCandles.size > 600) {
+          const oldest = Math.min(...liveTickCandles.keys());
+          liveTickCandles.delete(oldest); liveTickLastEventMs.delete(oldest);
+        }
+      }
+
       if (latestContext) {
         latestContext.currentPrice = px;
         if (updatedC) latestContext.lastCandle = updatedC;
@@ -2327,7 +2367,7 @@
     function tickOneSecondLoop() {
       const nowMs = performance.now();
       const stepSec = getSyncedStepSeconds();
-      const nowSec = Math.floor(Date.now() / 1000);
+      const nowSec = Math.floor((Date.now() + serverClockOffsetMs) / 1000);
       const currentBucket = Math.floor(nowSec / stepSec);
       const nextBucketSec = (currentBucket + 1) * stepSec;
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
@@ -2492,7 +2532,7 @@
       else{const selected=symbolSelect.value.split(':');market=selected[0];symbol=selected[1];}
       if(market==='CRYPTO'&&!symbol.endsWith('USDT')&&!symbol.endsWith('USD'))symbol+='USDT';
       if(publicMarketRefreshTimer){clearInterval(publicMarketRefreshTimer);publicMarketRefreshTimer=null;}
-      stopAllLiveFeeds();activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
+      stopAllLiveFeeds();liveTickCandles.clear();liveTickLastEventMs.clear();serverClockOffsetMs=0;activeSignalState.key='';currentCandles=[];candleSeries.setData([]);lastPrice=0;tickCount=0;tickCountThisSec=0;lastPublicQuotePrice=null;previousPublicQuotePrice=null;loggedHistoryStatusFor='';
       latestMarketSnapshot=null;latestAIRequestKey='';latestAICommentaryKey='';latestAICommentary='';
       const aiPanel=document.getElementById('marketIntelligenceAI');if(aiPanel)aiPanel.textContent='Menunggu analisis dari snapshot aktif.';
       currentMarketType=market;currentSymbol=symbol;setActiveWatchlist(market,symbol);document.getElementById('displayPair').textContent=formatDisplayPair(market,symbol);document.getElementById('marketTypeTag').textContent=market;updateMarketSessionClock();
