@@ -985,6 +985,8 @@
     let finnhubWs = null;
     let finnhubEventSource = null;
     let streamProbeTickCount = 0;
+    let streamLiveActive = false;
+    let lastStreamTickTimestampMs = 0;
     let exchangeWs = null;
     let exchangeWsReconnectTimer = null;
     let activeExchangeStream = '';
@@ -1485,11 +1487,22 @@
           if(qr.ok&&Number.isFinite(Number(qd.price))&&Number(qd.price)>0){quotePrice=Number(qd.price);quoteTime=Number(qd.timestamp)||null;quoteFetchedAt=qd.fetchedAt||null;quoteSource=qd.quoteLabel||(qd.provider||'Market data')+' quote';quoteAvailable=true;quoteDelay=qd.dataDelay||'provider delay unknown';quoteChange=qd.change;quotePercent=qd.percentChange;}
           else if(qd.error)logFeed('Quote provider tidak tersedia: '+qd.error);
         }catch(_){logFeed('Quote provider gagal; memakai close candle Twelve Data.');}
-        lastPrice=quotePrice;livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
-        document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
-        document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
-        document.getElementById('latency').className='warn';
-        document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
+        if (!streamLiveActive) {
+          lastPrice=quotePrice;
+          livePriceEl.textContent=formatPricePrefix(quotePrice,marketType);
+        }
+        if (!streamLiveActive) {
+          document.getElementById('lastTick').textContent=quoteAvailable&&Number.isFinite(quoteTime)?formatClockWIB(quoteTime)+' WIB':'Timestamp pasar tidak diberikan';
+          document.getElementById('latency').textContent='N/A • REST snapshot (bukan pengukuran latensi)';
+          document.getElementById('latency').className='warn';
+          document.getElementById('lastUpdated').textContent='Quote diperiksa: '+(quoteFetchedAt?new Date(quoteFetchedAt).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false})+' WIB':formatClockWIB(Math.floor(Date.now()/1000))+' WIB');
+        } else {
+          const liveAgeSeconds = Math.max(0, (Date.now() - lastStreamTickTimestampMs) / 1000);
+          document.getElementById('lastTick').textContent=formatClockWIB(Math.floor(lastStreamTickTimestampMs / 1000))+' WIB';
+          document.getElementById('latency').textContent=liveAgeSeconds.toFixed(1)+'s • FINNHUB TICK';
+          document.getElementById('latency').className=liveAgeSeconds<=3?'ok':liveAgeSeconds<=10?'warn':'bad';
+          document.getElementById('lastUpdated').textContent='Tick diterima: '+formatClockWIB(Math.floor(lastStreamTickTimestampMs / 1000))+' WIB';
+        }
         currentSourceLabel='TWELVE DATA OHLC + '+(quoteAvailable?quoteSource.toUpperCase():'TWELVE DATA CLOSE');
         publicMarketPollMode=true;
         document.getElementById('feedBadge').textContent=quoteAvailable?'● TWELVE DATA + '+quoteSource.toUpperCase():'● TWELVE DATA OHLC • CLOSE';
@@ -1532,7 +1545,7 @@
         const source = new EventSource(endpoint);
         finnhubEventSource = source;
         badge.textContent = 'FINNHUB STREAM: CONNECTING';
-        details.textContent = 'Menguji koneksi server-side. Tick belum dipakai untuk memperbarui chart.';
+        details.textContent = 'Menunggu tick valid. Tick akan memperbarui candle berjalan hanya jika timestamp masih segar.';
         source.addEventListener('status', (event) => {
           let status;
           try { status = JSON.parse(event.data); } catch (_) { return; }
@@ -1546,13 +1559,6 @@
           let tick;
           try { tick = JSON.parse(event.data); } catch (_) { return; }
           streamProbeTickCount++;
-          const tickMarket = String(tick.market || '').toUpperCase();
-          const tickSymbol = String(tick.requestedSymbol || '').toUpperCase();
-          if (tickMarket === String(currentMarketType).toUpperCase() &&
-              tickSymbol === String(currentSymbol).toUpperCase() &&
-              Number.isFinite(Number(tick.timestampMs)) && Number(tick.timestampMs) > 0) {
-            onTick(Number(tick.price), Number(tick.timestampMs), Number(tick.volume) || 0, tick);
-          }
           const browserReceivedAtMs = Date.now();
           const providerTimestampAgeMs = Number.isFinite(Number(tick.timestampMs))
             ? Math.max(0, browserReceivedAtMs - Number(tick.timestampMs))
@@ -1560,17 +1566,32 @@
           const serverAge = Number.isFinite(Number(tick.providerToServerLatencyMs))
             ? Math.round(Number(tick.providerToServerLatencyMs))
             : null;
-          const browserAge = 'not used (device clock may drift)';
+          const browserAge = providerTimestampAgeMs === null ? 'N/A' : Math.round(providerTimestampAgeMs) + 'ms';
+          const tickTimestampMs = Number(tick.timestampMs);
+          const tickAgeMs = browserReceivedAtMs - tickTimestampMs;
+          if (tick.market !== marketType || tick.requestedSymbol !== symbol || !Number.isFinite(tickTimestampMs) || tickTimestampMs <= lastStreamTickTimestampMs) return;
+          if (tickAgeMs < -5000 || tickAgeMs > 60000) {
+            details.textContent = String(tick.providerSymbol || 'symbol') + ' • tick ditolak: timestamp tidak segar (' + Math.round(tickAgeMs) + 'ms). Chart tidak digerakkan oleh data lama.';
+            return;
+          }
+          lastStreamTickTimestampMs = tickTimestampMs;
+          streamLiveActive = true;
+          publicMarketPollMode = false;
+          currentSourceLabel = 'TWELVE DATA OHLC + FINNHUB LIVE TICK';
+          onTick(tick.price, tickTimestampMs, Number(tick.volume) || 0, tick);
           badge.textContent = 'FINNHUB STREAM: RECEIVING • ' + streamProbeTickCount + ' TICKS';
           details.textContent = String(tick.providerSymbol || 'symbol') +
-            ' • provider→server delay: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
-            ' • device clock excluded from latency measurement' +
-            ' • provider event timestamp drives candle bucket';
+            ' • server age: ' + (serverAge === null ? 'N/A' : serverAge + 'ms') +
+            ' • browser age: ' + browserAge +
+            ' • candle source: Finnhub tick • OHLC updated';
         });
         source.onerror = () => {
           if (finnhubEventSource !== source) return;
+          streamLiveActive = false;
+          publicMarketPollMode = true;
+          currentSourceLabel = 'TWELVE DATA REST SNAPSHOT • STREAM UNAVAILABLE';
           badge.textContent = 'FINNHUB STREAM: RECONNECTING / UNAVAILABLE';
-          details.textContent = 'Periksa entitlement simbol, FINNHUB_API_KEY Preview, dan status runtime WebSocket. Chart tetap memakai histori REST.';
+          details.textContent = 'Periksa entitlement simbol, FINNHUB_API_KEY Preview, dan status runtime WebSocket. Chart kembali memakai refresh REST sampai tick segar diterima.';
         };
       } catch (_) {
         badge.textContent = 'FINNHUB STREAM: PREFLIGHT FAILED';
@@ -1947,7 +1968,12 @@
       const remainingSec = Math.max(0, nextBucketSec - nowSec);
       const elapsedRatio = (stepSec - remainingSec) / Math.max(1, stepSec);
 
-      tickRateBadgeEl.textContent = publicMarketPollMode ? 'POLL 30s' : 'NO LIVE TICK';
+      if (streamLiveActive && Date.now() - lastStreamTickTimestampMs > 60000) {
+        streamLiveActive = false;
+        publicMarketPollMode = true;
+        currentSourceLabel = 'TWELVE DATA REST SNAPSHOT • STREAM STALE';
+      }
+      tickRateBadgeEl.textContent = streamLiveActive ? 'LIVE STREAM' : publicMarketPollMode ? 'POLL 30s' : 'NO LIVE TICK';
       tickCountThisSec = 0;
 
       document.getElementById('candleCountdown').textContent = formatCountdownDisplay(remainingSec, stepSec);
@@ -1999,6 +2025,8 @@
       if (cryptoPollTimer) { clearInterval(cryptoPollTimer); cryptoPollTimer = null; }
       if (publicMarketRefreshTimer) { clearInterval(publicMarketRefreshTimer); publicMarketRefreshTimer = null; }
       publicMarketPollMode = false;
+      streamLiveActive = false;
+      lastStreamTickTimestampMs = 0;
       if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     }
 
