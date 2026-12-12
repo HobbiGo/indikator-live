@@ -1,35 +1,43 @@
-# indikator-live
+# indikator-live — AI Trading Analyzer PRO Terminal
 
-Trading Analyzer terminal dengan dua penyedia data pasar:
+Repo BAKU / UTAMA:
+https://github.com/HobbiGo/indikator-live
 
-- **Twelve Data** — histori OHLC/candlestick untuk Metal, Crypto, US, dan IDX sesuai ketersediaan simbol dan paket.
-- **Finnhub** — quote saham US. Untuk market lain, quote menggunakan endpoint harga Twelve Data jika simbol tersedia.
+Jangan bikin repo baru lagi. Semua update, semua file, semua deploy dari repo ini, branch main.
 
-## Vercel Environment Variables
+## Link Produksi (Baku)
 
-Tambahkan secret berikut pada project Vercel:
+Dashboard Utama (Live):
+https://hobbigo.github.io/indikator-live/
 
-- `TWELVEDATA_API_KEY` — wajib untuk histori OHLC dan quote non-US.
-- `FINNHUB_API_KEY` — wajib untuk quote saham US.
+Dashboard Utama (Vercel):
+https://indikator-live.vercel.app/
 
-Kedua key hanya dibaca oleh serverless API routes. Jangan menaruh key di `index.html`, browser storage, URL frontend, atau repository.
+Execution Plan - Entry + TP1-TP3 + SL - All Timeframes:
+https://hobbigo.github.io/indikator-live/execution.html
 
-Setelah mengubah Environment Variables, buat deployment baru agar function menerima nilai terbaru.
+Flow Indikator - Trend > Momentum > Volatility > Volume > Confluence:
+https://hobbigo.github.io/indikator-live/premium.html
 
-## API routes
+## Isi Repo
 
-- `GET /api/market-history?market=METAL&symbol=XAU&interval=1m`
-  - Mengambil OHLC dari Twelve Data `time_series`.
-  - Interval aplikasi: `1m`, `5m`, `15m`, `1h`, `4h`, `1d`.
-- `GET /api/market-quote?market=US&symbol=AAPL`
-  - Finnhub untuk saham US.
-  - Twelve Data `price` untuk Metal, Crypto, dan IDX. Data IDX tercatat EOD (end-of-day) dan memerlukan paket Pro menurut daftar exchange Twelve Data.
-- `/api/news` tetap menjadi feed berita RSS pendamping; berita bukan sumber harga atau sinyal teknikal.
+index.html = Dashboard utama, harga live, candle, Execution Plan T1-T3 live
+execution.html = Tabel Execution Plan M1 M5 M15 H1 H2 H3 H4 D1, Entry + SL + TP1 TP2 TP3 + R:R, bisa ganti BTC/XAU dan BUY/SELL
+premium.html = Flow indikator, cara baca sinyal
+lib/ = Mesin live, candle-engine, market-data, market-data-quality
+api/ = News
 
-## Data integrity
+## Aturan Baku
 
-- Tidak ada candle sintetis, harga demo, atau fallback Yahoo/Binance.
-- Jika simbol tidak tersedia pada provider atau paket API, terminal menampilkan status data tidak tersedia.
-- Refresh market data berjalan dengan polling 30 detik; ini bukan jaminan tick 1 detik atau streaming exchange.
-- Indikator dihitung dari candle OHLC yang dikembalikan provider. Quote terpisah dapat digunakan untuk menampilkan harga terakhir, tetapi tidak mengubah candle historis.
-- Untuk IDX, exchange Twelve Data memakai kode `XIDX`; listing exchange menyatakan data EOD dan minimum paket individual Pro. Periksa juga ketersediaan simbol, batas kredit, dan hak akses akun.
+1. Branch baku = main. Jangan deploy dari branch lain.
+2. Jangan ubah mesin live yang sudah sesuai exchange (index.html / lib/market-data.js / lib/candle-engine.js).
+3. Fitur baru = file baru (misal execution.html, premium.html), bukan timpa index.html.
+4. Kirim kode pakai file .txt, bukan blok kode, bukan download .html.
+5. Satu perubahan, satu commit, cek Ready dulu baru lanjut.
+
+## Cara Baca Execution
+
+Scalping = M1/M5. Intraday = H1/H2. Swing = H4/D1.
+TP1 tutup 40%, TP2 tutup 30%, TP3 biarin 30% ikut tren.
+Risk max 1-2% per trade.
+Sinyal WAIT / CHOPPY = jangan entry, tunggu confluence kuat.
