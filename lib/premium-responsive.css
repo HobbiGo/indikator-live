@@ -1,0 +1,15 @@
+/* lib/premium-responsive.css - PRODUCTION PREMIUM - VISUAL ONLY, MESIN TIDAK DIUBAH */
+:root{--cy:#22d3ee;--gold:#f5c86e;--bg:#04070f;--panel:rgba(8,15,30,.86);--line:rgba(34,211,238,.28)}
+body{background:radial-gradient(1200px 600px at 20% 0%,rgba(34,211,238,.14),transparent),radial-gradient(900px 500px at 90% 10%,rgba(245,200,110,.12),transparent),var(--bg)!important;color:#e8f6ff!important;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important}
+header,nav,.header,.topbar{background:linear-gradient(180deg,rgba(10,20,38,.95),rgba(4,7,15,.95))!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:0 0 0 1px rgba(245,200,110,.18),0 18px 50px rgba(0,0,0,.55),0 0 32px rgba(34,211,238,.12)!important;backdrop-filter:blur(14px)}
+.card,.panel,.box,.widget,.section{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)!important;backdrop-filter:blur(12px)}
+/* Timeframe pills H1-H4 D1 - styling saja */
+.tf-bar,.timeframes,.timeframe-bar{display:flex!important;gap:8px!important;flex-wrap:wrap!important;overflow-x:auto!important;padding:6px 2px!important;scrollbar-width:none}
+.tf-bar button,.timeframes button,.timeframe-bar button,[data-tf],[data-timeframe]{background:rgba(255,255,255,.06)!important;color:#cfeeff!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:999px!important;padding:8px 14px!important;font-weight:700!important;letter-spacing:.02em;cursor:pointer;white-space:nowrap}
+.tf-bar button.active,.timeframes button.active,.timeframe-bar button.active,[data-tf].active,[data-timeframe].active{background:var(--cy)!important;color:#04121a!important;border-color:var(--cy)!important;box-shadow:0 0 18px rgba(34,211,238,.55)!important}
+button,.btn{border-radius:12px!important}
+button[class*="execut"],.btn-primary{background:linear-gradient(180deg,#ffd98a,#e8a83a)!important;color:#221503!important;font-weight:800!important;border:0!important;box-shadow:0 10px 28px rgba(245,200,110,.35)!important}
+/* LAPTOP: 3 kolom kalau layar lebar */
+@media(min-width:1024px){main,.container,.dashboard,.layout{display:grid!important;grid-template-columns:1fr 340px!important;gap:16px!important;align-items:start}.chart-wrap,.chart{grid-column:1}.sidebar,.execution{grid-column:2}}
+/* HP: tumpuk, tombol gede, timeframe bisa swipe */
+@media(max-width:767px){body{padding:10px!important}header,nav{border-radius:14px!important}main,.container,.dashboard,.layout{display:flex!important;flex-direction:column!important;gap:12px!important}.tf-bar,.timeframes{flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch}.tf-bar button{padding:10px 16px!important;font-size:15px!important}button,.btn{min-height:46px!important;font-size:15px!important}.card,.panel{border-radius:16px!important}}
