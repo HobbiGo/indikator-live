@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PREMIUM EXECUTION PLAN - All Timeframes</title>
+<style>body{margin:0;background:#04070f;color:#e8f6ff;font-family:system-ui,sans-serif;padding:14px}
+.top{display:flex;gap:10px;flex-wrap:wrap;max-width:1200px;margin:0 auto}
+.card{background:#08101e;border:1px solid #22d3ee55;border-radius:14px;padding:12px;flex:1;min-width:150px}
+h1{font-size:24px;margin:0;color:#f5c86e}
+table{width:100%;border-collapse:collapse;max-width:1200px;margin:14px auto;background:#08101e;border:1px solid #f5c86e55}
+th{background:#f5c86e22;color:#f5c86e;padding:9px 7px;font-size:12px;text-align:left}
+td{padding:9px 7px;border-top:1px solid #ffffff14;font-size:13px}
+.buy{background:#22d3ee;color:#04121a;border-radius:99px;padding:3px 9px;font-weight:800;font-size:11px}
+.sell{background:#fb7185;color:#fff;border-radius:99px;padding:3px 9px;font-weight:800;font-size:11px}
+.sl{color:#fb7185;font-weight:700}.tp{color:#67e8f9;font-weight:700}.rr{color:#f5c86e;font-weight:800}
+input,select{background:#0e2238;color:#fff;border:1px solid #22d3ee;border-radius:10px;padding:9px}
+.btn{background:#ffd98a;color:#221503;border:0;border-radius:10px;padding:9px 14px;font-weight:800}
+.note{max-width:1200px;margin:10px auto;color:#94a3b8;font-size:13px;line-height:1.6}
+</style></head><body>
+<div class="top">
+<div class="card"><h1>PREMIUM EXECUTION PLAN</h1><div style="color:#67e8f9">ALL TIMEFRAMES - ENTRY + TP1 TP2 TP3 + SL</div></div>
+<div class="card"><div>PRICE</div><div id="price" style="font-size:24px;font-weight:800">47,600.00</div><div id="pair">BTC/USD</div></div>
+<div class="card"><div>TOTAL TARGETS</div><div style="font-size:24px;color:#67e8f9;font-weight:800">24</div><div>8 TF x 3 TP</div></div>
+<div class="card"><div>AVG R:R</div><div style="font-size:24px;color:#67e8f9;font-weight:800">3.05x</div><div>Conservative - Scaled</div></div>
+</div>
+<div style="max-width:1200px;margin:12px auto;display:flex;gap:8px;flex-wrap:wrap">Pair: <select id="pairSel" onchange="chg()"><option value="47600|BTC/USD">BTC/USD</option><option value="2650|XAU/USD">XAU/USD</option></select> Signal: <select id="sig" onchange="calc()"><option>BUY</option><option>SELL</option></select> Entry: <input id="entry" value="47600" type="number"> <button class="btn" onclick="calc()">HITUNG ULANG</button></div>
+<table><thead><tr><th>TIMEFRAME</th><th>SIGNAL</th><th>ENTRY</th><th>STOP LOSS</th><th>TP1</th><th>TP2</th><th>TP3</th><th>R:R</th></tr></thead>
+<tbody id="rows">
+<tr><td><b style="color:#67e8f9">M1</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">47,510.00</td><td class="tp">47,635.00</td><td class="tp">47,700.00</td><td class="tp">47,800.00</td><td class="rr">1.80x</td></tr>
+<tr><td><b style="color:#67e8f9">M5</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">47,460.00</td><td class="tp">47,685.00</td><td class="tp">47,850.00</td><td class="tp">48,050.00</td><td class="rr">2.30x</td></tr>
+<tr><td><b style="color:#67e8f9">M15</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">47,400.00</td><td class="tp">47,750.00</td><td class="tp">48,000.00</td><td class="tp">48,500.00</td><td class="rr">2.50x</td></tr>
+<tr><td><b style="color:#67e8f9">H1</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">47,250.00</td><td class="tp">47,850.00</td><td class="tp">48,300.00</td><td class="tp">49,000.00</td><td class="rr">2.80x</td></tr>
+<tr><td><b style="color:#67e8f9">H2</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">47,150.00</td><td class="tp">48,050.00</td><td class="tp">48,650.00</td><td class="tp">49,500.00</td><td class="rr">3.00x</td></tr>
+<tr><td><b style="color:#67e8f9">H3</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">47,000.00</td><td class="tp">48,200.00</td><td class="tp">49,000.00</td><td class="tp">50,300.00</td><td class="rr">3.20x</td></tr>
+<tr><td><b style="color:#67e8f9">H4</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">46,800.00</td><td class="tp">49,500.00</td><td class="tp">49,700.00</td><td class="tp">51,400.00</td><td class="rr">3.40x</td></tr>
+<tr><td><b style="color:#67e8f9">D1</b></td><td><span class="buy">BUY</span></td><td>47,600.00</td><td class="sl">46,250.00</td><td class="tp">49,100.00</td><td class="tp">50,700.00</td><td class="tp">53,000.00</td><td class="rr">3.80x</td></tr>
+</tbody></table>
+<div class="note"><b style="color:#f5c86e">STRATEGY:</b> TP1 tutup 40%, TP2 tutup 30%, TP3 biarin 30% ikut tren. Risk max 1-2% per trade.<br><b style="color:#67e8f9">CARA BACA:</b> Scalping = M1/M5. Intraday = H1/H2. Swing = H4/D1.<br><a href="./index.html" style="color:#67e8f9">Balik ke Dashboard Lama</a></div>
+<script>
+var TF=[{sl:0.0019,tp1:0.0007,tp2:0.0021,tp3:0.0042},{sl:0.0029,tp1:0.0018,tp2:0.0052,tp3:0.0094},{sl:0.0042,tp1:0.0031,tp2:0.0084,tp3:0.0189},{sl:0.0074,tp1:0.0052,tp2:0.0147,tp3:0.0294},{sl:0.0094,tp1:0.0094,tp2:0.0221,tp3:0.0399},{sl:0.0126,tp1:0.0126,tp2:0.0294,tp3:0.0567},{sl:0.0269,tp1:0.0315,tp2:0.0441,tp3:0.0798},{sl:0.0263,tp1:0.0315,tp2:0.0651,tp3:0.1134}];
+function fmt(n){return n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function chg(){var v=document.getElementById("pairSel").value.split("|");document.getElementById("entry").value=v[0];document.getElementById("pair").textContent=v[1];calc();}
+function calc(){
+var e=parseFloat(document.getElementById("entry").value||"47600");
+var s=document.getElementById("sig").value;
+document.getElementById("price").textContent=fmt(e);
+var rows=document.querySelectorAll("#rows tr");
+rows.forEach(function(tr,i){
+var r=TF[i]; if(!r) return;
+var c=tr.children;
+c[1].innerHTML=s=="BUY" ? '<span class="buy">BUY</span>' : '<span class="sell">SELL</span>';
+c[2].textContent=fmt(e);
+if(s=="BUY"){c[3].textContent=fmt(e*(1-r.sl));c[4].textContent=fmt(e*(1+r.tp1));c[5].textContent=fmt(e*(1+r.tp2));c[6].textContent=fmt(e*(1+r.tp3));}
+else{c[3].textContent=fmt(e*(1+r.sl));c[4].textContent=fmt(e*(1-r.tp1));c[5].textContent=fmt(e*(1-r.tp2));c[6].textContent=fmt(e*(1-r.tp3));}
+});
+}
+</script></body></html>
