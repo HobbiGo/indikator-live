@@ -44,14 +44,14 @@
     const prev=rows.slice(-6,-1),priorHigh=Math.max(...prev.map(c=>c.high)),priorLow=Math.min(...prev.map(c=>c.low));
     const structure=last.high>priorHigh&&last.low>priorLow?"higher":last.high<priorHigh&&last.low<priorLow?"lower":"mixed";
     const parts=[
-      {name:"EMA 20 vs EMA 50",bull:e20!==null&&e50!==null&&e20>e50,bear:e20!==null&&e50!==null&&e20<e50,detail:e20===null||e50===null?"N/A":e20>e50?"EMA20 di atas EMA50":e20<e50?"EMA20 di bawah EMA50":"EMA berimpit",weight:2},
-      {name:"Close vs EMA20",bull:e20!==null&&last.close>e20,bear:e20!==null&&last.close<e20,detail:e20===null?"N/A":last.close>e20?"Close di atas EMA20":last.close<e20?"Close di bawah EMA20":"Close dekat EMA20",weight:1},
-      {name:"RSI(14)",bull:r!==null&&r>55,bear:r!==null&&r<45,detail:r===null?"N/A":"RSI "+r.toFixed(1),weight:1},
-      {name:"MACD histogram",bull:m!==null&&m>0,bear:m!==null&&m<0,detail:m===null?"N/A":m>0?"Histogram positif":m<0?"Histogram negatif":"Histogram mendatar",weight:1},
-      {name:"Struktur candle",bull:structure==="higher",bear:structure==="lower",detail:structure==="higher"?"High/low meningkat":structure==="lower"?"High/low menurun":"Struktur campuran",weight:1}
+      {name:"EMA 20 vs EMA 50",bull:e20!==null&&e50!==null&&e20>e50,bear:e20!==null&&e50!==null&&e20<e50,detail:e20===null||e50===null?"N/A":e20>e50?"EMA20 di atas EMA50":e20<e50?"EMA20 di bawah EMA50":"EMA berimpit",valid:e20!==null&&e50!==null,weight:2},
+      {name:"Close vs EMA20",bull:e20!==null&&last.close>e20,bear:e20!==null&&last.close<e20,detail:e20===null?"N/A":last.close>e20?"Close di atas EMA20":last.close<e20?"Close di bawah EMA20":"Close dekat EMA20",valid:e20!==null,weight:1},
+      {name:"RSI(14)",bull:r!==null&&r>55,bear:r!==null&&r<45,detail:r===null?"N/A":"RSI "+r.toFixed(1),valid:r!==null,weight:1},
+      {name:"MACD histogram",bull:m!==null&&m>0,bear:m!==null&&m<0,detail:m===null?"N/A":m>0?"Histogram positif":m<0?"Histogram negatif":"Histogram mendatar",valid:m!==null,weight:1},
+      {name:"Struktur candle",bull:structure==="higher",bear:structure==="lower",detail:structure==="higher"?"High/low meningkat":structure==="lower"?"High/low menurun":"Struktur campuran",valid:true,weight:1}
     ];
     let bull=0,bear=0,available=0;
-    for(const p of parts){if(p.bull||p.bear){available+=p.weight;if(p.bull)bull+=p.weight;if(p.bear)bear+=p.weight;}}
+    for(const p of parts){if(p.valid)available+=p.weight;if(p.bull)bull+=p.weight;if(p.bear)bear+=p.weight;}
     const total=bull+bear,score=total?Math.round(bull/total*100):50;
     const conflict=bull>0&&bear>0&&Math.abs(bull-bear)<=1;
     let state="NEUTRAL / MIXED";
@@ -60,7 +60,7 @@
     else if(!conflict&&score<=35)state="BEARISH OBSERVATION";
     const q=meta||{};
     const quality=q.integrityStatus==="CHECKED"?"Struktur data diperiksa":q.integrityStatus?"Status integritas: "+q.integrityStatus:"Status integritas belum dikonfirmasi";
-    const reasons=parts.map(p=>({name:p.name,detail:p.detail,weight:p.weight,available:p.bull||p.bear}));
+    const reasons=parts.map(p=>({name:p.name,detail:p.detail,weight:p.weight,available:p.valid}));
     const marker=state==="BULLISH OBSERVATION"?{time:last.time,position:"belowBar",color:"#31c48d",shape:"arrowUp",text:"Bullish"}:
       state==="BEARISH OBSERVATION"?{time:last.time,position:"aboveBar",color:"#ef737d",shape:"arrowDown",text:"Bearish"}:null;
     return {ready:true,state,score,confidence:available?Math.round(Math.max(bull,bear)/available*100):0,bull,bear,available,parts:reasons,quality,atr:a,markers:marker?[marker]:[],note:"Klasifikasi historis-edukatif dari candle tertutup; bukan rekomendasi atau instruksi transaksi."};
