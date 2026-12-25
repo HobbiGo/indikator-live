@@ -104,14 +104,14 @@ function atr(rows,period){if(rows.length<period+1)return null;const tr=[];for(le
 function drawConditional(rows){
  const e=window.ConditionalMarketEngine;if(!e||rows.length<55)return;
  const labels=e.classify(rows),last=labels.at(-1),bt=e.backtest(rows,{horizon:3,feeBps:10,slippageBps:5}),el=id=>document.getElementById(id);
- const state=el("conditionalState");state.textContent=last.classification;state.className="signal-state "+(last.classification==="BUY"?"buy":last.classification==="SELL"?"sell":"");
+ const state=el("conditionalState");state.textContent=last.classification==="BUY"?"BULLISH · OBSERVASI":last.classification==="SELL"?"BEARISH · OBSERVASI":"NEUTRAL · OBSERVASI";state.className="signal-state "+(last.classification==="BUY"?"buy":last.classification==="SELL"?"sell":"");
  el("alignmentScore").textContent=last.confidence+" / 100 · "+Math.abs(last.score)+" dari 4";
  el("conditionalRegime").textContent=last.fastEma>last.slowEma?"TRENDING · BULLISH":last.fastEma<last.slowEma?"TRENDING · BEARISH":"MIXED / SIDEWAYS";
  el("conditionalRsi").textContent=last.rsi==null?"—":last.rsi.toFixed(1);el("conditionalAtr").textContent=last.atr==null?"—":fmt(last.atr);
  el("conditionalEma").textContent=fmt(last.fastEma)+" / "+fmt(last.slowEma);el("conditionalReason").textContent=last.reason.replaceAll("_"," ");
  const closes=rows.map(r=>r.close),f=e.emaSeries(closes,20),sl=e.emaSeries(closes,50);
  ema20Series.setData(rows.map((r,i)=>f[i]==null?null:{time:r.time,value:f[i]}).filter(Boolean));ema50Series.setData(rows.map((r,i)=>sl[i]==null?null:{time:r.time,value:sl[i]}).filter(Boolean));
- candleSeries.setMarkers(labels.filter(x=>x.classification!=="NEUTRAL").map(x=>({time:x.time,position:x.classification==="BUY"?"belowBar":"aboveBar",color:x.classification==="BUY"?"#36d6a5":"#ff6878",shape:x.classification==="BUY"?"arrowUp":"arrowDown",text:x.classification})));
+ candleSeries.setMarkers(labels.filter(x=>x.classification!=="NEUTRAL").map(x=>({time:x.time,position:x.classification==="BUY"?"belowBar":"aboveBar",color:x.classification==="BUY"?"#36d6a5":"#ff6878",shape:x.classification==="BUY"?"arrowUp":"arrowDown",text:x.classification==="BUY"?"BULLISH":"BEARISH"})));
  const tail=rows.slice(-50),hi=Math.max(...tail.map(x=>x.high)),lo=Math.min(...tail.map(x=>x.low)),a=last.atr||0;
  el("supplyZone").textContent=fmt(hi-a*.35)+" – "+fmt(hi);el("demandZone").textContent=fmt(lo)+" – "+fmt(lo+a*.35);
  el("simTrades").textContent=String(bt.tradeCount);el("simWinRate").textContent=bt.tradeCount?(bt.winRate*100).toFixed(1)+"%":"—";
@@ -172,6 +172,6 @@ async function refresh(){await Promise.all([loadHistory(),loadQuote(),loadMultiT
 $("asset").addEventListener("change",e=>{[market,symbol]=e.target.value.split("|");refresh();});
 $("refresh").addEventListener("click",refresh);
 $("timeframes").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;tf=b.dataset.tf;document.querySelectorAll("#timeframes button").forEach(x=>x.classList.toggle("active",x===b));loadHistory();});
-initChart();refresh();updateCountdown();setInterval(updateCountdown,1000);refreshTimer=setInterval(loadQuote,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadQuote();});
+initChart();refresh();updateCountdown();setInterval(updateCountdown,1000);refreshTimer=setInterval(()=>{if(!document.hidden){loadHistory();loadMultiTimeframe();loadQuote();}},60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadHistory();loadMultiTimeframe();loadQuote();}});
 })();
 </script></body></html>
