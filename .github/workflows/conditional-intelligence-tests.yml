@@ -15,4 +15,8 @@ jobs:
         with:
           node-version: 20
       - run: node --check signal-engine.js
+      - name: Check dashboard inline JavaScript
+        run: |
+          node -e 'const fs=require("fs");const h=fs.readFileSync("index.html","utf8");const a=[...h.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];if(!a.length)throw new Error("Inline dashboard script not found");fs.writeFileSync("/tmp/dashboard.js",a[a.length-1][1]);'
+          node --check /tmp/dashboard.js
       - run: node --test tests/signal-engine.test.js
