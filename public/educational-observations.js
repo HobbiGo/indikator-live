@@ -52,7 +52,19 @@ function analyzeCandles(candles) {
   else if (last.close > last.open && prev.close < prev.open && last.open <= prev.close && last.close >= prev.open) pattern = "Bullish engulfing-like: badan candle terakhir menutupi badan sebelumnya";
   else if (last.close < last.open && prev.close > prev.open && last.open >= prev.close && last.close <= prev.open) pattern = "Bearish engulfing-like: badan candle terakhir menutupi badan sebelumnya";
 
+  // Count historical candle-pattern examples across the sample; these are not live triggers.
   const sample = rows.slice(-50);
+  let bullishPatternSamples = 0;
+  let bearishPatternSamples = 0;
+  for (let i = 1; i < sample.length; i++) {
+    const current = sample[i], previous = sample[i - 1];
+    const bullishEngulfing = current.close > current.open && previous.close < previous.open &&
+      current.open <= previous.close && current.close >= previous.open;
+    const bearishEngulfing = current.close < current.open && previous.close > previous.open &&
+      current.open >= previous.close && current.close <= previous.open;
+    if (bullishEngulfing) bullishPatternSamples++;
+    if (bearishEngulfing) bearishPatternSamples++;
+  }
   const up = sample.filter(c => c.close > c.open).length;
   const down = sample.filter(c => c.close < c.open).length;
   const flat = sample.length - up - down;
