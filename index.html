@@ -75,7 +75,7 @@
 <script>
 (function(){
 const $=id=>document.getElementById(id);let market="METAL",symbol="XAU",tf="1m",chart,candleSeries,volumeSeries,ema20Series,ema50Series,refreshTimer=null,lastCandles=[];
-const API_BASE="https://indikator-live-9xtyrr88o-orbiss.vercel.app";
+const API_BASE="https://indikator-live-hplw74dl6-orbiss.vercel.app";
 const fmt=n=>Number.isFinite(Number(n))?Number(n).toLocaleString("en-US",{maximumFractionDigits: symbol==="XAU"?3:2}):"—";
 
 const TF_SECONDS={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400};
