@@ -102,5 +102,7 @@
     const wins = trades.filter(t => t.netReturn > 0).length;
     return { methodology: "Signal at candle close; entry next candle open; exit after fixed horizon; no overlapping position model.", horizon, feeBps, slippageBps, tradeCount: trades.length, wins, losses: trades.length - wins, winRate: trades.length ? wins / trades.length : 0, averageNetReturn: trades.length ? trades.reduce((s, t) => s + t.netReturn, 0) / trades.length : 0, cumulativeReturn: equity - 1, maxDrawdown, trades, classifications: labels };
   }
-  root.ConditionalMarketEngine = { ema, emaSeries, rsiSeries, atrSeries, classify, backtest };
+  const api = { ema, emaSeries, rsiSeries, atrSeries, classify, backtest };
+  root.ConditionalMarketEngine = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
