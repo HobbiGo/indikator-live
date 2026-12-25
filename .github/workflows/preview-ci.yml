@@ -32,7 +32,8 @@ jobs:
 
       - name: Check server-side JavaScript syntax
         run: |
-          node --check api/health.js\n          node --check api/market-quote.js
+          node --check api/health.js
+          node --check api/market-quote.js
           node --check api/market-history.js
           node --check api/market-stream.js
           node --check lib/candle-engine.js
@@ -45,7 +46,8 @@ jobs:
         run: |
           test -s index.html
           test -s README.md
-          test -s api/health.js\n          test -s api/market-quote.js
+          test -s api/health.js
+          test -s api/market-quote.js
           test -s api/market-history.js
           test -s lib/candle-engine.js
           test -s lib/market-data-quality.js
