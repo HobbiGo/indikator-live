@@ -45,31 +45,25 @@
 <div class="signal-subhead">MULTI-TIMEFRAME OBSERVATION</div><div class="tf-signal-list" id="multiTimeframe"><div class="tf-signal"><small>5 MENIT</small><b>—</b></div><div class="tf-signal"><small>1 JAM</small><b>—</b></div><div class="tf-signal"><small>1 HARI</small><b>—</b></div></div>
 <div class="signal-subhead">SUPPLY / DEMAND · RENTANG HISTORIS</div><div class="zone-row"><div class="zone-card"><small>SUPPLY · HIGH 50 CANDLE</small><b id="supplyZone">—</b></div><div class="zone-card"><small>DEMAND · LOW 50 CANDLE</small><b id="demandZone">—</b></div></div>
 <div class="signal-subhead">BACKTEST HISTORIS · SIMULASI SAJA</div><div class="signal-grid"><div class="signal-metric"><small>SAMPEL</small><strong id="simTrades">—</strong></div><div class="signal-metric"><small>WIN RATE HISTORIS</small><strong id="simWinRate">—</strong></div><div class="signal-metric"><small>RETURN ILUSTRATIF</small><strong id="simReturn">—</strong></div><div class="signal-metric"><small>DRAWDOWN ILUSTRATIF</small><strong id="simDrawdown">—</strong></div></div>
-<div class="signal-foot">Mode GitHub Pages menggunakan data contoh sintetis bila API server tidak tersedia. Skor bukan probabilitas; backtest bersifat ilustratif, sinyal dapat tumpang tindih, dan tidak ada eksekusi transaksi.</div></section><div class="section-head"><h2>Explore market concepts</h2><span>Konsep dasar untuk membaca data</span></div><section class="edu"><article><div class="edu-icon">E</div><h3>Exponential Moving Average</h3><p>EMA memberi bobot lebih besar pada harga terbaru. Amati bagaimana garis rata-rata berubah seiring data candle bertambah.</p></article><article><div class="edu-icon">A</div><h3>Average True Range</h3><p>ATR merangkum rentang pergerakan historis. Nilainya membantu memahami perubahan volatilitas, bukan memprediksi arah.</p></article><article><div class="edu-icon">V</div><h3>Volume & aktivitas</h3><p>Volume menggambarkan aktivitas yang dilaporkan sumber data. Definisi dan cakupannya dapat berbeda antar instrumen dan provider.</p></article></section>
+<div class="signal-foot">Data berasal dari snapshot REST Twelve Data. Jika provider gagal, dashboard menampilkan DATA TIDAK TERSEDIA dan tidak membuat candle sintetis. Skor bukan probabilitas; backtest bersifat ilustratif, sinyal dapat tumpang tindih, dan tidak ada eksekusi transaksi.</div></section><div class="section-head"><h2>Explore market concepts</h2><span>Konsep dasar untuk membaca data</span></div><section class="edu"><article><div class="edu-icon">E</div><h3>Exponential Moving Average</h3><p>EMA memberi bobot lebih besar pada harga terbaru. Amati bagaimana garis rata-rata berubah seiring data candle bertambah.</p></article><article><div class="edu-icon">A</div><h3>Average True Range</h3><p>ATR merangkum rentang pergerakan historis. Nilainya membantu memahami perubahan volatilitas, bukan memprediksi arah.</p></article><article><div class="edu-icon">V</div><h3>Volume & aktivitas</h3><p>Volume menggambarkan aktivitas yang dilaporkan sumber data. Definisi dan cakupannya dapat berbeda antar instrumen dan provider.</p></article></section>
 <div class="notice"><b>Catatan transparansi data.</b> Quote diperbarui berkala melalui endpoint REST dan histori candle merupakan snapshot REST. Dashboard ini tidak mengklaim tick-by-tick streaming. Jika provider terlambat atau gagal, status akan ditampilkan apa adanya.</div>
 <footer class="foot">Market Learning Lab · Educational Edition · Nilai indikator dihitung dari candle yang diterima dan dapat berubah ketika histori diperbarui.</footer>
 </main>
 <script src="./signal-engine.js"></script>
 <script>
 (function(){
-const $=id=>document.getElementById(id);let market="METAL",symbol="XAU",tf="1m",chart,candleSeries,volumeSeries,ema20Series,ema50Series,refreshTimer=null,lastCandles=[],demoMode=false;
+const $=id=>document.getElementById(id);let market="METAL",symbol="XAU",tf="1m",chart,candleSeries,volumeSeries,ema20Series,ema50Series,refreshTimer=null,lastCandles=[];\nconst API_BASE="https://indikator-live-9xtyrr88o-orbiss.vercel.app";
 const fmt=n=>Number.isFinite(Number(n))?Number(n).toLocaleString("en-US",{maximumFractionDigits: symbol==="XAU"?3:2}):"—";
 function status(text,kind){$("stateText").textContent=text;$("stateDot").className="dot "+(kind||"");}
 function initChart(){if(!window.LightweightCharts){$("chartNote").textContent="Pustaka grafik gagal dimuat.";return;}chart=LightweightCharts.createChart($("chart"),{layout:{background:{color:"#111c2e"},textColor:"#91a1b8"},grid:{vertLines:{color:"#1b2a40"},horzLines:{color:"#1b2a40"}},rightPriceScale:{borderColor:"#26364d"},timeScale:{borderColor:"#26364d",timeVisible:true,secondsVisible:false},crosshair:{mode:0}});candleSeries=chart.addCandlestickSeries({upColor:"#26a69a",downColor:"#ef5350",borderUpColor:"#26a69a",borderDownColor:"#ef5350",wickUpColor:"#26a69a",wickDownColor:"#ef5350"});volumeSeries=chart.addHistogramSeries({priceFormat:{type:"volume"},priceScaleId:"volume",scaleMargins:{top:.82,bottom:0}});ema20Series=chart.addLineSeries({color:"#55a6ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false});ema50Series=chart.addLineSeries({color:"#d8b875",lineWidth:2,priceLineVisible:false,lastValueVisible:false});chart.priceScale("volume").applyOptions({scaleMargins:{top:.82,bottom:0}});new ResizeObserver(()=>chart.applyOptions({width:$("chart").clientWidth})).observe($("chart"));}
 function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
 function atr(rows,period){if(rows.length<period+1)return null;const tr=[];for(let i=1;i<rows.length;i++){const p=rows[i-1].close,c=rows[i];tr.push(Math.max(c.high-c.low,Math.abs(c.high-p),Math.abs(c.low-p)));}return tr.slice(-period).reduce((a,b)=>a+b,0)/period;}
 
-function makeDemoCandles(interval,count=260,seed=1){
- const now=Math.floor(Date.now()/1000),seconds={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400}[interval]||60;
- let price=market==="METAL"?2350:symbol==="BTC"?68000:3500,x=seed;const rows=[];
- for(let i=count-1;i>=0;i--){x=(x*9301+49297)%233280;const noise=(x/233280-.5)*price*.003,drift=Math.sin((count-i)/19)*price*.00035,open=price,close=Math.max(.01,open+noise+drift),wick=price*.0007+Math.abs(noise)*.35;rows.push({time:now-i*seconds,open,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick,close,volume:Math.round(80+(x%900))});price=close;}
- return rows;
-}
 function drawConditional(rows){
  const e=window.ConditionalMarketEngine;if(!e||rows.length<55)return;
  const labels=e.classify(rows),last=labels.at(-1),bt=e.backtest(rows,{horizon:3,feeBps:10,slippageBps:5}),el=id=>document.getElementById(id);
  const state=el("conditionalState");state.textContent=last.classification;state.className="signal-state "+(last.classification==="BUY"?"buy":last.classification==="SELL"?"sell":"");
- el("alignmentScore").textContent=last.alignmentScore+" / 100 · "+last.score+" dari 4";
+ el("alignmentScore").textContent=last.confidence+" / 100 · "+Math.abs(last.score)+" dari 4";
  el("conditionalRegime").textContent=last.fastEma>last.slowEma?"TRENDING · BULLISH":last.fastEma<last.slowEma?"TRENDING · BEARISH":"MIXED / SIDEWAYS";
  el("conditionalRsi").textContent=last.rsi==null?"—":last.rsi.toFixed(1);el("conditionalAtr").textContent=last.atr==null?"—":fmt(last.atr);
  el("conditionalEma").textContent=fmt(last.fastEma)+" / "+fmt(last.slowEma);el("conditionalReason").textContent=last.reason.replaceAll("_"," ");
@@ -81,27 +75,58 @@ function drawConditional(rows){
  el("simTrades").textContent=String(bt.tradeCount);el("simWinRate").textContent=bt.tradeCount?(bt.winRate*100).toFixed(1)+"%":"—";
  el("simReturn").textContent=bt.tradeCount?(bt.cumulativeReturn*100).toFixed(2)+"%":"—";el("simDrawdown").textContent=bt.tradeCount?(bt.maxDrawdown*100).toFixed(2)+"%":"—";
 }
-function renderDemoMulti(){
- const periods=[["5m",5],["1h",11],["1d",17]];
- document.getElementById("multiTimeframe").innerHTML=periods.map(([p,seed])=>{const v=window.ConditionalMarketEngine.classify(makeDemoCandles(p,220,seed)).at(-1);return '<div class="tf-signal"><small>'+p.toUpperCase()+'</small><b>'+v.classification+'</b></div>';}).join("");
+async function loadMultiTimeframe(){
+ const targets=[["5m","5min"],["1h","1h"],["1d","1day"]];
+ const host=$("multiTimeframe");host.innerHTML=targets.map(([label])=>'<div class="tf-signal"><small>'+label.toUpperCase()+'</small><b>MEMUAT</b></div>').join("");
+ const results=await Promise.all(targets.map(async ([label,interval])=>{
+  try{const u=new URL("/api/market-history",API_BASE);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);u.searchParams.set("interval",label);const r=await fetch(u,{cache:"no-store"});const d=await r.json();if(!r.ok||!Array.isArray(d.candles)||d.candles.length<55)throw new Error(d.error||"Data tidak tersedia");const last=window.ConditionalMarketEngine.classify(d.candles).at(-1);return {label,value:last.classification};}
+  catch(_){return {label,value:"TIDAK TERSEDIA"};}
+ }));
+ host.innerHTML=results.map(x=>'<div class="tf-signal"><small>'+x.label.toUpperCase()+'</small><b>'+x.value+'</b></div>').join("");
 }
-
 async function loadHistory(){
- let d=null;try{const u=new URL("/api/market-history",location.origin);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);u.searchParams.set("interval",tf);const r=await fetch(u,{cache:"no-store"});d=await r.json();if(!r.ok||!Array.isArray(d.candles)||!d.candles.length)throw new Error("API tidak tersedia");lastCandles=d.candles;demoMode=false;}
- catch(_){lastCandles=makeDemoCandles(tf,260,market==="METAL"?23:symbol==="BTC"?41:67);demoMode=true;}
- candleSeries.setData(lastCandles.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
- volumeSeries.setData(lastCandles.map(c=>({time:c.time,value:c.volume||0,color:c.close>=c.open?"#26a69a66":"#ef535066"})));
- chart.timeScale().fitContent();const closes=lastCandles.map(c=>c.close);$("ema20").textContent=fmt(ema(closes,20));$("ema50").textContent=fmt(ema(closes,50));$("atr14").textContent=fmt(atr(lastCandles,14));
- $("candleCount").textContent=String(lastCandles.length);$("quality").textContent=demoMode?"DATA CONTOH":"CHECKED";$("candleTime").textContent=new Date(lastCandles.at(-1).time*1000).toLocaleString("id-ID");
- drawConditional(lastCandles);renderDemoMulti();
- if(demoMode){$("price").textContent=fmt(lastCandles.at(-1).close);$("instrument").textContent=symbol+"/USD · DEMO";$("provider").textContent="Synthetic demo";$("freshness").textContent="Bukan harga pasar";$("change").textContent="—";$("updated").textContent="Data contoh dibuat lokal";status("MODE DEMO · DATA SINTETIS","bad");$("chartNote").textContent="GitHub Pages tidak menjalankan /api serverless. Grafik ini memakai data sintetis untuk menguji antarmuka, bukan harga real-time.";}
- else{$("chartNote").textContent="Snapshot provider · "+(d.provider||"Provider")+" · diambil "+new Date(d.fetchedAt).toLocaleTimeString("id-ID");}
+ status("MENGAMBIL DATA TWELVE DATA","");
+ const u=new URL("/api/market-history",API_BASE);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);u.searchParams.set("interval",tf);
+ try{
+  const r=await fetch(u,{cache:"no-store"}),d=await r.json();
+  if(!r.ok||!Array.isArray(d.candles)||!d.candles.length)throw new Error(d.error||"Twelve Data tidak mengembalikan candle.");
+  lastCandles=d.candles;
+  candleSeries.setData(lastCandles.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
+  volumeSeries.setData(lastCandles.map(c=>({time:c.time,value:c.volume||0,color:c.close>=c.open?"#26a69a66":"#ef535066"})));
+  chart.timeScale().fitContent();
+  const closes=lastCandles.map(c=>c.close);
+  $("ema20").textContent=fmt(ema(closes,20));$("ema50").textContent=fmt(ema(closes,50));$("atr14").textContent=fmt(atr(lastCandles,14));
+  $("candleCount").textContent=String(lastCandles.length);$("quality").textContent=d.dataQuality?.integrityStatus||"CHECKED";
+  $("candleTime").textContent=new Date(lastCandles.at(-1).time*1000).toLocaleString("id-ID");
+  drawConditional(lastCandles);
+  $("chartNote").textContent="Snapshot REST · "+(d.provider||"Twelve Data")+" · diambil "+new Date(d.fetchedAt).toLocaleTimeString("id-ID");
+  $("updated").textContent="Histori diperbarui "+new Date(d.fetchedAt).toLocaleTimeString("id-ID");
+  status("DATA TWELVE DATA · "+(d.dataQuality?.freshnessStatus||"REST SNAPSHOT"),"ok");
+ }catch(error){
+  lastCandles=[];candleSeries.setData([]);volumeSeries.setData([]);ema20Series.setData([]);ema50Series.setData([]);
+  $("price").textContent="—";$("change").textContent="—";$("provider").textContent="Twelve Data";$("freshness").textContent=error.message||"Provider tidak tersedia";
+  $("ema20").textContent="—";$("ema50").textContent="—";$("atr14").textContent="—";$("candleCount").textContent="0";$("quality").textContent="DATA TIDAK TERSEDIA";$("candleTime").textContent="—";
+  $("chartNote").textContent="Tidak ada data pasar yang diterima. Data sintetis tidak digunakan.";
+  ["conditionalState","alignmentScore","conditionalRegime","conditionalRsi","conditionalAtr","conditionalEma","conditionalReason","supplyZone","demandZone","simTrades","simWinRate","simReturn","simDrawdown"].forEach(id=>$(id).textContent="—");
+  status("DATA TIDAK TERSEDIA","bad");
+ }
 }
 async function loadQuote(){
- if(demoMode&&lastCandles.length){$("price").textContent=fmt(lastCandles.at(-1).close);$("change").textContent="—";$("provider").textContent="Synthetic demo";$("freshness").textContent="Data contoh · bukan harga pasar";$("instrument").textContent=symbol+"/USD · DEMO";return;}
- try{const u=new URL("/api/market-quote",location.origin);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);const r=await fetch(u,{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Quote tidak tersedia");$("price").textContent=fmt(d.price);$("change").textContent=d.change==null?"—":fmt(d.change)+" ("+(d.percentChange==null?"—":Number(d.percentChange).toFixed(2)+"%")+")";$("change").className=d.change>0?"positive":d.change<0?"negative":"";$("provider").textContent=d.provider||"Provider";$("freshness").textContent=d.dataDelay||"Waktu provider tidak diketahui";$("updated").textContent="Quote diperbarui "+new Date(d.fetchedAt).toLocaleTimeString("id-ID");$("instrument").textContent=d.symbol||symbol;status("QUOTE DIPERBARUI","ok");}catch(_){$("freshness").textContent="API provider tidak tersedia pada GitHub Pages";}
+ const u=new URL("/api/market-quote",API_BASE);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);
+ try{
+  const r=await fetch(u,{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Quote tidak tersedia");
+  $("price").textContent=fmt(d.price);
+  $("change").textContent=d.change==null?"—":fmt(d.change)+" ("+(d.percentChange==null?"—":Number(d.percentChange).toFixed(2)+"%")+")";
+  $("change").className=d.change>0?"positive":d.change<0?"negative":"";
+  $("provider").textContent=d.provider||"Twelve Data";$("freshness").textContent=d.dataDelay||"Provider REST snapshot";
+  $("updated").textContent="Quote diperbarui "+new Date(d.fetchedAt).toLocaleTimeString("id-ID");
+  $("instrument").textContent=d.symbol||symbol+"/USD";
+ }catch(error){
+  $("price").textContent="—";$("change").textContent="—";$("provider").textContent="Twelve Data";
+  $("freshness").textContent=error.message||"Quote tidak tersedia";
+ }
 }
-async function refresh(){status("MEMUAT DATA","");await loadHistory();await loadQuote();}
+async function refresh(){await Promise.all([loadHistory(),loadQuote(),loadMultiTimeframe()]);}
 $("asset").addEventListener("change",e=>{[market,symbol]=e.target.value.split("|");refresh();});
 $("refresh").addEventListener("click",refresh);
 $("timeframes").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;tf=b.dataset.tf;document.querySelectorAll("#timeframes button").forEach(x=>x.classList.toggle("active",x===b));loadHistory();});
