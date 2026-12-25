@@ -74,8 +74,22 @@ function analyzeCandles(candles) {
   if (e50 !== null && Math.abs(spreadPct) >= 0.15) condition = "Struktur rata-rata bergerak lebih terpisah";
   else if (atrPct !== null && atrPct >= 0.6) condition = "Rentang pergerakan relatif lebar pada sampel";
 
+  const observations = [
+    trend,
+    momentum,
+    volatility,
+    pattern,
+    `Dalam ${sample.length} candle terakhir: ${up} candle naik, ${down} candle turun, dan ${flat} candle relatif datar.`
+  ];
+
   return {
     ready: true, trend, momentum, momentumPct, volatility, atrPct, pattern, condition,
+    historicalPatternSamples: {
+      bullish: bullishPatternSamples,
+      bearish: bearishPatternSamples,
+      sampleCount: sample.length
+    },
+    observations,
     stats: { count: sample.length, up, down, flat, high, low }
   };
 }
