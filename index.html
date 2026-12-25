@@ -146,7 +146,7 @@ async function loadHistory(){
   status("DATA TWELVE DATA · "+(d.dataQuality?.freshnessStatus||"REST SNAPSHOT"),"ok");
  }catch(error){
   lastCandles=[];candleSeries.setData([]);volumeSeries.setData([]);ema20Series.setData([]);ema50Series.setData([]);
-  $("price").textContent="—";$("change").textContent="—";$("provider").textContent="Twelve Data";$("freshness").textContent=error.message||"Provider tidak tersedia";
+  $("provider").textContent="Twelve Data";$("freshness").textContent="Histori: "+(error.message||"Provider tidak tersedia");
   $("ema20").textContent="—";$("ema50").textContent="—";$("atr14").textContent="—";$("candleCount").textContent="0";$("quality").textContent="DATA TIDAK TERSEDIA";$("candleTime").textContent="—";
   $("chartNote").textContent="Tidak ada data pasar yang diterima. Data sintetis tidak digunakan.";
   ["conditionalState","alignmentScore","conditionalRegime","conditionalRsi","conditionalAtr","conditionalEma","conditionalReason","supplyZone","demandZone","simTrades","simWinRate","simReturn","simDrawdown"].forEach(id=>$(id).textContent="—");
