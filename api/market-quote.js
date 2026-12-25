@@ -6,6 +6,10 @@ function resolveTwelveDataSymbol(market,raw){
  return null;
 }
 module.exports=async function(req,res){
+ const origin=String(req.headers.origin||"");
+ if(origin==="https://hobbigo.github.io"){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin");}
+ res.setHeader("Access-Control-Allow-Methods","GET, OPTIONS");res.setHeader("Access-Control-Allow-Headers","Accept, Content-Type");
+ if(req.method==="OPTIONS")return res.status(204).end();
  if(req.method!=="GET"){res.setHeader("Allow","GET");return res.status(405).json({error:"Method not allowed"});}
  const market=String(req.query.market||"").toUpperCase(),symbol=String(req.query.symbol||"").toUpperCase();
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
