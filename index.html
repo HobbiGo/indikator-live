@@ -98,7 +98,8 @@
   <div class="regime-reasons" id="regimeReasons"><div class="regime-reason"><b>ANALISIS</b><small>Rincian komponen akan tampil setelah data tersedia.</small></div></div>
  </div>
  <div class="regime-note" id="regimeNote">Klasifikasi edukatif bullish / bearish / netral. Tidak memberikan instruksi transaksi dan tidak memprediksi candle berikutnya.</div>
-</section>\n<div class="section-head"><h2>Market structure observations</h2><span>Ringkasan deskriptif dari candle yang sedang dimuat</span></div><section class="observation-grid"><article class="observation"><h3>TREND STRUCTURE</h3><strong id="obsTrend">Menunggu data candle</strong><p>Perbandingan EMA 20 dan EMA 50; bukan prediksi arah.</p></article><article class="observation"><h3>MOMENTUM HISTORY</h3><strong id="obsMomentum">Menunggu data candle</strong><p id="obsMomentumDetail">Perubahan harga historis pada lima interval terakhir.</p></article><article class="observation"><h3>VOLATILITY MONITOR</h3><strong id="obsVolatility">Menunggu data candle</strong><p id="obsVolatilityDetail">ATR relatif terhadap harga terakhir pada sampel.</p></article><article class="observation"><h3>CANDLE PATTERN STUDY</h3><strong id="obsPattern">Menunggu data candle</strong><p>Label pola sederhana untuk pembelajaran; tidak berdiri sendiri.</p></article><article class="observation"><h3>MARKET CONDITION</h3><strong id="obsCondition">Menunggu data candle</strong><p>Deskripsi struktur dan rentang pada data yang tersedia.</p></article><article class="observation"><h3>HISTORICAL CANDLE SUMMARY</h3><strong id="obsStats">Menunggu data candle</strong><div class="observation-stats" id="obsStatsDetail"></div><p>Statistik 50 candle terakhir atau seluruh sampel jika kurang dari 50.</p></article></section>
+</section>
+<div class="section-head"><h2>Market structure observations</h2><span>Ringkasan deskriptif dari candle yang sedang dimuat</span></div><section class="observation-grid"><article class="observation"><h3>TREND STRUCTURE</h3><strong id="obsTrend">Menunggu data candle</strong><p>Perbandingan EMA 20 dan EMA 50; bukan prediksi arah.</p></article><article class="observation"><h3>MOMENTUM HISTORY</h3><strong id="obsMomentum">Menunggu data candle</strong><p id="obsMomentumDetail">Perubahan harga historis pada lima interval terakhir.</p></article><article class="observation"><h3>VOLATILITY MONITOR</h3><strong id="obsVolatility">Menunggu data candle</strong><p id="obsVolatilityDetail">ATR relatif terhadap harga terakhir pada sampel.</p></article><article class="observation"><h3>CANDLE PATTERN STUDY</h3><strong id="obsPattern">Menunggu data candle</strong><p>Label pola sederhana untuk pembelajaran; tidak berdiri sendiri.</p></article><article class="observation"><h3>MARKET CONDITION</h3><strong id="obsCondition">Menunggu data candle</strong><p>Deskripsi struktur dan rentang pada data yang tersedia.</p></article><article class="observation"><h3>HISTORICAL CANDLE SUMMARY</h3><strong id="obsStats">Menunggu data candle</strong><div class="observation-stats" id="obsStatsDetail"></div><p>Statistik 50 candle terakhir atau seluruh sampel jika kurang dari 50.</p></article></section>
 <div class="section-head"><h2>Explore market concepts</h2><span>Konsep dasar untuk membaca data</span></div><section class="edu"><article><div class="edu-icon">E</div><h3>Exponential Moving Average</h3><p>EMA memberi bobot lebih besar pada harga terbaru. Amati bagaimana garis rata-rata berubah seiring data candle bertambah.</p></article><article><div class="edu-icon">A</div><h3>Average True Range</h3><p>ATR merangkum rentang pergerakan historis. Nilainya membantu memahami perubahan volatilitas, bukan memprediksi arah.</p></article><article><div class="edu-icon">V</div><h3>Volume & aktivitas</h3><p>Volume menggambarkan aktivitas yang dilaporkan sumber data. Definisi dan cakupannya dapat berbeda antar instrumen dan provider.</p></article></section>
 <div class="notice"><b>Catatan transparansi data.</b> Quote diperbarui berkala melalui endpoint REST dan histori candle merupakan snapshot REST. Dashboard ini tidak mengklaim tick-by-tick streaming. Jika provider terlambat atau gagal, status akan ditampilkan apa adanya.</div>
 <footer class="foot">Market Learning Lab · Educational Edition · Nilai indikator dihitung dari candle yang diterima dan dapat berubah ketika histori diperbarui.</footer>
@@ -132,14 +133,15 @@ function renderRegime(dataQuality){
   if(state)state.textContent="DATA BELUM CUKUP";if(score)score.textContent="—";if(coverage)coverage.textContent="Menunggu minimal 50 candle valid.";if(host)host.textContent="Analisis menunggu data.";regimeMarkers=[];applyConditionalMarkers();return;
  }
  const result=window.MarketRegimeAnalyzer.analyze(lastCandles,dataQuality);
- if(!result.ready){state.textContent=result.state;score.textContent="—";coverage.textContent=result.message;host.textContent=result.message;if(candleSeries&&candleSeries.setMarkers)candleSeries.setMarkers([]);return;}
+ if(!result.ready){state.textContent=result.state;score.textContent="—";coverage.textContent=result.message;host.textContent=result.message;regimeMarkers=[];applyConditionalMarkers();return;}
  state.textContent=result.state;score.textContent=result.score+" / 100";coverage.textContent="Kekuatan relatif komponen bullish dibanding bearish · cakupan "+result.available+" bobot indikator.";quality.textContent=result.quality;
  $("regimeBar").style.width=result.score+"%";
  host.innerHTML=result.parts.map(p=>'<div class="regime-reason"><b>'+String(p.name).replace(/[&<>"]/g,'')+'</b><small>'+String(p.detail).replace(/[&<>"]/g,'')+' · '+(p.available?"data tersedia":"belum tersedia")+'</small></div>').join("");
  note.textContent=result.note+" Skor adalah ringkasan keselarasan indikator, bukan probabilitas keberhasilan.";
  regimeMarkers=result.markers||[];applyConditionalMarkers();
 }
-\n
+
+
 function applyConditionalMarkers(){if(candleSeries&&candleSeries.setMarkers)candleSeries.setMarkers([...(regimeMarkers||[]),...(conditionalMarkers||[])].sort((a,b)=>a.time-b.time));}
 function renderConditional(rows){
  const engine=window.ConditionalMarketEngine;if(!engine||rows.length<55)return;
@@ -193,7 +195,7 @@ async function loadHistory(){
  $("chartNote").textContent="Memuat candle "+requestedTf.toUpperCase()+" dari provider…";
  if(candleSeries)candleSeries.setData([]);
  if(volumeSeries)volumeSeries.setData([]);if(ema20Series)ema20Series.setData([]);if(ema50Series)ema50Series.setData([]);
- lastCandles=[];
+ lastCandles=[];conditionalMarkers=[];regimeMarkers=[];applyConditionalMarkers();
  ["ema20","ema50","atr14","candleCount","candleTime"].forEach(id=>setText(id,"—"));
  try{
   const u=new URL("/api/market-history",location.origin);
@@ -221,11 +223,14 @@ async function loadHistory(){
   const q=d.dataQuality||{};
   $("quality").textContent=q.integrityStatus==="CHECKED"?"Struktur diperiksa":(q.integrityStatus||"Belum diketahui");
   $("candleTime").textContent=new Date(valid[valid.length-1].time*1000).toLocaleString("id-ID");
-  renderObservations(d.dataQuality);\n  renderRegime(d.dataQuality);\n  renderConditional(valid);\n  renderMultiTimeframe();
+  renderObservations(d.dataQuality);
+  renderRegime(d.dataQuality);
+  renderConditional(valid);
+  renderMultiTimeframe();
   $("chartNote").textContent="Timeframe "+requestedTf.toUpperCase()+" · "+(d.provider||"Provider")+" · "+valid.length+" candle · snapshot diambil "+new Date(d.fetchedAt).toLocaleTimeString("id-ID")+".";
  }catch(e){
   if(e.name==="AbortError"||requestId!==historyRequestId)return;
-  lastCandles=[];
+  lastCandles=[];conditionalMarkers=[];regimeMarkers=[];applyConditionalMarkers();
   renderObservations();
   $("chartNote").textContent="Timeframe "+requestedTf.toUpperCase()+" gagal dimuat: "+e.message;
  }
