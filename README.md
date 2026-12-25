@@ -35,3 +35,10 @@ Simpan API key hanya di Environment Variables server deployment. Jangan menaruh 
 - Uji status provider, simbol tidak valid, rate limit, timeout, candle duplikat, candle rusak, dan data stale.
 - Jangan mengubah snapshot menjadi klaim real-time tick.
 - Perubahan besar diuji di branch terpisah sebelum digabung ke main dan dipromosikan ke production.
+
+## GitHub Pages mode
+The static GitHub Pages site can render the educational dashboard and run the browser-side Conditional Market Engine. GitHub Pages does not execute the repository's serverless `/api/*` functions or protect provider API keys. When those endpoints are unavailable, the page falls back to clearly labeled synthetic demo candles so chart controls, EMA overlays, BUY/SELL classification markers, multi-timeframe examples, and historical simulation UI can be tested. Synthetic demo values are not market quotes and must not be interpreted as current prices.
+
+For provider-backed market snapshots, deploy the API routes on a serverless host with provider credentials stored as server-side environment variables, then configure a secure API base URL. Never embed provider secrets in static HTML or browser JavaScript.
+
+The Conditional Market Engine is deterministic and rule-based, not an AI model. BUY/SELL labels are educational historical classifications, not recommendations or execution instructions. Backtest results are illustrative, can contain overlapping observations, and do not model a real portfolio.
