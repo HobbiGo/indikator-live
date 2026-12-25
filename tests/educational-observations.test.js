@@ -32,9 +32,15 @@ test("educational observations summarize structure, momentum, volatility and can
   assert.equal(typeof result.momentum, "string");
   assert.equal(typeof result.volatility, "string");
   assert.equal(typeof result.pattern, "string");
-  assert.equal(typeof result.condition, "string");\n  assert.equal(typeof result.observations[0], "string");\n  assert.equal(result.historicalPatternSamples.sampleCount, 50);\n  assert.equal(result.historicalPatternSamples.bullish >= 0, true);\n  assert.equal(result.historicalPatternSamples.bearish >= 0, true);
+  assert.equal(typeof result.condition, "string");
+  assert.equal(typeof result.observations[0], "string");
+  assert.equal(result.historicalPatternSamples.sampleCount, 50);
+  assert.equal(result.historicalPatternSamples.bullish >= 0, true);
+  assert.equal(result.historicalPatternSamples.bearish >= 0, true);
   assert.equal("signal" in result, false);
-  assert.equal("recommendation" in result, false);\n  assert.equal("buy" in result, false);\n  assert.equal("sell" in result, false);
+  assert.equal("recommendation" in result, false);
+  assert.equal("buy" in result, false);
+  assert.equal("sell" in result, false);
 });
 
 test("educational observations safely reject malformed rows", () => {
