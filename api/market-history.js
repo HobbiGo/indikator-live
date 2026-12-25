@@ -40,7 +40,7 @@ module.exports=async function(req,res){
     if(!candles.length)return res.status(502).json({error:"Twelve Data tidak mengembalikan candle OHLC valid.",provider:"Twelve Data",symbol:providerSymbol});
     const fetchedAt=new Date(),nowSeconds=Math.floor(fetchedAt.getTime()/1000),quality=inspectCandleSeries(candles,intervalSeconds,nowSeconds);
     const meta=payload.meta||{};
-    res.setHeader("Cache-Control","private, max-age=0, no-store");
+    res.setHeader("Cache-Control","public, s-maxage=60, stale-while-revalidate=120");
     return res.status(200).json({
       provider:"Twelve Data",
       providerType:"REST time_series",
