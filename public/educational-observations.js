@@ -95,7 +95,7 @@ function analyzeCandles(candles) {
 }
 
 if (typeof module !== "undefined" && module.exports) module.exports = { analyzeCandles };
-if (typeof window !== "undefined") window.MarketEducation = { analyzeCandles };
+if (typeof window !== "undefined") window.MarketEducation = { analyzeCandles, analyzeIndicatorCodes };
 
 
 function emaSeries(values, period) {
