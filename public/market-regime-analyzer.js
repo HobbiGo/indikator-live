@@ -52,7 +52,7 @@
     ];
     let bull=0,bear=0,available=0;
     for(const p of parts){if(p.valid)available+=p.weight;if(p.bull)bull+=p.weight;if(p.bear)bear+=p.weight;}
-    const score=available?Math.round(bull/available*100):50;
+    const score=available?Math.round(50+(bull-bear)/(2*available)*100):50;
     const conflict=bull>0&&bear>0&&Math.abs(bull-bear)<=1;
     let state="NEUTRAL / MIXED";
     if(available<4)state="DATA TERBATAS";
