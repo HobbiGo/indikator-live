@@ -52,7 +52,8 @@
 <script src="./signal-engine.js"></script>
 <script>
 (function(){
-const $=id=>document.getElementById(id);let market="METAL",symbol="XAU",tf="1m",chart,candleSeries,volumeSeries,ema20Series,ema50Series,refreshTimer=null,lastCandles=[];\nconst API_BASE="https://indikator-live-9xtyrr88o-orbiss.vercel.app";
+const $=id=>document.getElementById(id);let market="METAL",symbol="XAU",tf="1m",chart,candleSeries,volumeSeries,ema20Series,ema50Series,refreshTimer=null,lastCandles=[];
+const API_BASE="https://indikator-live-9xtyrr88o-orbiss.vercel.app";
 const fmt=n=>Number.isFinite(Number(n))?Number(n).toLocaleString("en-US",{maximumFractionDigits: symbol==="XAU"?3:2}):"—";
 function status(text,kind){$("stateText").textContent=text;$("stateDot").className="dot "+(kind||"");}
 function initChart(){if(!window.LightweightCharts){$("chartNote").textContent="Pustaka grafik gagal dimuat.";return;}chart=LightweightCharts.createChart($("chart"),{layout:{background:{color:"#111c2e"},textColor:"#91a1b8"},grid:{vertLines:{color:"#1b2a40"},horzLines:{color:"#1b2a40"}},rightPriceScale:{borderColor:"#26364d"},timeScale:{borderColor:"#26364d",timeVisible:true,secondsVisible:false},crosshair:{mode:0}});candleSeries=chart.addCandlestickSeries({upColor:"#26a69a",downColor:"#ef5350",borderUpColor:"#26a69a",borderDownColor:"#ef5350",wickUpColor:"#26a69a",wickDownColor:"#ef5350"});volumeSeries=chart.addHistogramSeries({priceFormat:{type:"volume"},priceScaleId:"volume",scaleMargins:{top:.82,bottom:0}});ema20Series=chart.addLineSeries({color:"#55a6ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false});ema50Series=chart.addLineSeries({color:"#d8b875",lineWidth:2,priceLineVisible:false,lastValueVisible:false});chart.priceScale("volume").applyOptions({scaleMargins:{top:.82,bottom:0}});new ResizeObserver(()=>chart.applyOptions({width:$("chart").clientWidth})).observe($("chart"));}
