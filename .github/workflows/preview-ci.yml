@@ -1,0 +1,56 @@
+name: Preview CI
+
+on:
+  push:
+    branches:
+      - "preview/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Syntax and market-data tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check server-side JavaScript syntax
+        run: |
+          node --check api/health.js
+          node --check api/market-quote.js
+          node --check api/market-history.js
+          node --check api/market-stream.js
+          node --check lib/candle-engine.js
+          node --check lib/market-data-quality.js
+          node --check public/educational-observations.js
+
+      - name: Run built-in Node.js tests
+        run: node --test tests/*.test.js
+
+      - name: Verify required project files
+        run: |
+          test -s index.html
+          test -s README.md
+          test -s api/health.js
+          test -s api/market-quote.js
+          test -s api/market-history.js
+          test -s lib/candle-engine.js
+          test -s lib/market-data-quality.js
+          test -s public/educational-observations.js
+          test -s tests/educational-observations.test.js
