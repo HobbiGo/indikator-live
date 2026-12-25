@@ -117,14 +117,9 @@ function drawConditional(rows){
  el("simTrades").textContent=String(bt.tradeCount);el("simWinRate").textContent=bt.tradeCount?(bt.winRate*100).toFixed(1)+"%":"—";
  el("simReturn").textContent=bt.tradeCount?(bt.cumulativeReturn*100).toFixed(2)+"%":"—";el("simDrawdown").textContent=bt.tradeCount?(bt.maxDrawdown*100).toFixed(2)+"%":"—";
 }
-async function loadMultiTimeframe(){
- const targets=[["5m","5min"],["1h","1h"],["1d","1day"]];
- const host=$("multiTimeframe");host.innerHTML=targets.map(([label])=>'<div class="tf-signal"><small>'+label.toUpperCase()+'</small><b>MEMUAT</b></div>').join("");
- const results=await Promise.all(targets.map(async ([label,interval])=>{
-  try{const u=new URL("/api/market-history",API_BASE);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);u.searchParams.set("interval",label);const r=await fetch(u,{cache:"no-store"});const d=await r.json();if(!r.ok||!Array.isArray(d.candles)||d.candles.length<55)throw new Error(d.error||"Data tidak tersedia");const last=window.ConditionalMarketEngine.classify(d.candles).at(-1);return {label,value:last.classification};}
-  catch(_){return {label,value:"TIDAK TERSEDIA"};}
- }));
- host.innerHTML=results.map(x=>'<div class="tf-signal"><small>'+x.label.toUpperCase()+'</small><b>'+x.value+'</b></div>').join("");
+function loadMultiTimeframe(){
+ const targets=[["5m","Belum dimuat"],["1h","Belum dimuat"],["1d","Belum dimuat"]];
+ $("multiTimeframe").innerHTML=targets.map(([label,value])=>'<div class="tf-signal"><small>'+label.toUpperCase()+'</small><b>'+value+'</b></div>').join("");
 }
 async function loadHistory(){
  status("MENGAMBIL DATA TWELVE DATA","");
@@ -168,10 +163,10 @@ async function loadQuote(){
   $("freshness").textContent=error.message||"Quote tidak tersedia";
  }
 }
-async function refresh(){await Promise.all([loadHistory(),loadQuote(),loadMultiTimeframe()]);}
+async function refresh(){await Promise.all([loadHistory(),loadQuote()]);loadMultiTimeframe();}
 $("asset").addEventListener("change",e=>{[market,symbol]=e.target.value.split("|");refresh();});
 $("refresh").addEventListener("click",refresh);
 $("timeframes").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;tf=b.dataset.tf;document.querySelectorAll("#timeframes button").forEach(x=>x.classList.toggle("active",x===b));loadHistory();});
-initChart();refresh();updateCountdown();setInterval(updateCountdown,1000);refreshTimer=setInterval(()=>{if(!document.hidden){loadHistory();loadMultiTimeframe();loadQuote();}},60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadHistory();loadMultiTimeframe();loadQuote();}});
+initChart();refresh();updateCountdown();setInterval(updateCountdown,1000);refreshTimer=setInterval(()=>{if(!document.hidden){loadHistory();loadQuote();}},60000);let lastVisibleRefresh=0;document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastVisibleRefresh>30000){lastVisibleRefresh=Date.now();loadHistory();loadQuote();}});
 })();
 </script></body></html>
