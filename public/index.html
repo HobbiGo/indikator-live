@@ -40,7 +40,7 @@
 </main>
 <script>
 (function(){
-const $=id=>document.getElementById(id);let market="METAL",symbol="XAU",tf="1m",chart,candleSeries,volumeSeries,refreshTimer=null,lastCandles=[];
+const $=id=>document.getElementById(id);let market="METAL",symbol="XAU",tf="1m",chart,candleSeries,volumeSeries,refreshTimer=null,lastCandles=[],historyRequestId=0,historyAbort=null;
 const fmt=n=>Number.isFinite(Number(n))?Number(n).toLocaleString("en-US",{maximumFractionDigits: symbol==="XAU"?3:2}):"—";
 function status(text,kind){$("stateText").textContent=text;$("stateDot").className="dot "+(kind||"");}
 function initChart(){if(!window.LightweightCharts){$("chartNote").textContent="Pustaka grafik gagal dimuat.";return;}chart=LightweightCharts.createChart($("chart"),{layout:{background:{color:"#111c2e"},textColor:"#91a1b8"},grid:{vertLines:{color:"#1b2a40"},horzLines:{color:"#1b2a40"}},rightPriceScale:{borderColor:"#26364d"},timeScale:{borderColor:"#26364d",timeVisible:true,secondsVisible:false},crosshair:{mode:0}});candleSeries=chart.addCandlestickSeries({upColor:"#26a69a",downColor:"#ef5350",borderUpColor:"#26a69a",borderDownColor:"#ef5350",wickUpColor:"#26a69a",wickDownColor:"#ef5350"});volumeSeries=chart.addHistogramSeries({priceFormat:{type:"volume"},priceScaleId:"volume",scaleMargins:{top:.82,bottom:0}});chart.priceScale("volume").applyOptions({scaleMargins:{top:.82,bottom:0}});new ResizeObserver(()=>chart.applyOptions({width:$("chart").clientWidth})).observe($("chart"));}
@@ -55,12 +55,56 @@ const n=a.stats.count||1,up=a.stats.up/n*100,down=a.stats.down/n*100,flat=a.stat
 const closes=lastCandles.map(c=>c.close),last=closes[closes.length-1],pctAgo=k=>closes.length>k&&closes[closes.length-1-k]?((last/closes[closes.length-1-k])-1)*100:null,showPct=v=>v===null||!Number.isFinite(v)?"Belum cukup data":(v>0?"+":"")+v.toFixed(3)+"%";
 setText("change1Pct",showPct(pctAgo(1)));setText("change5Pct",showPct(pctAgo(5)));setText("change20Pct",showPct(pctAgo(20)));const e20=ema(closes,20),e50=ema(closes,50);setText("emaSpreadPct",e50===null?"Belum cukup data":showPct((e20-e50)/e50*100));setText("atrRelativePct",a.atrPct===null?"Belum cukup data":a.atrPct.toFixed(3)+"%");setText("sampleRangePct",((a.stats.high-a.stats.low)/last*100).toFixed(3)+"%");
 }
-async function loadHistory(){ $("chartNote").textContent="Mengambil snapshot OHLC…";try{const u=new URL("/api/market-history",location.origin);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);u.searchParams.set("interval",tf);const r=await fetch(u,{cache:"no-store"});const d=await readApiJson(r,"Histori");if(!r.ok)throw new Error(d.error||"Histori tidak tersedia");lastCandles=d.candles||[];if(!lastCandles.length)throw new Error("Provider tidak mengirim candle.");candleSeries.setData(lastCandles.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));volumeSeries.setData(lastCandles.map(c=>({time:c.time,value:c.volume||0,color:c.close>=c.open?"#26a69a66":"#ef535066"})));chart.timeScale().fitContent();const closes=lastCandles.map(c=>c.close);$("ema20").textContent=fmt(ema(closes,20));$("ema50").textContent=fmt(ema(closes,50));$("atr14").textContent=fmt(atr(lastCandles,14));$("candleCount").textContent=String(lastCandles.length);const q=d.dataQuality||{};$("quality").textContent=q.integrityStatus==="CHECKED"?"Struktur diperiksa":(q.integrityStatus||"Belum diketahui");$("candleTime").textContent=new Date(lastCandles[lastCandles.length-1].time*1000).toLocaleString("id-ID");renderObservations();$("chartNote").textContent="Snapshot provider · "+(d.provider||"Provider")+" · diambil "+new Date(d.fetchedAt).toLocaleTimeString("id-ID")+" · candle terakhir bukan jaminan tick live."; }catch(e){$("chartNote").innerHTML='<span class="error"></span>'; $("chartNote").textContent="Histori tidak tersedia: "+e.message;}}
+async function loadHistory(){
+ const requestId=++historyRequestId;
+ if(historyAbort)historyAbort.abort();
+ historyAbort=new AbortController();
+ const requestedMarket=market,requestedSymbol=symbol,requestedTf=tf;
+ $("chartNote").textContent="Memuat candle "+requestedTf.toUpperCase()+" dari provider…";
+ if(candleSeries)candleSeries.setData([]);
+ if(volumeSeries)volumeSeries.setData([]);
+ lastCandles=[];
+ ["ema20","ema50","atr14","candleCount","candleTime"].forEach(id=>setText(id,"—"));
+ try{
+  const u=new URL("/api/market-history",location.origin);
+  u.searchParams.set("market",requestedMarket);
+  u.searchParams.set("symbol",requestedSymbol);
+  u.searchParams.set("interval",requestedTf);
+  const r=await fetch(u,{cache:"no-store",signal:historyAbort.signal});
+  const d=await readApiJson(r,"Histori");
+  if(requestId!==historyRequestId)return;
+  if(!r.ok)throw new Error(d.error||"Histori tidak tersedia");
+  if(d.requestedInterval!==requestedTf)throw new Error("Provider mengembalikan interval berbeda dari pilihan.");
+  const rows=Array.isArray(d.candles)?d.candles:[];
+  if(!rows.length)throw new Error("Provider tidak mengirim candle untuk timeframe "+requestedTf.toUpperCase()+".");
+  const valid=rows.filter(c=>Number.isFinite(Number(c.time))&&[c.open,c.high,c.low,c.close].every(v=>Number.isFinite(Number(v))));
+  if(!valid.length)throw new Error("Data OHLC tidak valid untuk timeframe ini.");
+  lastCandles=valid;
+  candleSeries.setData(valid.map(c=>({time:Number(c.time),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})));
+  volumeSeries.setData(valid.map(c=>({time:Number(c.time),value:Number(c.volume)||0,color:c.close>=c.open?"#26a69a66":"#ef535066"})));
+  chart.timeScale().fitContent();
+  const closes=valid.map(c=>Number(c.close));
+  $("ema20").textContent=fmt(ema(closes,20));
+  $("ema50").textContent=fmt(ema(closes,50));
+  $("atr14").textContent=fmt(atr(valid,14));
+  $("candleCount").textContent=String(valid.length);
+  const q=d.dataQuality||{};
+  $("quality").textContent=q.integrityStatus==="CHECKED"?"Struktur diperiksa":(q.integrityStatus||"Belum diketahui");
+  $("candleTime").textContent=new Date(valid[valid.length-1].time*1000).toLocaleString("id-ID");
+  renderObservations();
+  $("chartNote").textContent="Timeframe "+requestedTf.toUpperCase()+" · "+(d.provider||"Provider")+" · "+valid.length+" candle · snapshot diambil "+new Date(d.fetchedAt).toLocaleTimeString("id-ID")+".";
+ }catch(e){
+  if(e.name==="AbortError"||requestId!==historyRequestId)return;
+  lastCandles=[];
+  renderObservations();
+  $("chartNote").textContent="Timeframe "+requestedTf.toUpperCase()+" gagal dimuat: "+e.message;
+ }
+}
 async function loadQuote(){try{const u=new URL("/api/market-quote",location.origin);u.searchParams.set("market",market);u.searchParams.set("symbol",symbol);const r=await fetch(u,{cache:"no-store"});const d=await readApiJson(r,"Quote");if(!r.ok)throw new Error(d.error||"Quote tidak tersedia");$("price").textContent=fmt(d.price);$("change").textContent=d.change==null?"—":fmt(d.change)+" ("+(d.percentChange==null?"—":Number(d.percentChange).toFixed(2)+"%")+")";$("change").className=d.change>0?"positive":d.change<0?"negative":"";$("provider").textContent=d.provider||"Provider";$("freshness").textContent=d.dataDelay||"Waktu provider tidak diketahui";$("updated").textContent="Quote diperbarui "+new Date(d.fetchedAt).toLocaleTimeString("id-ID");$("instrument").textContent=d.symbol||symbol;status("QUOTE DIPERBARUI","ok");}catch(e){status("DATA TIDAK TERSEDIA","bad");$("freshness").textContent=e.message;$("provider").textContent="Tidak tersedia";}}
 async function refresh(){status("MEMUAT DATA","");await Promise.all([loadQuote(),loadHistory()]);}
 $("asset").addEventListener("change",e=>{[market,symbol]=e.target.value.split("|");refresh();});
 $("refresh").addEventListener("click",refresh);
-$("timeframes").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;tf=b.dataset.tf;document.querySelectorAll("#timeframes button").forEach(x=>x.classList.toggle("active",x===b));loadHistory();});
+$("timeframes").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b||b.dataset.tf===tf)return;tf=b.dataset.tf;document.querySelectorAll("#timeframes button").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",x===b?"true":"false");});loadHistory();});
 initChart();refresh();refreshTimer=setInterval(loadQuote,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadQuote();});
 })();
 </script></body></html>
