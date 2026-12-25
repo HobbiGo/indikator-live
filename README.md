@@ -1,43 +1,37 @@
-# indikator-live — AI Trading Analyzer PRO Terminal
+# indikator-live — Market Learning Lab
 
-Repo BAKU / UTAMA:
-https://github.com/HobbiGo/indikator-live
+Repository utama: https://github.com/HobbiGo/indikator-live
 
-Jangan bikin repo baru lagi. Semua update, semua file, semua deploy dari repo ini, branch main.
+## Tujuan
+Aplikasi observasi pasar real-time untuk pembelajaran data pasar. Aplikasi menampilkan quote yang disediakan provider, snapshot candlestick OHLC, volume, EMA 20, ATR 14, serta pemeriksaan kualitas/freshness data.
 
-## Link Produksi (Baku)
+Aplikasi ini bukan layanan rekomendasi investasi, bukan terminal sinyal, dan tidak memberikan instruksi transaksi.
 
-Dashboard Utama (Live):
-https://hobbigo.github.io/indikator-live/
+## Halaman
+- `index.html`: Market Learning Lab, responsif untuk ponsel dan desktop.
+- `execution.html`: halaman pemberitahuan bahwa execution plan telah dihentikan dan dialihkan ke mode edukasi.
+- `api/market-quote.js`: quote provider (Finnhub/Twelve Data sesuai market dan konfigurasi).
+- `api/market-history.js`: snapshot histori OHLC dari Twelve Data.
+- `api/market-stream.js`: endpoint stream Finnhub untuk lingkungan non-production; endpoint ini secara eksplisit menolak Production.
+- `lib/candle-engine.js`: mesin agregasi candle dari tick.
+- `lib/market-data-quality.js`: normalisasi dan pemeriksaan integritas histori candle.
 
-Dashboard Utama (Vercel):
-https://indikator-live.vercel.app/
+## Status data — penting
+Quote diperbarui berkala dari endpoint provider. Frekuensi dan keterlambatan ditentukan oleh provider, paket API, bursa, serta konfigurasi deployment. Histori OHLC adalah snapshot REST. Dashboard tidak mengklaim snapshot REST sebagai tick-by-tick streaming.
 
-Execution Plan - Entry + TP1-TP3 + SL - All Timeframes:
-https://hobbigo.github.io/indikator-live/execution.html
+Untuk mengaktifkan feed tick produksi, diperlukan endpoint streaming production yang aman, pembatasan koneksi/kuota, autentikasi atau kontrol akses yang sesuai, serta pengujian deployment dan provider. Jangan menampilkan badge LIVE jika hanya menerima quote berkala atau snapshot.
 
-Flow Indikator - Trend > Momentum > Volatility > Volume > Confluence:
-https://hobbigo.github.io/indikator-live/premium.html
+## Environment variables
+- `TWELVEDATA_API_KEY`: diperlukan untuk quote METAL/CRYPTO dan histori OHLC.
+- `FINNHUB_API_KEY`: diperlukan untuk quote saham US dan stream Finnhub di lingkungan yang diizinkan.
 
-## Isi Repo
+Simpan API key hanya di Environment Variables server deployment. Jangan menaruh key provider di browser atau repository.
 
-index.html = Dashboard utama, harga live, candle, Execution Plan T1-T3 live
-execution.html = Tabel Execution Plan M1 M5 M15 H1 H2 H3 H4 D1, Entry + SL + TP1 TP2 TP3 + R:R, bisa ganti BTC/XAU dan BUY/SELL
-premium.html = Flow indikator, cara baca sinyal
-lib/ = Mesin live, candle-engine, market-data, market-data-quality
-api/ = News
+## Timeframe histori
+1m, 5m, 15m, 1h, 4h, 1d — sesuai dukungan provider dan kuota paket.
 
-## Aturan Baku
-
-1. Branch baku = main. Jangan deploy dari branch lain.
-2. Jangan ubah mesin live yang sudah sesuai exchange (index.html / lib/market-data.js / lib/candle-engine.js).
-3. Fitur baru = file baru (misal execution.html, premium.html), bukan timpa index.html.
-4. Kirim kode pakai file .txt, bukan blok kode, bukan download .html.
-5. Satu perubahan, satu commit, cek Ready dulu baru lanjut.
-
-## Cara Baca Execution
-
-Scalping = M1/M5. Intraday = H1/H2. Swing = H4/D1.
-TP1 tutup 40%, TP2 tutup 30%, TP3 biarin 30% ikut tren.
-Risk max 1-2% per trade.
-Sinyal WAIT / CHOPPY = jangan entry, tunggu confluence kuat.
+## Pengembangan
+- Pertahankan validasi input dan batas waktu request pada API.
+- Uji status provider, simbol tidak valid, rate limit, timeout, candle duplikat, candle rusak, dan data stale.
+- Jangan mengubah snapshot menjadi klaim real-time tick.
+- Perubahan besar diuji di branch terpisah sebelum digabung ke main dan dipromosikan ke production.
