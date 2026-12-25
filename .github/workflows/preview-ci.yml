@@ -38,6 +38,7 @@ jobs:
           node --check api/market-stream.js
           node --check lib/candle-engine.js
           node --check lib/market-data-quality.js
+          node --check public/educational-observations.js
 
       - name: Run built-in Node.js tests
         run: node --test tests/*.test.js
@@ -51,3 +52,5 @@ jobs:
           test -s api/market-history.js
           test -s lib/candle-engine.js
           test -s lib/market-data-quality.js
+          test -s public/educational-observations.js
+          test -s tests/educational-observations.test.js
