@@ -30,3 +30,8 @@ test("evaluation metrics reject mismatched arrays and calculate errors",()=>{
  assert.throws(()=>engine.evaluate([1,2],[1]),/sama panjang/);
  const m=engine.evaluate([10,20],[12,18]);assert.equal(m.samples,2);assert.equal(m.mae,2);assert.equal(m.rmse,2);
 });
+
+test("normal timeframe intervals are not mistaken for missing candles",()=>{
+ const rows=candles(8);const q=engine.inspect(rows);
+ assert.equal(q.gaps,0);assert.equal(q.status,"STRUCTURE_OK");
+});
