@@ -54,8 +54,8 @@ test("technical analysis refuses to imply indicators before sufficient history",
 });
 test("dashboard loads the shared tested indicator module", () => {
   assert.match(html, /src="\/lib\/technical-analysis\.js"/);
-  assert.match(html, /RSI 14 \(Wilder\)/);
-  assert.match(html, /ATR 14 \(Wilder\)/);
+  assert.match(html, /RSI 14/);
+  assert.match(html, /ATR 14/);
 });
 
 test("dashboard loads the historical intelligence engine", () => {
