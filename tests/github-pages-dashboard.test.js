@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const html = fs.readFileSync("index.html", "utf8");
+const MarketAnalysis = require("../lib/technical-analysis.js");
 
 test("dashboard exposes concise provider-backed Gold and Crypto views", () => {
   for (const id of ["price","change","ema20","ema50","rsi","atr","trend","volume","candleTime","quality","sourceInfo","analysis","bookStatus","tapeStatus"]) {
@@ -25,4 +26,34 @@ test("inline dashboard script parses", () => {
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length);
   for (const script of scripts) new vm.Script(script[1]);
+});
+
+test("shared technical analysis uses seeded EMA and Wilder RSI/ATR", () => {
+  const rows = Array.from({length:60}, (_,i) => ({
+    time: 1700000000 + i*60, open:100+i, high:102+i,
+    low:99+i, close:101+i, volume:10+i
+  }));
+  const result = MarketAnalysis.calculate(rows);
+  assert.equal(result.candleCount,60);
+  assert.ok(Number.isFinite(result.ema20.at(-1)));
+  assert.ok(Number.isFinite(result.ema50.at(-1)));
+  assert.equal(result.rsi14,100);
+  assert.ok(Number.isFinite(result.atr14));
+  assert.equal(result.trend,"Kecenderungan historis naik");
+});
+test("technical analysis refuses to imply indicators before sufficient history", () => {
+  const short = Array.from({length:10}, (_,i) => ({
+    time:1700000000+i*60,open:10,high:11,low:9,close:10+i/10,volume:1
+  }));
+  const result=MarketAnalysis.calculate(short);
+  assert.equal(result.ema20.at(-1),null);
+  assert.equal(result.ema50.at(-1),null);
+  assert.equal(result.rsi14,null);
+  assert.equal(result.atr14,null);
+  assert.equal(result.trend,"Riwayat belum cukup");
+});
+test("dashboard loads the shared tested indicator module", () => {
+  assert.match(html, /src="\/lib\/technical-analysis\.js"/);
+  assert.match(html, /RSI 14 \(Wilder\)/);
+  assert.match(html, /ATR 14 \(Wilder\)/);
 });
