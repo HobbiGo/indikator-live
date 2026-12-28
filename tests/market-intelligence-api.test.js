@@ -1,0 +1,50 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const catalog = require("../api/market-catalog");
+const orderbook = require("../api/market-orderbook");
+const flow = require("../api/market-flow");
+
+function response() {
+  return {
+    headers:{}, statusCode:200, body:null,
+    setHeader(k,v){this.headers[k]=v;},
+    status(code){this.statusCode=code;return this;},
+    json(value){this.body=value;return this;},
+    end(){return this;}
+  };
+}
+
+test("catalog returns explicit Gold and crypto reference instruments",()=>{
+  const res=response();
+  catalog({method:"GET",query:{market:"ALL"}},res);
+  assert.equal(res.statusCode,200);
+  assert.ok(res.body.data.some(x=>x.symbol==="XAU"&&x.providerSymbol==="XAU/USD"));
+  assert.ok(res.body.data.some(x=>x.symbol==="BTC"&&x.providerSymbol==="BTC/USD"));
+  assert.match(res.body.scope,/bukan jaminan/);
+});
+
+test("catalog rejects unsupported market filters",()=>{
+  const res=response();
+  catalog({method:"GET",query:{market:"FOREX"}},res);
+  assert.equal(res.statusCode,400);
+});
+
+test("order book fails closed instead of inventing depth",()=>{
+  const res=response();
+  orderbook({method:"GET",query:{market:"CRYPTO",symbol:"BTC"}},res);
+  assert.equal(res.statusCode,200);
+  assert.equal(res.body.available,false);
+  assert.equal(res.body.status,"NOT_CONNECTED");
+  assert.deepEqual(res.body.bids,[]);
+  assert.deepEqual(res.body.asks,[]);
+});
+
+test("market flow requires provider credentials and never falls back to demo values",async()=>{
+  const previous=process.env.TWELVEDATA_API_KEY;
+  delete process.env.TWELVEDATA_API_KEY;
+  const res=response();
+  await flow({method:"GET",query:{market:"CRYPTO",symbol:"BTC",interval:"1m"}},res);
+  assert.equal(res.statusCode,503);
+  assert.equal(res.body.dataStatus,"UNAVAILABLE");
+  if(previous!==undefined) process.env.TWELVEDATA_API_KEY=previous;
+});
