@@ -70,7 +70,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
 (function(){
 const $=id=>document.getElementById(id);
 const API_BASE=location.hostname.endsWith(".vercel.app")?location.origin:"https://indikator-live.vercel.app";
-let market="METAL",symbol="XAU",tf="1m",chart,candlesSeries,ema20Series,ema50Series,rows=[],quote=null;
+let market="METAL",symbol="XAU",tf="1m",chart,candlesSeries,ema20Series,ema50Series,rows=[],quote=null,loadSequence=0;
 const crypto=["BTC","ETH","SOL","BNB","XRP","ADA","DOGE","LTC","AVAX","LINK"];
 const fmt=(v,d=2)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
 function setStatus(ok,text){$("statusDot").className="dot "+(ok?"ok":"bad");$("connection").textContent=text}
@@ -105,11 +105,12 @@ function renderAnalysis(){
 }
 function fillSymbols(){const sel=$("symbol");sel.innerHTML="";const list=market==="METAL"?[["XAU","Gold · XAU/USD"]]:crypto.map(s=>[s,s+" · "+s+"/USD"]);for(const [v,label] of list){const o=document.createElement("option");o.value=v;o.textContent=label;sel.appendChild(o)}symbol=list[0][0];$("assetIcon").textContent=market==="METAL"?"🟡":"₿";$("assetTitle").textContent=market==="METAL"?"Gold Spot":"Crypto Spot";$("assetPair").textContent=market==="METAL"?"XAU/USD · OTC reference":"Spot pair · "+symbol+"/USD"}
 async function load(){
+ const sequence=++loadSequence;
  setStatus(false,"MEMUAT DATA");$("price").textContent="—";$("change").textContent="Memuat quote";$("quality").textContent="CHECKING";
  const params=new URLSearchParams({market,symbol,interval:tf});
  try{
   const [qr,hr]=await Promise.all([fetch(API_BASE+"/api/market-quote?"+new URLSearchParams({market,symbol})),fetch(API_BASE+"/api/market-history?"+params)]);
-  const q=await qr.json(),h=await hr.json();if(!qr.ok)throw new Error(q.error||"Quote provider gagal");if(!hr.ok)throw new Error(h.error||"Histori provider gagal");
+  const q=await qr.json(),h=await hr.json();if(sequence!==loadSequence)return;if(!qr.ok)throw new Error(q.error||"Quote provider gagal");if(!hr.ok)throw new Error(h.error||"Histori provider gagal");
   if(q.symbol&&h.ticker&&q.symbol!==h.ticker)throw new Error("Simbol quote dan histori tidak cocok: "+q.symbol+" / "+h.ticker);if(h.requestedInterval&&h.requestedInterval!==tf)throw new Error("Timeframe respons provider tidak sesuai pilihan.");quote=q;rows=Array.isArray(h.candles)?h.candles:[];if(!rows.length)throw new Error("Provider tidak mengembalikan candle valid");if(typeof MarketAnalysis==="undefined")throw new Error("Modul analisis tidak berhasil dimuat");
   $("price").textContent=fmt(q.price,symbol==="XAU"?3:4);const ch=q.percentChange;$("change").textContent=ch==null?"Perubahan provider tidak tersedia":(Number(ch)>=0?"+":"")+fmt(ch,2)+"% · "+q.provider;$("change").className="change "+(Number(ch)>=0?"green":"red");
   $("sourceInfo").textContent="Sumber: "+q.provider+" · "+q.dataDelay+" · Diambil "+new Date(q.fetchedAt).toLocaleString("id-ID");
@@ -121,13 +122,39 @@ async function load(){
   const quoteDelta=Number.isFinite(Number(q.price))?((Number(q.price)-Number(rows.at(-1).close))/Number(rows.at(-1).close))*100:null;
   $("chartFoot").textContent+=" · "+(dq.dataStatus||"STATUS UNKNOWN")+" · "+(dq.volumeUnavailableCount||0)+" candle tanpa volume"+(quoteDelta===null?"":" · selisih quote vs candle "+fmt(quoteDelta,3)+"%");
   renderAnalysis();setStatus(true,dq.freshnessStatus==="STALE"?"DATA STALE":dq.dataStatus==="DATA_VALIDATED"?"DATA VALIDATED":dq.dataStatus||"DATA PARTIAL");
- }catch(err){rows=[];quote=null;setStatus(false,"DATA TIDAK TERSEDIA");$("price").textContent="—";$("change").textContent=err.message;$("quality").textContent="UNAVAILABLE";$("analysis").textContent="Analisis tidak ditampilkan karena data valid belum tersedia.";if(chart){candlesSeries.setData([]);ema20Series.setData([]);ema50Series.setData([])}$("sourceInfo").textContent="Periksa API key, kuota, simbol, dan koneksi provider."}
+ }catch(err){if(sequence!==loadSequence)return;rows=[];quote=null;setStatus(false,"DATA TIDAK TERSEDIA");$("price").textContent="—";$("change").textContent=err.message;$("quality").textContent="UNAVAILABLE";$("analysis").textContent="Analisis tidak ditampilkan karena data valid belum tersedia.";if(chart){candlesSeries.setData([]);ema20Series.setData([]);ema50Series.setData([])}$("sourceInfo").textContent="Periksa API key, kuota, simbol, dan koneksi provider."}
 }
 document.querySelectorAll("[data-market]").forEach(btn=>btn.addEventListener("click",()=>{market=btn.dataset.market;document.querySelectorAll("[data-market]").forEach(x=>x.classList.toggle("active",x===btn));fillSymbols();load()}));
 $("symbol").addEventListener("change",e=>{symbol=e.target.value;$("assetPair").textContent=market==="METAL"?"XAU/USD · OTC reference":"Spot pair · "+symbol+"/USD";load()});
 $("timeframe").addEventListener("change",e=>{tf=e.target.value;document.querySelectorAll("[data-tf]").forEach(x=>x.classList.toggle("active",x.dataset.tf===tf));load()});
 document.querySelectorAll("[data-tf]").forEach(btn=>btn.addEventListener("click",()=>{$("timeframe").value=btn.dataset.tf;tf=btn.dataset.tf;document.querySelectorAll("[data-tf]").forEach(x=>x.classList.toggle("active",x===btn));load()}));
-$("refresh").addEventListener("click",load);fillSymbols();initChart();load();setInterval(()=>{if(quote)fetch(API_BASE+"/api/market-quote?"+new URLSearchParams({market,symbol})).then(r=>r.json()).then(q=>{if(Number.isFinite(Number(q.price))){$("price").textContent=fmt(q.price,symbol==="XAU"?3:4);$("change").textContent=q.percentChange==null?"Perubahan provider tidak tersedia":(q.percentChange>=0?"+":"")+fmt(q.percentChange,2)+"% · "+q.provider;$("sourceInfo").textContent="Sumber: "+q.provider+" · Diambil "+new Date(q.fetchedAt).toLocaleString("id-ID")}}).catch(()=>{})},30000);
+async function refreshQuoteSnapshot(){
+ const requestedMarket=market,requestedSymbol=symbol;
+ try{
+  const response=await fetch(API_BASE+"/api/market-quote?"+new URLSearchParams({market:requestedMarket,symbol:requestedSymbol}),{cache:"no-store"});
+  const q=await response.json();
+  if(requestedMarket!==market||requestedSymbol!==symbol)return;
+  if(!response.ok)throw new Error(q.error||"Quote provider tidak tersedia");
+  const expected=requestedMarket==="METAL"?"XAU/USD":requestedSymbol+"/USD";
+  if(q.symbol&&q.symbol!==expected)throw new Error("Quote ditolak: simbol provider tidak cocok.");
+  if(!Number.isFinite(Number(q.price))||Number(q.price)<=0)throw new Error("Quote provider mengirim harga tidak valid.");
+  quote=q;
+  $("price").textContent=fmt(q.price,requestedSymbol==="XAU"?3:4);
+  $("change").textContent=q.percentChange==null?"Perubahan provider tidak tersedia":(Number(q.percentChange)>=0?"+":"")+fmt(q.percentChange,2)+"% · "+q.provider;
+  $("change").className="change "+(q.percentChange==null?"":Number(q.percentChange)>=0?"green":"red");
+  $("sourceInfo").textContent="Sumber: "+q.provider+" · "+(q.dataDelay||"Jeda provider tidak diketahui")+" · Diambil "+new Date(q.fetchedAt||Date.now()).toLocaleString("id-ID");
+  if(rows.length){
+   const delta=((Number(q.price)-Number(rows.at(-1).close))/Number(rows.at(-1).close))*100;
+   const base=$("chartFoot").textContent.split(" · selisih quote vs candle ")[0];
+   $("chartFoot").textContent=base+" · selisih quote vs candle "+fmt(delta,3)+"%";
+  }
+ }catch(error){
+  if(requestedMarket===market&&requestedSymbol===symbol){
+   $("sourceInfo").textContent="Pembaruan quote gagal: "+String(error.message||error);
+  }
+ }
+}
+$("refresh").addEventListener("click",load);fillSymbols();initChart();load();setInterval(refreshQuoteSnapshot,30000);
 })();
 </script>
 </body>
