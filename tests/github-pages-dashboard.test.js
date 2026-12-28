@@ -15,14 +15,9 @@ test("dashboard exposes concise provider-backed Gold and Crypto views", () => {
   assert.match(html, /REST SNAPSHOT/);
 });
 
-test("dashboard connects read-only venue-specific crypto market flow without inventing data", () => {
-  assert.match(html, /wss:\/\/ws-feed\.exchange\.coinbase\.com/);
-  assert.match(html, /channels:\["level2","matches"\]/);
-  assert.match(html, /m\.type==="snapshot"/);
-  assert.match(html, /m\.type==="l2update"/);
-  assert.match(html, /m\.type==="match"/);
-  assert.match(html, /Gold Spot OTC/);
-  assert.match(html, /bukan agregat seluruh pasar/);
+test("dashboard does not label synthetic or unavailable order flow as live", () => {
+  assert.match(html, /Feed bid\/ask belum terhubung/);
+  assert.match(html, /Transaksi per tick belum tersedia/);
   assert.match(html, /REST snapshot bukan streaming tick-by-tick/);
   assert.doesNotMatch(html, /BUY SIGNAL|SELL SIGNAL|WIN RATE HISTORIS/);
 });
@@ -87,17 +82,4 @@ test("late dashboard requests cannot overwrite the currently selected instrument
 test("dashboard distinguishes EMA trend from historical regime classification", () => {
   assert.match(html, /Klasifikasi tren EMA\/momentum/);
   assert.match(html, /Regime adalah pengelompokan pola volatilitas dan rentang candle/);
-});
-
-
-test("market flow resets on instrument changes and reconnects after disconnect", () => {
-  assert.match(html, /function stopMarketFlow\(\)/);
-  assert.match(html, /function startMarketFlow\(\)/);
-  assert.match(html, /flowRetryDelay=Math\.min\(flowRetryDelay\*2,30000\)/);
-  assert.match(html, /fillSymbols\(\){stopMarketFlow\(\)/);
-});
-
-test("market flow labels sampled trade volume as a local 60-second window", () => {
-  assert.match(html, /TRADED VOLUME · 60 DETIK/);
-  assert.match(html, /volume sampel lokal, bukan volume 24 jam/);
 });
