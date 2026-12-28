@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
 const catalog = require("../api/market-catalog");
 const orderbook = require("../api/market-orderbook");
 const flow = require("../api/market-flow");
@@ -47,4 +49,10 @@ test("market flow requires provider credentials and never falls back to demo val
   assert.equal(res.statusCode,503);
   assert.equal(res.body.dataStatus,"UNAVAILABLE");
   if(previous!==undefined) process.env.TWELVEDATA_API_KEY=previous;
+});
+
+
+test("market intelligence browser script parses",()=>{
+  const source=fs.readFileSync(require.resolve("../market-intelligence.js"),"utf8");
+  assert.doesNotThrow(()=>new vm.Script(source));
 });
