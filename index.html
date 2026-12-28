@@ -76,7 +76,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
 const $=id=>document.getElementById(id);
 const API_BASE=location.hostname.endsWith(".vercel.app")?location.origin:"https://indikator-live-b16fib94w-orbiss.vercel.app";
 let market="METAL",symbol="XAU",tf="1m",chart,candlesSeries,ema20Series,ema50Series,rows=[],quote=null,loadSequence=0,flowSequence=0;
-const crypto=["BTC","ETH","SOL","BNB","XRP","ADA","DOGE","LTC","AVAX","LINK"];
+const crypto=["BTC","ETH","SOL","BNB","XRP","ADA","DOGE","LTC","AVAX","LINK","TRX","TON","BCH","DOT","SHIB"];
 const fmt=(v,d=2)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
 function setStatus(ok,text){$("statusDot").className="dot "+(ok?"ok":"bad");$("connection").textContent=text}
 function displayTime(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString("id-ID",{hour12:false}):"waktu tidak tersedia"}
