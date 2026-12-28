@@ -35,3 +35,15 @@ test("normal timeframe intervals are not mistaken for missing candles",()=>{
  const rows=candles(8);const q=engine.inspect(rows);
  assert.equal(q.gaps,0);assert.equal(q.status,"STRUCTURE_OK");
 });
+
+
+test("missing volume is partial metadata, not a broken OHLC candle",()=>{
+ const rows=candles(30).map((r,i)=>i%2?{...r,volume:null}:r);
+ const q=engine.inspect(rows);
+ assert.equal(q.status,"PARTIAL_DATA");
+ assert.equal(q.valid,30);
+ assert.equal(q.score,100);
+ assert.equal(q.volumeCoverage,50);
+ const out=engine.analyze(rows,{ema20:Array(30).fill(100),ema50:Array(30).fill(99)});
+ assert.equal(out.observations.volumeSamples,15);
+});
