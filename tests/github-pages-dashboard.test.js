@@ -83,3 +83,13 @@ test("dashboard distinguishes EMA trend from historical regime classification", 
   assert.match(html, /Klasifikasi tren EMA\/momentum/);
   assert.match(html, /Regime adalah pengelompokan pola volatilitas dan rentang candle/);
 });
+
+test("educational market condition panel is present and gated by history and data quality", () => {
+  for (const id of ["researchState","researchSummary","researchEma","researchRsi","researchQuality","researchQualityNote"]) {
+    assert.ok(html.includes('id="' + id + '"'), "missing research panel element: " + id);
+  }
+  assert.match(html, /function renderResearchPanel\(result,quality\)/);
+  assert.match(html, /rows\.length>=60/);
+  assert.match(html, /validRatio>=0\.98/);
+  assert.match(html, /tidak menghasilkan sinyal Buy\/Sell/i);
+});
