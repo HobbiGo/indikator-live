@@ -93,3 +93,15 @@ test("educational market condition panel is present and gated by history and dat
   assert.match(html, /validRatio>=0\.98/);
   assert.match(html, /tidak menghasilkan sinyal Buy\/Sell/i);
 });
+
+test("dashboard shows real OHLC candle direction shares and EMA cross history without trading signals", () => {
+  for (const id of ["directionSummary","upShare","downShare","flatShare","upCount","downCount","flatCount","eventHistory"]) {
+    assert.ok(html.includes('id="' + id + '"'), "missing direction research element: " + id);
+  }
+  assert.match(html, /function renderDirectionStats\(result\)/);
+  assert.match(html, /rows\.slice\(-100\)/);
+  assert.match(html, /close/);
+  assert.match(html, /open/);
+  assert.match(html, /Riwayat persilangan EMA/);
+  assert.match(html, /Bukan persentase Buy\/Sell, probabilitas, atau rekomendasi/);
+});
