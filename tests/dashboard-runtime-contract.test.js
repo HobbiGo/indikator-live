@@ -5,7 +5,7 @@ const vm=require("node:vm");
 const html=fs.readFileSync(require("node:path").join(__dirname,"..","index.html"),"utf8");
 
 test("inline dashboard JavaScript parses without syntax errors",()=>{
- const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)].map(match=>match[1]).filter(source=>source.trim());
+ const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match=>match[1]).filter(source=>source.trim());
  assert.ok(scripts.length>0);
  for(const source of scripts)new vm.Script(source,{filename:"index.html"});
 });
