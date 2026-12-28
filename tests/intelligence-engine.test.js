@@ -47,3 +47,10 @@ test("missing volume is partial metadata, not a broken OHLC candle",()=>{
  const out=engine.analyze(rows,{ema20:Array(30).fill(100),ema50:Array(30).fill(99)});
  assert.equal(out.observations.volumeSamples,15);
 });
+
+test("null and blank OHLC values are rejected instead of coerced to zero",()=>{
+ const a=candles(4);a[1]={...a[1],close:null};const q1=engine.inspect(a);
+ assert.equal(q1.status,"CHECK_REQUIRED");assert.ok(q1.valid<4);
+ const b=candles(4);b[2]={...b[2],open:""};const q2=engine.inspect(b);
+ assert.equal(q2.status,"CHECK_REQUIRED");assert.ok(q2.valid<4);
+});
