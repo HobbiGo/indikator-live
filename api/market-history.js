@@ -40,6 +40,9 @@ module.exports=async function(req,res){
     if(!candles.length)return res.status(502).json({error:"Twelve Data tidak mengembalikan candle OHLC valid.",provider:"Twelve Data",symbol:providerSymbol});
     const fetchedAt=new Date(),nowSeconds=Math.floor(fetchedAt.getTime()/1000),quality=inspectCandleSeries(candles,intervalSeconds,nowSeconds);
     const meta=payload.meta||{};
+    const volumeAvailableCount=candles.filter(c=>Number.isFinite(c.volume)).length;
+    const freshnessStatus=quality.freshnessStatus;
+    const dataStatus=freshnessStatus==="STALE"?"STALE":(normalized.invalidRows||normalized.duplicateTimestamps)?"CHECK_REQUIRED":volumeAvailableCount<candles.length?"OHLC_VALID_VOLUME_PARTIAL":"DATA_VALIDATED";
     res.setHeader("Cache-Control","public, s-maxage=60, stale-while-revalidate=120");
     return res.status(200).json({
       provider:"Twelve Data",
@@ -52,14 +55,20 @@ module.exports=async function(req,res){
       exchangeName:meta.exchange||null,
       timezone:meta.timezone||"UTC",
       regularMarketPrice:candles[candles.length-1].close,
+      quoteBasis:"Latest historical candle close; not an independent live quote.",
       regularMarketTime:candles[candles.length-1].time,
       fetchedAt:fetchedAt.toISOString(),
       dataQuality:{
         ...quality,
         invalidRows:normalized.invalidRows,
         duplicateTimestamps:normalized.duplicateTimestamps,
-        integrityStatus:normalized.invalidRows||normalized.duplicateTimestamps?"DEGRADED":"CHECKED",
-        freshnessStatus:"UNVERIFIED_REST_SNAPSHOT",
+        integrityStatus:normalized.invalidRows||normalized.duplicateTimestamps?"DEGRADED":"OHLC_VALIDATED",
+        ohlcStatus:normalized.invalidRows||normalized.duplicateTimestamps?"CHECK_REQUIRED":"VALIDATED",
+        volumeStatus:volumeAvailableCount<candles.length?"PARTIAL":"COMPLETE",
+        freshnessStatus,
+        dataStatus,
+        volumeAvailableCount,
+        volumeUnavailableCount:candles.length-volumeAvailableCount,
         streamActive:false
       },
       candles
