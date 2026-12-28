@@ -15,7 +15,7 @@ test("reports gaps, candle end, age and forming status",()=>{
  const candles=[{time:1800000000,open:1,high:2,low:1,close:2,volume:1},{time:1800000180,open:2,high:3,low:2,close:3,volume:2}];
  const q=inspectCandleSeries(candles,60,1800000200);
  assert.equal(q.gapCount,1);assert.equal(q.latestCandleAgeSeconds,20);assert.equal(q.estimatedClosedCandleLagSeconds,0);
- assert.equal(q.latestCandleIsForming,false);assert.equal(q.candleStatus,"CLOSED");assert.equal(q.latestCandleEndTimestamp,1800000240);
+ assert.equal(q.latestCandleIsForming,true);assert.equal(q.candleStatus,"FORMING");assert.equal(q.latestCandleEndTimestamp,1800000240);
 });
 test("keeps unavailable volume distinct from provider-reported zero",()=>{
  const r=normalizeTwelveDataCandles([{datetime:"2026-12-08 10:00:00",open:"1",high:"2",low:"0.5",close:"1.5"},{datetime:"2026-12-08 10:01:00",open:"1.5",high:"2",low:"1",close:"1.8",volume:"0"}]);
