@@ -42,7 +42,7 @@ module.exports=async function(req,res){
     const meta=payload.meta||{};
     const volumeAvailableCount=candles.filter(c=>Number.isFinite(c.volume)).length;
     const freshnessStatus=quality.freshnessStatus;
-    const dataStatus=freshnessStatus==="STALE"?"STALE":(normalized.invalidRows||normalized.duplicateTimestamps)?"CHECK_REQUIRED":volumeAvailableCount<candles.length?"PARTIAL_DATA":"DATA_VALIDATED";
+    const dataStatus=freshnessStatus==="STALE"?"STALE":(normalized.invalidRows||normalized.duplicateTimestamps)?"CHECK_REQUIRED":volumeAvailableCount<candles.length?"OHLC_VALID_VOLUME_PARTIAL":"DATA_VALIDATED";
     res.setHeader("Cache-Control","public, s-maxage=60, stale-while-revalidate=120");
     return res.status(200).json({
       provider:"Twelve Data",
@@ -62,7 +62,9 @@ module.exports=async function(req,res){
         ...quality,
         invalidRows:normalized.invalidRows,
         duplicateTimestamps:normalized.duplicateTimestamps,
-        integrityStatus:normalized.invalidRows||normalized.duplicateTimestamps?"DEGRADED":"CHECKED",
+        integrityStatus:normalized.invalidRows||normalized.duplicateTimestamps?"DEGRADED":"OHLC_VALIDATED",
+        ohlcStatus:normalized.invalidRows||normalized.duplicateTimestamps?"CHECK_REQUIRED":"VALIDATED",
+        volumeStatus:volumeAvailableCount<candles.length?"PARTIAL":"COMPLETE",
         freshnessStatus,
         dataStatus,
         volumeAvailableCount,
