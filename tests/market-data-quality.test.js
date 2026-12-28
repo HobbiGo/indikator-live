@@ -34,3 +34,22 @@ test("reports candle gaps and latest candle age", () => {
   assert.equal(quality.latestCandleAgeSeconds, 20);
   assert.equal(quality.estimatedClosedCandleLagSeconds, 0);
 });
+
+
+test("keeps unavailable volume distinct from reported zero", () => {
+  const result = normalizeTwelveDataCandles([
+    {datetime:"2026-12-08 10:00:00",open:"1",high:"2",low:"0.5",close:"1.5"},
+    {datetime:"2026-12-08 10:01:00",open:"1.5",high:"2",low:"1",close:"1.8",volume:"0"}
+  ]);
+  assert.equal(result.candles[0].volume, null);
+  assert.equal(result.candles[0].volumeStatus, "UNAVAILABLE");
+  assert.equal(result.candles[1].volume, 0);
+  assert.equal(result.candles[1].volumeStatus, "REPORTED_ZERO");
+});
+
+test("marks an old REST snapshot stale", () => {
+  const candles = [{time:1800000000,open:1,high:2,low:1,close:2,volume:null}];
+  const quality = inspectCandleSeries(candles,60,1800000300);
+  assert.equal(quality.freshnessStatus,"STALE");
+  assert.equal(quality.volumeUnavailableCount,1);
+});
