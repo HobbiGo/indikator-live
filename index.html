@@ -20,7 +20,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.card{background:linear-gradient(145deg,#10233a,#0b192a);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0;box-shadow:0 14px 38px #0003}
 .assethead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.assetname{display:flex;align-items:center;gap:10px}.coin{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#1d3651;font-size:20px}.assetname h2{font-size:15px;margin:0}.assetname small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.price{text-align:right;font-size:clamp(22px,2.7vw,30px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.change{font-size:11px;margin-top:4px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:15px}.metric{background:#0a1727;border:1px solid #1b344e;border-radius:10px;padding:10px;min-width:0}.metric small{display:block;color:var(--muted);font-size:9px;letter-spacing:.04em}.metric b{display:block;font-size:13px;margin-top:6px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .chartcard{margin-top:13px}.charttop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.charttop h3,.sectiontitle{margin:0;font-size:13px}.tf{display:flex;gap:4px;flex-wrap:wrap}.tf button{padding:6px 9px;font-size:10px}#chart{height:390px;width:100%;margin-top:10px}.legend{display:flex;gap:12px;color:var(--muted);font-size:10px;margin-top:8px}.legend span{display:flex;align-items:center;gap:5px}.swatch{width:7px;height:7px;border-radius:50%;display:inline-block}
-.lower{display:grid;grid-template-columns:1.15fr .85fr;gap:13px;margin-top:13px}.sectiontitle{margin-bottom:12px}.flowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.flowitem{background:#0a1727;border:1px solid #1b344e;border-radius:10px;padding:12px}.flowitem small{display:block;color:var(--muted);font-size:9px}.flowitem b{display:block;margin-top:7px;font-size:14px}.flowitem p{margin:6px 0 0;color:var(--muted);font-size:10px;line-height:1.5}.flowtable{width:100%;border-collapse:collapse;margin-top:10px;font-size:10px;font-variant-numeric:tabular-nums}.flowtable td,.flowtable th{padding:4px 3px;border-bottom:1px solid #ffffff12;text-align:right}.flowtable td:first-child,.flowtable th:first-child{text-align:left}.flowtable th{color:var(--muted);font-weight:600}.flowrows{max-height:190px;overflow:auto}.flowmeta{font-size:9px;color:var(--muted);margin-top:8px}
+.lower{display:grid;grid-template-columns:1.15fr .85fr;gap:13px;margin-top:13px}.sectiontitle{margin-bottom:12px}.flowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.flowitem{background:#0a1727;border:1px solid #1b344e;border-radius:10px;padding:12px}.flowitem small{display:block;color:var(--muted);font-size:9px}.flowitem b{display:block;margin-top:7px;font-size:14px}.flowitem p{margin:6px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
 .explain{font-size:12px;line-height:1.6;color:#c4d3e3}.explain strong{color:#fff}.explain ul{padding-left:17px;margin:9px 0 0}.explain li{margin:5px 0}.datafoot{font-size:10px;color:var(--muted);line-height:1.55;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff12}
 .green{color:var(--green)}.red{color:var(--red)}.gold{color:var(--gold)}.cyan{color:var(--cyan)}.muted{color:var(--muted)}.error{color:var(--red)}
 @media(max-width:900px){.lower{grid-template-columns:1fr}}@media(max-width:650px){.app{padding:12px}.grid2{grid-template-columns:1fr}.card{padding:13px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#chart{height:310px}.brand{font-size:16px}.brandmark{width:34px;height:34px}.statusbar{justify-content:flex-start}.toolbar{align-items:flex-start}.controls{width:100%}.select{flex:1;min-width:0}.flowgrid{grid-template-columns:1fr 1fr}.flowitem:last-child{grid-column:span 2}}
@@ -58,10 +58,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
 </section>
 <section class="lower">
  <article class="card"><h3 class="sectiontitle">Market Flow</h3><div class="flowgrid">
-  <div class="flowitem"><small>ORDER BOOK · TOP 5</small><b class="gold" id="bookStatus">Menunggu feed</b><div class="flowrows"><table class="flowtable"><thead><tr><th>Bid price</th><th>Size</th><th>Ask price</th><th>Size</th></tr></thead><tbody id="bookRows"><tr><td colspan="4">Belum ada snapshot venue.</td></tr></tbody></table></div></div>
-  <div class="flowitem"><small>TIME & SALES · RECENT</small><b class="gold" id="tapeStatus">Menunggu feed</b><div class="flowrows"><table class="flowtable"><thead><tr><th>Waktu</th><th>Maker side</th><th>Price</th><th>Size</th></tr></thead><tbody id="tapeRows"><tr><td colspan="4">Belum ada transaksi.</td></tr></tbody></table></div></div>
-  <div class="flowitem"><small>TRADED VOLUME · 60 DETIK</small><b id="volumeStatus">Menunggu feed</b><p id="flowVolume">Volume dihitung dari transaksi yang diterima pada koneksi ini.</p><div class="flowmeta" id="flowMeta">Sumber: Coinbase Exchange · venue-specific</div></div>
- </div><div class="datafoot" id="flowFoot">Feed publik read-only untuk Crypto Spot dari Coinbase Exchange. Gold Spot OTC tidak memiliki satu order book global; feed Gold terpisah belum tersedia. Data ini hanya mencerminkan venue yang disebutkan, bukan seluruh pasar.</div></article>
+  <div class="flowitem"><small>ORDER BOOK</small><b class="gold" id="bookStatus">Tidak tersedia</b><p>Feed bid/ask belum terhubung.</p></div>
+  <div class="flowitem"><small>TIME & SALES</small><b class="gold" id="tapeStatus">Tidak tersedia</b><p>Transaksi per tick belum tersedia.</p></div>
+  <div class="flowitem"><small>VOLUME</small><b id="volumeStatus">Candle</b><p>Volume sesuai cakupan provider.</p></div>
+ </div><div class="datafoot">Order book dan time & sales tidak akan diisi dengan angka perkiraan. Gold spot bersifat OTC; data harga referensi bukan satu order book global.</div></article>
  <article class="card"><h3 class="sectiontitle">Ringkasan analisis</h3><div class="explain" id="analysis">Menunggu data candle yang valid.</div><div class="datafoot">Klasifikasi tren berdasarkan EMA dan momentum historis. Bukan instruksi transaksi.</div></article>
 </section>
 <footer class="datafoot">Data provider dan waktu pembaruan ditampilkan apa adanya. REST snapshot bukan streaming tick-by-tick. Cakupan aset/bursa mengikuti akses paket provider.</footer>
@@ -103,70 +103,7 @@ function renderAnalysis(){
   $("ema20").textContent="—";$("ema50").textContent="—";$("rsi").textContent="—";$("atr").textContent="—";$("trend").textContent="Menunggu analisis";$("volume").textContent="—";
  }
 }
-let flowSocket=null,flowRetry=null,flowRetryDelay=1000,flowBids=new Map(),flowAsks=new Map(),flowTrades=[];
-function stopMarketFlow(){
- if(flowRetry){clearTimeout(flowRetry);flowRetry=null}
- if(flowSocket){const ws=flowSocket;flowSocket=null;try{ws.onclose=null;ws.close()}catch{}}
- flowBids.clear();flowAsks.clear();flowTrades=[];
-}
-function renderMarketFlow(){
- const fmtFlow=(v,d=8)=>Number(v).toLocaleString("en-US",{maximumFractionDigits:d});
- const bids=[...flowBids.entries()].map(([p,q])=>({p:Number(p),q:Number(q)})).filter(x=>x.q>0).sort((a,b)=>b.p-a.p).slice(0,5);
- const asks=[...flowAsks.entries()].map(([p,q])=>({p:Number(p),q:Number(q)})).filter(x=>x.q>0).sort((a,b)=>a.p-b.p).slice(0,5);
- const book=$("bookRows");book.replaceChildren();
- if(!bids.length&&!asks.length){book.innerHTML="<tr><td colspan='4'>Menunggu snapshot order book.</td></tr>"}
- else for(let i=0;i<Math.max(bids.length,asks.length);i++){const tr=document.createElement("tr"),b=bids[i],a=asks[i];for(const v of [b?fmtFlow(b.p):"—",b?fmtFlow(b.q):"—",a?fmtFlow(a.p):"—",a?fmtFlow(a.q):"—"]){const td=document.createElement("td");td.textContent=v;tr.appendChild(td)}book.appendChild(tr)}
- $("bookStatus").textContent=(bids.length+asks.length)>0?"TERHUBUNG · "+bids.length+"/"+asks.length+" LEVEL":"Menunggu snapshot";
- $("bookStatus").className=(bids.length+asks.length)>0?"cyan":"gold";
- const tape=$("tapeRows");tape.replaceChildren();
- for(const t of flowTrades.slice(-10).reverse()){const tr=document.createElement("tr");const vals=[new Date(t.time).toLocaleTimeString("id-ID",{hour12:false}),t.side==="buy"?"BUYER MAKER":"SELLER MAKER",fmtFlow(t.price),fmtFlow(t.size)];for(const v of vals){const td=document.createElement("td");td.textContent=v;tr.appendChild(td)}tape.appendChild(tr)}
- if(!flowTrades.length)tape.innerHTML="<tr><td colspan='4'>Menunggu transaksi pertama.</td></tr>";
- $("tapeStatus").textContent=flowTrades.length?"TERHUBUNG · "+flowTrades.length+" TICK":"Menunggu transaksi";
- $("tapeStatus").className=flowTrades.length?"cyan":"gold";
- const cutoff=Date.now()-60000;flowTrades=flowTrades.filter(t=>t.time>=cutoff);
- const vol=flowTrades.reduce((sum,t)=>sum+t.size,0);
- $("volumeStatus").textContent=flowTrades.length?fmtFlow(vol,6)+" "+symbol:"Belum ada sampel";
- $("flowVolume").textContent=flowTrades.length?flowTrades.length+" transaksi diterima dalam 60 detik terakhir. Ini volume sampel lokal, bukan volume 24 jam.":"Belum ada transaksi pada jendela 60 detik.";
-}
-function startMarketFlow(){
- stopMarketFlow();
- if(market!=="CRYPTO"){
-  $("bookStatus").textContent="Tidak tersedia untuk feed ini";$("tapeStatus").textContent="Tidak tersedia untuk feed ini";$("volumeStatus").textContent="Tidak tersedia";
-  $("bookStatus").className=$("tapeStatus").className="gold";
-  $("bookRows").innerHTML="<tr><td colspan='4'>Gold Spot OTC: tidak ada order book global.</td></tr>";
-  $("tapeRows").innerHTML="<tr><td colspan='4'>Feed transaksi Gold belum terhubung.</td></tr>";
-  $("flowVolume").textContent="Volume Gold bergantung pada penyedia/venue; tidak diestimasi.";
-  $("flowMeta").textContent="Gold Spot · OTC reference · no global order book";
-  $("flowFoot").textContent="Gold Spot OTC: order book dan time & sales global tidak tersedia. Hanya feed dari venue/penyedia tertentu yang dapat ditampilkan jika tersedia.";
-  return;
- }
- const product=symbol+"-USD";
- $("bookStatus").textContent="MENGHUBUNGKAN";$("tapeStatus").textContent="MENGHUBUNGKAN";$("volumeStatus").textContent="Menunggu feed";
- $("bookRows").innerHTML="<tr><td colspan='4'>Menghubungkan Coinbase Exchange…</td></tr>";
- $("tapeRows").innerHTML="<tr><td colspan='4'>Menunggu transaksi…</td></tr>";
- $("flowMeta").textContent="Coinbase Exchange · "+product+" · public WebSocket";
- $("flowFoot").textContent="Data read-only dari satu venue (Coinbase Exchange), bukan agregat seluruh pasar. Timestamp dan sampel hanya berlaku selama koneksi ini.";
- try{
-  const ws=new WebSocket("wss://ws-feed.exchange.coinbase.com");flowSocket=ws;
-  ws.onopen=()=>{if(flowSocket!==ws)return;flowRetryDelay=1000;ws.send(JSON.stringify({type:"subscribe",product_ids:[product],channels:["level2","matches"]}));$("bookStatus").textContent="CONNECTED · MENUNGGU SNAPSHOT";$("tapeStatus").textContent="CONNECTED · MENUNGGU TICK"};
-  ws.onmessage=event=>{if(flowSocket!==ws)return;let m;try{m=JSON.parse(event.data)}catch{return}
-   if(m.type==="error"){ $("bookStatus").textContent="FEED ERROR";$("tapeStatus").textContent="FEED ERROR";$("flowMeta").textContent=String(m.message||"Produk tidak tersedia pada venue.");return}
-   if(m.product_id&&m.product_id!==product)return;
-   if(m.type==="snapshot"){
-    flowBids=new Map((m.bids||[]).map(x=>[String(x[0]),Number(x[1])]));flowAsks=new Map((m.asks||[]).map(x=>[String(x[0]),Number(x[1])]));renderMarketFlow();
-   }else if(m.type==="l2update"){
-    for(const [side,price,size] of m.changes||[]){const book=side==="buy"?flowBids:flowAsks;if(Number(size)===0)book.delete(String(price));else book.set(String(price),Number(size))}
-    renderMarketFlow();
-   }else if(m.type==="match"){
-    flowTrades.push({time:Date.parse(m.time)||Date.now(),price:Number(m.price),size:Number(m.size),side:m.side});
-    if(flowTrades.length>300)flowTrades=flowTrades.slice(-300);renderMarketFlow();
-   }else if(m.type==="subscriptions"){$("flowMeta").textContent="Coinbase Exchange · "+product+" · level2 + matches · subscription accepted"}
-  };
-  ws.onerror=()=>{$("bookStatus").textContent="KONEKSI BERMASALAH";$("tapeStatus").textContent="KONEKSI BERMASALAH"};
-  ws.onclose=()=>{if(flowSocket!==ws)return;flowSocket=null;$("bookStatus").textContent="TERPUTUS";$("tapeStatus").textContent="TERPUTUS";$("flowMeta").textContent="Koneksi putus; mencoba sambung ulang.";flowRetry=setTimeout(()=>{if(market==="CRYPTO")startMarketFlow()},flowRetryDelay);flowRetryDelay=Math.min(flowRetryDelay*2,30000)};
- }catch(error){$("bookStatus").textContent="GAGAL TERHUBUNG";$("tapeStatus").textContent="GAGAL TERHUBUNG";$("flowMeta").textContent=String(error.message||error)}
-}
-function fillSymbols(){stopMarketFlow();const sel=$("symbol");sel.innerHTML="";const list=market==="METAL"?[["XAU","Gold · XAU/USD"]]:crypto.map(s=>[s,s+" · "+s+"/USD"]);for(const [v,label] of list){const o=document.createElement("option");o.value=v;o.textContent=label;sel.appendChild(o)}symbol=list[0][0];$("assetIcon").textContent=market==="METAL"?"🟡":"₿";$("assetTitle").textContent=market==="METAL"?"Gold Spot":"Crypto Spot";$("assetPair").textContent=market==="METAL"?"XAU/USD · OTC reference":"Spot pair · "+symbol+"/USD"}
+function fillSymbols(){const sel=$("symbol");sel.innerHTML="";const list=market==="METAL"?[["XAU","Gold · XAU/USD"]]:crypto.map(s=>[s,s+" · "+s+"/USD"]);for(const [v,label] of list){const o=document.createElement("option");o.value=v;o.textContent=label;sel.appendChild(o)}symbol=list[0][0];$("assetIcon").textContent=market==="METAL"?"🟡":"₿";$("assetTitle").textContent=market==="METAL"?"Gold Spot":"Crypto Spot";$("assetPair").textContent=market==="METAL"?"XAU/USD · OTC reference":"Spot pair · "+symbol+"/USD"}
 async function load(){
  const sequence=++loadSequence;
  setStatus(false,"MEMUAT DATA");$("price").textContent="—";$("change").textContent="Memuat quote";$("quality").textContent="CHECKING";
@@ -184,8 +121,8 @@ async function load(){
   $("feedMode").textContent="REST · "+(dq.freshnessStatus||"UNVERIFIED");
   const quoteDelta=Number.isFinite(Number(q.price))?((Number(q.price)-Number(rows.at(-1).close))/Number(rows.at(-1).close))*100:null;
   $("chartFoot").textContent+=" · "+(dq.dataStatus||"STATUS UNKNOWN")+" · "+(dq.volumeUnavailableCount||0)+" candle tanpa volume"+(quoteDelta===null?"":" · selisih quote vs candle "+fmt(quoteDelta,3)+"%");
-  renderAnalysis();startMarketFlow();setStatus(true,dq.freshnessStatus==="STALE"?"DATA STALE":dq.dataStatus==="DATA_VALIDATED"?"DATA VALIDATED":dq.dataStatus||"DATA PARTIAL");
- }catch(err){if(sequence!==loadSequence)return;rows=[];quote=null;startMarketFlow();setStatus(false,"DATA TIDAK TERSEDIA");$("price").textContent="—";$("change").textContent=err.message;$("quality").textContent="UNAVAILABLE";$("analysis").textContent="Analisis tidak ditampilkan karena data valid belum tersedia.";if(chart){candlesSeries.setData([]);ema20Series.setData([]);ema50Series.setData([])}$("sourceInfo").textContent="Periksa API key, kuota, simbol, dan koneksi provider."}
+  renderAnalysis();setStatus(true,dq.freshnessStatus==="STALE"?"DATA STALE":dq.dataStatus==="DATA_VALIDATED"?"DATA VALIDATED":dq.dataStatus||"DATA PARTIAL");
+ }catch(err){if(sequence!==loadSequence)return;rows=[];quote=null;setStatus(false,"DATA TIDAK TERSEDIA");$("price").textContent="—";$("change").textContent=err.message;$("quality").textContent="UNAVAILABLE";$("analysis").textContent="Analisis tidak ditampilkan karena data valid belum tersedia.";if(chart){candlesSeries.setData([]);ema20Series.setData([]);ema50Series.setData([])}$("sourceInfo").textContent="Periksa API key, kuota, simbol, dan koneksi provider."}
 }
 document.querySelectorAll("[data-market]").forEach(btn=>btn.addEventListener("click",()=>{market=btn.dataset.market;document.querySelectorAll("[data-market]").forEach(x=>x.classList.toggle("active",x===btn));fillSymbols();load()}));
 $("symbol").addEventListener("change",e=>{symbol=e.target.value;$("assetPair").textContent=market==="METAL"?"XAU/USD · OTC reference":"Spot pair · "+symbol+"/USD";load()});
