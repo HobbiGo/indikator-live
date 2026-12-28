@@ -77,3 +77,9 @@ test("late dashboard requests cannot overwrite the currently selected instrument
   assert.match(html, /if\(sequence!==loadSequence\)return/);
   assert.match(html, /requestedMarket!==market\|\|requestedSymbol!==symbol/);
 });
+
+
+test("dashboard distinguishes EMA trend from historical regime classification", () => {
+  assert.match(html, /Klasifikasi tren EMA\/momentum/);
+  assert.match(html, /Regime adalah pengelompokan pola volatilitas dan rentang candle/);
+});
