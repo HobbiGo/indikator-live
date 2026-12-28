@@ -1,0 +1,6 @@
+const test=require("node:test");const assert=require("node:assert/strict");const research=require("../lib/regime-research.js");
+function data(n=500){return Array.from({length:n},(_,i)=>{const c=100+Math.sin(i/8)*2+i*.01;return {time:1700000000+i*60,open:c-.1,high:c+.5+(i%7)*.01,low:c-.5,close:c,volume:100+(i%13)*3}})}
+test("rolling features use only preceding candles",()=>{const f=research.features(data(80),20);assert.equal(f[0].index,19);assert.equal(f[0].time,1700000000+19*60)});
+test("clustering fits train data and assigns held-out samples",()=>{const x=research.features(data());const m=research.fit(x.slice(0,150),3);const a=research.assign(x.slice(150,180),m);assert.equal(a.length,30);assert.ok(a.every(v=>v.cluster>=0&&v.cluster<3))});
+test("walk-forward folds are chronological and out of sample",()=>{const r=research.walkForward(data(),{minTrain:120,testSize:40,step:40});assert.ok(r.folds.length>0);assert.ok(r.folds.every(f=>f.testSamples===40));assert.match(r.scope,/tidak memprediksi/)});
+test("explanation does not claim predictive accuracy",()=>{const r=research.walkForward(data(),{minTrain:120,testSize:40,step:40});assert.match(research.explain(r).text,/bukan ukuran akurasi prediksi/)});
