@@ -56,3 +56,28 @@ test("market intelligence browser script parses",()=>{
   const source=fs.readFileSync(require.resolve("../market-intelligence.js"),"utf8");
   assert.doesNotThrow(()=>new vm.Script(source));
 });
+
+const { normalizeTwelveDataCandles, inspectCandleSeries } = require("../lib/market-data-quality");
+
+test("shared candle normalizer rejects invalid OHLC and removes duplicate timestamps",()=>{
+  const result=normalizeTwelveDataCandles([
+    {datetime:"2026-12-28 10:00:00",open:"100",high:"105",low:"99",close:"103",volume:"12"},
+    {datetime:"2026-12-28 10:00:00",open:"100",high:"105",low:"99",close:"103",volume:"12"},
+    {datetime:"2026-12-28 10:01:00",open:"100",high:"98",low:"99",close:"97",volume:"4"}
+  ]);
+  assert.equal(result.candles.length,1);
+  assert.equal(result.duplicateTimestamps,1);
+  assert.equal(result.invalidRows,1);
+  assert.equal(result.candles[0].volume,12);
+});
+
+test("quality inspection identifies forming candle and gaps",()=>{
+  const candles=[
+    {time:1000,open:10,high:12,low:9,close:11,volume:2},
+    {time:1180,open:11,high:13,low:10,close:12,volume:3}
+  ];
+  const quality=inspectCandleSeries(candles,60,1200);
+  assert.equal(quality.gapCount,1);
+  assert.equal(quality.latestCandleIsForming,false);
+  assert.equal(quality.candleCount,2);
+});
