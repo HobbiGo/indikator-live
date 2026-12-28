@@ -58,6 +58,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
  <div class="datafoot" id="chartFoot">Chart menunggu data OHLC.</div>
 </section>
 <section class="card chartcard" aria-labelledby="researchTitle"><h3 class="sectiontitle" id="researchTitle">Market Condition Research</h3><div class="research-grid"><div class="research-state primary"><small>KONDISI HISTORIS</small><b id="researchState">Menunggu data</b><p id="researchSummary">Klasifikasi deskriptif dari indikator yang tersedia.</p></div><div class="research-state"><small>STRUKTUR EMA</small><b id="researchEma">—</b><p>Perbandingan EMA 20 dan EMA 50.</p></div><div class="research-state"><small>RENTANG RSI</small><b id="researchRsi">—</b><p>Rentang momentum historis, bukan instruksi.</p></div><div class="research-state"><small>KUALITAS SAMPEL</small><b id="researchQuality">—</b><p id="researchQualityNote">Menunggu validasi OHLC.</p></div></div><div class="datafoot">Panel penelitian edukasi: tidak menghasilkan sinyal Buy/Sell, prediksi harga, atau instruksi transaksi. Klasifikasi dapat berubah saat timeframe atau aset diganti.</div></section>
+<section class="card chartcard" aria-labelledby="directionTitle"><h3 class="sectiontitle" id="directionTitle">Candle Direction Statistics · 100 candle terakhir</h3><div class="research-grid"><div class="research-state primary"><small>KOMPOSISI CANDLE</small><b id="directionSummary">Menunggu data</b><p>Distribusi historis candle naik, turun, dan datar; bukan sinyal transaksi.</p></div><div class="research-state"><small>CANDLE NAIK</small><b id="upShare">—</b><p id="upCount">Belum dihitung</p></div><div class="research-state"><small>CANDLE TURUN</small><b id="downShare">—</b><p id="downCount">Belum dihitung</p></div><div class="research-state"><small>CANDLE DATAR</small><b id="flatShare">—</b><p id="flatCount">Belum dihitung</p></div></div><div class="datafoot" id="eventHistory">Riwayat kejadian indikator menunggu data.</div><div class="datafoot">Persentase dihitung dari arah close dibanding open pada candle historis yang benar-benar diterima. Bukan persentase Buy/Sell, probabilitas, atau rekomendasi.</div></section>
 <section class="lower">
  <article class="card"><h3 class="sectiontitle">Market Flow</h3><div class="flowgrid">
   <div class="flowitem"><small>ORDER BOOK</small><b class="gold" id="bookStatus">Tidak tersedia</b><p>Feed bid/ask belum terhubung.</p></div>
@@ -106,6 +107,32 @@ function renderResearchPanel(result,quality){
  $("researchQuality").textContent=quality?quality.valid+"/"+quality.count+" valid":"—";
  $("researchQualityNote").textContent=trustworthy?"Kelengkapan OHLC memadai untuk ringkasan deskriptif.":"Periksa jumlah candle dan integritas data sebelum menafsirkan hasil.";
 }
+function renderDirectionStats(result){
+ const sample=rows.slice(-100),n=sample.length;
+ if(!n){$("directionSummary").textContent="Data belum tersedia";return}
+ let up=0,down=0,flat=0;
+ for(const c of sample){const o=Number(c.open),cl=Number(c.close);if(!Number.isFinite(o)||!Number.isFinite(cl))continue;if(cl>o)up++;else if(cl<o)down++;else flat++}
+ const total=up+down+flat;
+ if(!total){$("directionSummary").textContent="OHLC tidak valid";return}
+ const pct=x=>(x/total*100).toFixed(1)+"%";
+ $("upShare").textContent=pct(up);$("downShare").textContent=pct(down);$("flatShare").textContent=pct(flat);
+ $("upCount").textContent=up+" dari "+total+" candle";
+ $("downCount").textContent=down+" dari "+total+" candle";
+ $("flatCount").textContent=flat+" dari "+total+" candle";
+ $("directionSummary").textContent="Naik "+pct(up)+" · Turun "+pct(down)+" · Datar "+pct(flat);
+ const events=[];
+ const start=Math.max(1,result.ema20.length-100);
+ for(let i=start;i<result.ema20.length;i++){
+  const p20=result.ema20[i-1],p50=result.ema50[i-1],c20=result.ema20[i],c50=result.ema50[i];
+  if([p20,p50,c20,c50].every(Number.isFinite)&&((p20<=p50&&c20>c50)||(p20>=p50&&c20<c50))){
+   events.push({time:rows[i].time,label:c20>c50?"EMA20 melintasi ke atas EMA50":"EMA20 melintasi ke bawah EMA50",e20:c20,e50:c50});
+  }
+ }
+ const latest=events.slice(-5).reverse();
+ $("eventHistory").textContent=latest.length
+  ?"Riwayat persilangan EMA (5 terakhir): "+latest.map(e=>new Date(e.time*1000).toLocaleString("id-ID",{hour12:false})+" — "+e.label+" [EMA20 "+fmt(e.e20,symbol==="XAU"?3:4)+"; EMA50 "+fmt(e.e50,symbol==="XAU"?3:4)+"]").join(" | ")
+  :"Tidak ada persilangan EMA 20/50 pada 100 candle terakhir.";
+}
 function renderAnalysis(){
  try{
   if(!Array.isArray(rows)||!rows.length)throw new Error("Belum ada candle untuk dianalisis.");
@@ -118,7 +145,7 @@ function renderAnalysis(){
   $("volume").textContent=volumeAvailable?fmt(latest.volume,2):"Tidak dikirim provider";
   $("volumeStatus").textContent=volumeAvailable?(Number(latest.volume)===0?"Nol dilaporkan provider":"Tersedia"):"Tidak tersedia";
   $("volumeStatus").className=volumeAvailable?"cyan":"gold";
-  const quality=intel.quality,obs=intel.observations,research=RegimeResearch.walkForward(rows,{windowSize:20,k:3,minTrain:120,testSize:40,step:40}),ai=RegimeResearch.explain(research);renderResearchPanel(result,quality);
+  const quality=intel.quality,obs=intel.observations,research=RegimeResearch.walkForward(rows,{windowSize:20,k:3,minTrain:120,testSize:40,step:40}),ai=RegimeResearch.explain(research);renderResearchPanel(result,quality);renderDirectionStats(result);
   const volumeNote=obs.volumeSamples?obs.volumeSamples+" sampel volume tersedia ("+obs.volumeCoverage+"% dari 30 candle terakhir)":"Provider tidak mengirim volume pada sampel terbaru.";
   $("analysis").innerHTML="<strong>Klasifikasi tren EMA/momentum: "+result.trend+"</strong><p class=\"datafoot\">Regime adalah pengelompokan pola volatilitas dan rentang candle; hasilnya dapat berbeda dari klasifikasi tren.</p><ul><li>Regime historis: "+intel.regime+"</li><li>Kualitas struktur data: "+quality.status+" · "+quality.score+"/100 · "+quality.valid+"/"+quality.count+" candle valid</li><li>EMA 20/50: "+(a==null||b==null?"riwayat belum cukup":fmt(a,digits)+" / "+fmt(b,digits))+"</li><li>RSI 14 / ATR 14: "+(r==null?"—":fmt(r,1))+" / "+(av==null?"—":fmt(av,digits))+"</li><li>Sebaran return 30 candle: "+(obs.realizedVolatility==null?"belum cukup data":fmt(obs.realizedVolatility*100,2)+"%")+"</li><li>Anomali statistik dalam sampel: "+intel.anomalies.length+"</li><li>Walk-forward historis: "+ai.folds+" fold · "+ai.status+"</li><li>Volume: "+volumeNote+"</li><li>"+intel.explanation+"</li><li>AI Explanation: "+ai.text+"</li></ul><div class='datafoot'>"+intel.scope+" "+(research.volumeNote||"")+"</div>";
   if(chart){candlesSeries.setData(rows);ema20Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema20[i]})).filter(x=>x.value!=null));ema50Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema50[i]})).filter(x=>x.value!=null));chart.timeScale().fitContent()}
