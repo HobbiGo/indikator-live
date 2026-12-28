@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="/lib/technical-analysis.js"></script>
 <script src="/lib/intelligence-engine.js"></script>
+<script src="/lib/regime-research.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#07111f;--panel:#0d1b2d;--panel2:#10233a;--line:#203954;--text:#edf5ff;--muted:#8fa6bf;--cyan:#45d5e8;--blue:#3989ff;--green:#22c58b;--red:#f16e7d;--gold:#f3bd4b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#12345a 0,transparent 35%),var(--bg);color:var(--text);font:14px Inter,system-ui,-apple-system,Segoe UI,sans-serif}
@@ -88,8 +89,8 @@ function renderAnalysis(){
  $("rsi").textContent=r==null?"—":fmt(r,1);$("atr").textContent=av==null?"—":fmt(av,digits);
  $("trend").textContent=result.trend;$("volume").textContent=rows.length?fmt(rows.at(-1).volume||0,2):"—";
  $("volumeStatus").textContent=rows.length&&rows.at(-1).volume>0?"Tersedia":"Tidak tersedia";
- const obs=intel.observations,quality=intel.quality;
- $("analysis").innerHTML="<strong>"+result.trend+"</strong><ul><li>Regime historis: "+intel.regime+"</li><li>Kualitas struktur data: "+quality.status+" · "+quality.score+"/100 · "+quality.valid+"/"+quality.count+" candle valid</li><li>EMA 20/50: "+(a==null||b==null?"riwayat belum cukup":fmt(a,digits)+" / "+fmt(b,digits))+"</li><li>RSI 14 / ATR 14: "+(r==null?"—":fmt(r,1))+" / "+(av==null?"—":fmt(av,digits))+"</li><li>Sebaran return 30 candle: "+(obs.realizedVolatility==null?"belum cukup data":fmt(obs.realizedVolatility*100,2)+"%")+"</li><li>Anomali return statistik: "+intel.anomalies.length+" terdeteksi dalam sampel terbaru</li><li>"+intel.explanation+"</li></ul><div class='datafoot'>"+intel.scope+"</div>";
+ const obs=intel.observations,quality=intel.quality,research=RegimeResearch.walkForward(rows,{windowSize:20,k:3,minTrain:120,testSize:40,step:40}),ai=RegimeResearch.explain(research);
+ $("analysis").innerHTML="<strong>"+result.trend+"</strong><ul><li>Regime historis: "+intel.regime+"</li><li>Kualitas struktur data: "+quality.status+" · "+quality.score+"/100 · "+quality.valid+"/"+quality.count+" candle valid</li><li>EMA 20/50: "+(a==null||b==null?"riwayat belum cukup":fmt(a,digits)+" / "+fmt(b,digits))+"</li><li>RSI 14 / ATR 14: "+(r==null?"—":fmt(r,1))+" / "+(av==null?"—":fmt(av,digits))+"</li><li>Sebaran return 30 candle: "+(obs.realizedVolatility==null?"belum cukup data":fmt(obs.realizedVolatility*100,2)+"%")+"</li><li>Anomali return statistik: "+intel.anomalies.length+" terdeteksi dalam sampel terbaru</li><li>Evaluasi historis walk-forward: "+ai.folds+" fold · "+ai.status+"</li><li>"+intel.explanation+"</li><li>AI Explanation: "+ai.text+"</li></ul><div class='datafoot'>"+intel.scope+"</div>";
  if(chart){candlesSeries.setData(rows);ema20Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema20[i]})).filter(x=>x.value!=null));ema50Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema50[i]})).filter(x=>x.value!=null));chart.timeScale().fitContent()}
 }
 function fillSymbols(){const sel=$("symbol");sel.innerHTML="";const list=market==="METAL"?[["XAU","Gold · XAU/USD"]]:crypto.map(s=>[s,s+" · "+s+"/USD"]);for(const [v,label] of list){const o=document.createElement("option");o.value=v;o.textContent=label;sel.appendChild(o)}symbol=list[0][0];$("assetIcon").textContent=market==="METAL"?"🟡":"₿";$("assetTitle").textContent=market==="METAL"?"Gold Spot":"Crypto Spot";$("assetPair").textContent=market==="METAL"?"XAU/USD · OTC reference":"Spot pair · "+symbol+"/USD"}
