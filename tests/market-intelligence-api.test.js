@@ -78,6 +78,6 @@ test("quality inspection identifies forming candle and gaps",()=>{
   ];
   const quality=inspectCandleSeries(candles,60,1200);
   assert.equal(quality.gapCount,1);
-  assert.equal(quality.latestCandleIsForming,false);
+  assert.equal(quality.latestCandleIsForming,true);
   assert.equal(quality.candleCount,2);
 });
