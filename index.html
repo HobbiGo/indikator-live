@@ -20,10 +20,11 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.card{background:linear-gradient(145deg,#10233a,#0b192a);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0;box-shadow:0 14px 38px #0003}
 .assethead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.assetname{display:flex;align-items:center;gap:10px}.coin{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#1d3651;font-size:20px}.assetname h2{font-size:15px;margin:0}.assetname small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.price{text-align:right;font-size:clamp(22px,2.7vw,30px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.change{font-size:11px;margin-top:4px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:15px}.metric{background:#0a1727;border:1px solid #1b344e;border-radius:10px;padding:10px;min-width:0}.metric small{display:block;color:var(--muted);font-size:9px;letter-spacing:.04em}.metric b{display:block;font-size:13px;margin-top:6px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .chartcard{margin-top:13px}.charttop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.charttop h3,.sectiontitle{margin:0;font-size:13px}.tf{display:flex;gap:4px;flex-wrap:wrap}.tf button{padding:6px 9px;font-size:10px}#chart{height:390px;width:100%;margin-top:10px}.legend{display:flex;gap:12px;color:var(--muted);font-size:10px;margin-top:8px}.legend span{display:flex;align-items:center;gap:5px}.swatch{width:7px;height:7px;border-radius:50%;display:inline-block}
-.lower{display:grid;grid-template-columns:1.15fr .85fr;gap:13px;margin-top:13px}.sectiontitle{margin-bottom:12px}.flowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.flowitem{background:#0a1727;border:1px solid #1b344e;border-radius:10px;padding:12px}.flowitem small{display:block;color:var(--muted);font-size:9px}.flowitem b{display:block;margin-top:7px;font-size:14px}.flowitem p{margin:6px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+.lower{display:grid;grid-template-columns:1.15fr .85fr;gap:13px;margin-top:13px}.sectiontitle{margin-bottom:12px}
+.research-grid{display:grid;grid-template-columns:1.1fr repeat(3,minmax(0,1fr));gap:9px}.research-state{background:#0a1727;border:1px solid #1b344e;border-radius:11px;padding:13px}.research-state small{display:block;color:var(--muted);font-size:9px;letter-spacing:.06em}.research-state b{display:block;margin-top:7px;font-size:14px;line-height:1.35}.research-state p{margin:6px 0 0;color:var(--muted);font-size:10px;line-height:1.5}.research-state.primary{border-color:#2c5878;background:linear-gradient(145deg,#102b43,#0a1727)}.research-state.primary b{font-size:17px;color:var(--cyan)}.flowgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.flowitem{background:#0a1727;border:1px solid #1b344e;border-radius:10px;padding:12px}.flowitem small{display:block;color:var(--muted);font-size:9px}.flowitem b{display:block;margin-top:7px;font-size:14px}.flowitem p{margin:6px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
 .explain{font-size:12px;line-height:1.6;color:#c4d3e3}.explain strong{color:#fff}.explain ul{padding-left:17px;margin:9px 0 0}.explain li{margin:5px 0}.datafoot{font-size:10px;color:var(--muted);line-height:1.55;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff12}
 .green{color:var(--green)}.red{color:var(--red)}.gold{color:var(--gold)}.cyan{color:var(--cyan)}.muted{color:var(--muted)}.error{color:var(--red)}
-@media(max-width:900px){.lower{grid-template-columns:1fr}}@media(max-width:650px){.app{padding:12px}.grid2{grid-template-columns:1fr}.card{padding:13px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#chart{height:310px}.brand{font-size:16px}.brandmark{width:34px;height:34px}.statusbar{justify-content:flex-start}.toolbar{align-items:flex-start}.controls{width:100%}.select{flex:1;min-width:0}.flowgrid{grid-template-columns:1fr 1fr}.flowitem:last-child{grid-column:span 2}}
+@media(max-width:900px){.lower{grid-template-columns:1fr}.research-grid{grid-template-columns:repeat(2,minmax(0,1fr)}}@media(max-width:650px){.app{padding:12px}.grid2{grid-template-columns:1fr}.card{padding:13px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#chart{height:310px}.brand{font-size:16px}.brandmark{width:34px;height:34px}.statusbar{justify-content:flex-start}.toolbar{align-items:flex-start}.controls{width:100%}.select{flex:1;min-width:0}.flowgrid{grid-template-columns:1fr 1fr}.flowitem:last-child{grid-column:span 2}.research-grid{grid-template-columns:1fr 1fr}.research-state.primary{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -56,6 +57,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
  <div id="chart"></div><div class="legend"><span><i class="swatch" style="background:#22c58b"></i>Naik</span><span><i class="swatch" style="background:#f16e7d"></i>Turun</span><span><i class="swatch" style="background:#45d5e8"></i>EMA 20</span><span><i class="swatch" style="background:#f3bd4b"></i>EMA 50</span></div>
  <div class="datafoot" id="chartFoot">Chart menunggu data OHLC.</div>
 </section>
+<section class="card chartcard" aria-labelledby="researchTitle"><h3 class="sectiontitle" id="researchTitle">Market Condition Research</h3><div class="research-grid"><div class="research-state primary"><small>KONDISI HISTORIS</small><b id="researchState">Menunggu data</b><p id="researchSummary">Klasifikasi deskriptif dari indikator yang tersedia.</p></div><div class="research-state"><small>STRUKTUR EMA</small><b id="researchEma">—</b><p>Perbandingan EMA 20 dan EMA 50.</p></div><div class="research-state"><small>RENTANG RSI</small><b id="researchRsi">—</b><p>Rentang momentum historis, bukan instruksi.</p></div><div class="research-state"><small>KUALITAS SAMPEL</small><b id="researchQuality">—</b><p id="researchQualityNote">Menunggu validasi OHLC.</p></div></div><div class="datafoot">Panel penelitian edukasi: tidak menghasilkan sinyal Buy/Sell, prediksi harga, atau instruksi transaksi. Klasifikasi dapat berubah saat timeframe atau aset diganti.</div></section>
 <section class="lower">
  <article class="card"><h3 class="sectiontitle">Market Flow</h3><div class="flowgrid">
   <div class="flowitem"><small>ORDER BOOK</small><b class="gold" id="bookStatus">Tidak tersedia</b><p>Feed bid/ask belum terhubung.</p></div>
@@ -82,6 +84,28 @@ function initChart(){
  ema50Series=chart.addLineSeries({color:"#f3bd4b",lineWidth:2,priceLineVisible:false,lastValueVisible:true});
  new ResizeObserver(()=>chart.applyOptions({width:$("chart").clientWidth,height:$("chart").clientHeight})).observe($("chart"));
 }
+function renderResearchPanel(result,quality){
+ const values=[result.ema20.at(-1),result.ema50.at(-1),result.rsi14,result.lastClose];
+ const enough=rows.length>=60&&values.every(Number.isFinite);
+ const validRatio=quality&&quality.count?quality.valid/quality.count:0;
+ const trustworthy=enough&&validRatio>=0.98;
+ let state="Data belum cukup",summary="Diperlukan minimal 60 candle dan indikator yang valid.";
+ let emaLabel="Belum tersedia",rsiLabel="Belum tersedia";
+ if(enough){
+  const [e20,e50,rsi,last]=values;
+  const emaUp=e20>e50&&last>e20,emaDown=e20<e50&&last<e20;
+  emaLabel=e20>e50?"EMA 20 di atas EMA 50":e20<e50?"EMA 20 di bawah EMA 50":"EMA 20 dan EMA 50 berdekatan";
+  rsiLabel=rsi>=55?"Momentum relatif lebih kuat":rsi<=45?"Momentum relatif lebih lemah":"Momentum berada di rentang tengah";
+  if(!trustworthy){state="Sampel perlu ditinjau";summary="Kelengkapan OHLC belum memenuhi ambang panel penelitian."}
+  else if(emaUp&&rsi>=55&&rsi<=70){state="Momentum historis positif";summary="EMA dan RSI menunjukkan arah historis yang sejalan pada sampel ini."}
+  else if(emaDown&&rsi>=30&&rsi<=45){state="Momentum historis negatif";summary="EMA dan RSI menunjukkan arah historis yang sejalan pada sampel ini."}
+  else {state="Campuran / belum selaras";summary="Komponen indikator belum menunjukkan kondisi historis yang searah."}
+ }
+ $("researchState").textContent=state;$("researchSummary").textContent=summary;
+ $("researchEma").textContent=emaLabel;$("researchRsi").textContent=rsiLabel;
+ $("researchQuality").textContent=quality?quality.valid+"/"+quality.count+" valid":"—";
+ $("researchQualityNote").textContent=trustworthy?"Kelengkapan OHLC memadai untuk ringkasan deskriptif.":"Periksa jumlah candle dan integritas data sebelum menafsirkan hasil.";
+}
 function renderAnalysis(){
  try{
   if(!Array.isArray(rows)||!rows.length)throw new Error("Belum ada candle untuk dianalisis.");
@@ -94,7 +118,7 @@ function renderAnalysis(){
   $("volume").textContent=volumeAvailable?fmt(latest.volume,2):"Tidak dikirim provider";
   $("volumeStatus").textContent=volumeAvailable?(Number(latest.volume)===0?"Nol dilaporkan provider":"Tersedia"):"Tidak tersedia";
   $("volumeStatus").className=volumeAvailable?"cyan":"gold";
-  const quality=intel.quality,obs=intel.observations,research=RegimeResearch.walkForward(rows,{windowSize:20,k:3,minTrain:120,testSize:40,step:40}),ai=RegimeResearch.explain(research);
+  const quality=intel.quality,obs=intel.observations,research=RegimeResearch.walkForward(rows,{windowSize:20,k:3,minTrain:120,testSize:40,step:40}),ai=RegimeResearch.explain(research);renderResearchPanel(result,quality);
   const volumeNote=obs.volumeSamples?obs.volumeSamples+" sampel volume tersedia ("+obs.volumeCoverage+"% dari 30 candle terakhir)":"Provider tidak mengirim volume pada sampel terbaru.";
   $("analysis").innerHTML="<strong>Klasifikasi tren EMA/momentum: "+result.trend+"</strong><p class=\"datafoot\">Regime adalah pengelompokan pola volatilitas dan rentang candle; hasilnya dapat berbeda dari klasifikasi tren.</p><ul><li>Regime historis: "+intel.regime+"</li><li>Kualitas struktur data: "+quality.status+" · "+quality.score+"/100 · "+quality.valid+"/"+quality.count+" candle valid</li><li>EMA 20/50: "+(a==null||b==null?"riwayat belum cukup":fmt(a,digits)+" / "+fmt(b,digits))+"</li><li>RSI 14 / ATR 14: "+(r==null?"—":fmt(r,1))+" / "+(av==null?"—":fmt(av,digits))+"</li><li>Sebaran return 30 candle: "+(obs.realizedVolatility==null?"belum cukup data":fmt(obs.realizedVolatility*100,2)+"%")+"</li><li>Anomali statistik dalam sampel: "+intel.anomalies.length+"</li><li>Walk-forward historis: "+ai.folds+" fold · "+ai.status+"</li><li>Volume: "+volumeNote+"</li><li>"+intel.explanation+"</li><li>AI Explanation: "+ai.text+"</li></ul><div class='datafoot'>"+intel.scope+" "+(research.volumeNote||"")+"</div>";
   if(chart){candlesSeries.setData(rows);ema20Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema20[i]})).filter(x=>x.value!=null));ema50Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema50[i]})).filter(x=>x.value!=null));chart.timeScale().fitContent()}
