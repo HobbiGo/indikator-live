@@ -61,7 +61,7 @@ test("dashboard loads the shared tested indicator module", () => {
 test("dashboard loads the historical intelligence engine", () => {
   assert.match(html, /src="\/lib\/intelligence-engine\.js"/);
   assert.match(html, /Regime historis/);
-  assert.match(html, /Kualitas struktur data/);
+  assert.match(html, /Kualitas data:/);
 });
 
 
