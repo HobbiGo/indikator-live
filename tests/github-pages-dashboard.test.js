@@ -63,3 +63,17 @@ test("dashboard loads the historical intelligence engine", () => {
   assert.match(html, /Regime historis/);
   assert.match(html, /Kualitas struktur data/);
 });
+
+
+test("quote refresh validates symbol and positive provider price", () => {
+  assert.match(html, /async function refreshQuoteSnapshot/);
+  assert.match(html, /Quote ditolak: simbol provider tidak cocok/);
+  assert.match(html, /Number\(q\.price\)<=0/);
+  assert.match(html, /Pembaruan quote gagal/);
+});
+
+test("late dashboard requests cannot overwrite the currently selected instrument", () => {
+  assert.match(html, /loadSequence=0/);
+  assert.match(html, /if\(sequence!==loadSequence\)return/);
+  assert.match(html, /requestedMarket!==market\|\|requestedSymbol!==symbol/);
+});
