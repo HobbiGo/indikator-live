@@ -42,3 +42,14 @@ The static GitHub Pages site can render the educational dashboard and run the br
 For provider-backed market snapshots, deploy the API routes on a serverless host with provider credentials stored as server-side environment variables, then configure a secure API base URL. Never embed provider secrets in static HTML or browser JavaScript.
 
 The Conditional Market Engine is deterministic and rule-based, not an AI model. BUY/SELL labels are educational historical classifications, not recommendations or execution instructions. Backtest results are illustrative, can contain overlapping observations, and do not model a real portfolio.
+
+
+## Market Intelligence phases 1–4 (development branch)
+- `api/market-catalog.js`: curated Gold/Silver and crypto reference instruments. Catalog membership does not guarantee quote entitlement.
+- `api/market-flow.js`: provider-backed REST candle history with up/down candle-volume proxy. This is not exchange aggressor buy/sell flow.
+- `api/market-orderbook.js`: explicit `NOT_CONNECTED` response until a validated venue-specific depth feed is configured; no synthetic bid/ask.
+- `market-intelligence.js`: browser panels for catalog, historical flow, and order-book availability.
+- `docs/market-intelligence-phase-1-4.md`: scope, limitations, and deployment rules.
+- `tests/market-intelligence-api.test.js`: API boundary and browser-script syntax tests.
+
+All new endpoints require the existing server-side `TWELVEDATA_API_KEY` for provider-backed history. Order-book depth is intentionally unavailable until a real exchange/venue feed is selected and configured. These changes must pass CI and Preview verification before merge or Production deployment.
