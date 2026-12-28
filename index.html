@@ -169,4 +169,4 @@ $("refresh").addEventListener("click",refresh);
 $("timeframes").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;tf=b.dataset.tf;document.querySelectorAll("#timeframes button").forEach(x=>x.classList.toggle("active",x===b));loadHistory();});
 initChart();refresh();updateCountdown();setInterval(updateCountdown,1000);refreshTimer=setInterval(()=>{if(!document.hidden){loadHistory();loadQuote();}},60000);let lastVisibleRefresh=0;document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastVisibleRefresh>30000){lastVisibleRefresh=Date.now();loadHistory();loadQuote();}});
 })();
-</script></body></html>
+</script><script src="./market-intelligence.js"></script></body></html>
