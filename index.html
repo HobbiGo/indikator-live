@@ -25,6 +25,20 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
 .explain{font-size:12px;line-height:1.6;color:#c4d3e3}.explain strong{color:#fff}.explain ul{padding-left:17px;margin:9px 0 0}.explain li{margin:5px 0}.datafoot{font-size:10px;color:var(--muted);line-height:1.55;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff12}
 .green{color:var(--green)}.red{color:var(--red)}.gold{color:var(--gold)}.cyan{color:var(--cyan)}.muted{color:var(--muted)}.error{color:var(--red)}
 @media(max-width:900px){.lower{grid-template-columns:1fr}.research-grid{grid-template-columns:repeat(2,minmax(0,1fr)}}@media(max-width:650px){.app{padding:12px}.grid2{grid-template-columns:1fr}.card{padding:13px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#chart{height:310px}.brand{font-size:16px}.brandmark{width:34px;height:34px}.statusbar{justify-content:flex-start}.toolbar{align-items:flex-start}.controls{width:100%}.select{flex:1;min-width:0}.flowgrid{grid-template-columns:1fr 1fr}.flowitem:last-child{grid-column:span 2}.flowdetails{grid-template-columns:1fr}.research-grid{grid-template-columns:1fr 1fr}.research-state.primary{grid-column:1/-1}}
+
+.pressure-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pressure-box{background:#0a1727;border:1px solid #1b344e;border-radius:11px;padding:13px}
+.pressure-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.pressure-value{font-size:22px;font-weight:800;margin-top:7px;font-variant-numeric:tabular-nums}
+.pressure-track{height:9px;background:#26364a;border-radius:99px;overflow:hidden;display:flex;margin-top:10px}
+.pressure-buy{background:var(--green);height:100%}.pressure-sell{background:var(--red);height:100%}
+.level-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.level{background:#0a1727;border:1px solid #1b344e;border-radius:9px;padding:10px;min-width:0}
+.level small{display:block;color:var(--muted);font-size:9px}.level b{display:block;margin-top:6px;font-size:12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.direction-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.direction-box{background:#0a1727;border:1px solid #1b344e;border-radius:10px;padding:12px}
+.direction-box small{display:block;color:var(--muted);font-size:9px}.direction-box b{display:block;margin-top:7px;font-size:14px}
+@media(max-width:650px){.level-list{grid-template-columns:repeat(2,minmax(0,1fr))}.level:last-child{grid-column:1/-1}.direction-grid{grid-template-columns:1fr}.pressure-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -57,7 +71,22 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
  <div id="chart"></div><div class="legend"><span><i class="swatch" style="background:#22c58b"></i>Naik</span><span><i class="swatch" style="background:#f16e7d"></i>Turun</span><span><i class="swatch" style="background:#45d5e8"></i>EMA 20</span><span><i class="swatch" style="background:#f3bd4b"></i>EMA 50</span></div>
  <div class="datafoot" id="chartFoot">Chart menunggu data OHLC.</div>
 </section>
-<section class="card chartcard" aria-labelledby="researchTitle"><h3 class="sectiontitle" id="researchTitle">Market Condition Research</h3><div class="research-grid"><div class="research-state primary"><small>KONDISI HISTORIS</small><b id="researchState">Menunggu data</b><p id="researchSummary">Klasifikasi deskriptif dari indikator yang tersedia.</p></div><div class="research-state"><small>STRUKTUR EMA</small><b id="researchEma">—</b><p>Perbandingan EMA 20 dan EMA 50.</p></div><div class="research-state"><small>RENTANG RSI</small><b id="researchRsi">—</b><p>Rentang momentum historis, bukan instruksi.</p></div><div class="research-state"><small>KUALITAS SAMPEL</small><b id="researchQuality">—</b><p id="researchQualityNote">Menunggu validasi OHLC.</p></div></div><div class="datafoot">Panel penelitian edukasi: tidak menghasilkan sinyal Buy/Sell, prediksi harga, atau instruksi transaksi. Klasifikasi dapat berubah saat timeframe atau aset diganti.</div></section>
+
+<section class="card chartcard" aria-labelledby="marketIntelTitle">
+ <h3 class="sectiontitle" id="marketIntelTitle">Market Pressure · Support / Resistance · Direction</h3>
+ <div class="pressure-grid">
+  <div class="pressure-box"><div class="pressure-head"><span>BUY PRESSURE · CANDLE PROXY</span><span id="buyPressure">—</span></div><div class="pressure-value green" id="buyPressureValue">—</div><div class="pressure-track"><div class="pressure-buy" id="buyPressureBar" style="width:0%"></div><div class="pressure-sell" id="sellPressureBar" style="width:0%"></div></div></div>
+  <div class="pressure-box"><div class="pressure-head"><span>SELL PRESSURE · CANDLE PROXY</span><span id="sellPressure">—</span></div><div class="pressure-value red" id="sellPressureValue">—</div><div class="pressure-track"><div class="pressure-sell" id="sellPressureBarMirror" style="width:0%"></div><div class="pressure-buy" id="buyPressureBarMirror" style="width:0%"></div></div></div>
+ </div>
+ <div class="datafoot" id="pressureNote">Tekanan dihitung dari arah/body candle historis. Ini bukan order-book imbalance atau agresor buyer/seller.</div>
+ <div class="sectiontitle" style="margin-top:16px">Support & Resistance · swing 120 candle</div>
+ <div class="level-list"><div class="level"><small>RESISTANCE 2</small><b class="red" id="resistance2">—</b></div><div class="level"><small>RESISTANCE 1</small><b class="red" id="resistance1">—</b></div><div class="level"><small>HARGA TERAKHIR</small><b id="levelPrice">—</b></div><div class="level"><small>SUPPORT 1</small><b class="green" id="support1">—</b></div><div class="level"><small>SUPPORT 2</small><b class="green" id="support2">—</b></div></div>
+ <div class="datafoot" id="levelsNote">Level dihitung dari swing high/low terkonfirmasi pada data OHLC yang tersedia.</div>
+ <div class="sectiontitle" style="margin-top:16px">Market Direction · multi-window</div>
+ <div class="direction-grid"><div class="direction-box"><small id="directionLabel1">JANGKA PENDEK</small><b id="direction1">—</b></div><div class="direction-box"><small id="directionLabel2">MENENGAH</small><b id="direction2">—</b></div><div class="direction-box"><small id="directionLabel3">LEBIH PANJANG</small><b id="direction3">—</b></div></div>
+ <div class="datafoot" id="directionNote">Arah merupakan klasifikasi historis pada timeframe terpilih, bukan prediksi atau kepastian pergerakan.</div>
+</section>
+\n<section class="card chartcard" aria-labelledby="researchTitle"><h3 class="sectiontitle" id="researchTitle">Market Condition Research</h3><div class="research-grid"><div class="research-state primary"><small>KONDISI HISTORIS</small><b id="researchState">Menunggu data</b><p id="researchSummary">Klasifikasi deskriptif dari indikator yang tersedia.</p></div><div class="research-state"><small>STRUKTUR EMA</small><b id="researchEma">—</b><p>Perbandingan EMA 20 dan EMA 50.</p></div><div class="research-state"><small>RENTANG RSI</small><b id="researchRsi">—</b><p>Rentang momentum historis, bukan instruksi.</p></div><div class="research-state"><small>KUALITAS SAMPEL</small><b id="researchQuality">—</b><p id="researchQualityNote">Menunggu validasi OHLC.</p></div></div><div class="datafoot">Panel penelitian edukasi: tidak menghasilkan sinyal Buy/Sell, prediksi harga, atau instruksi transaksi. Klasifikasi dapat berubah saat timeframe atau aset diganti.</div></section>
 <section class="card chartcard" aria-labelledby="directionTitle"><h3 class="sectiontitle" id="directionTitle">Candle Direction Statistics · 100 candle terakhir</h3><div class="research-grid"><div class="research-state primary"><small>KOMPOSISI CANDLE</small><b id="directionSummary">Menunggu data</b><p>Distribusi historis candle naik, turun, dan datar; bukan sinyal transaksi.</p></div><div class="research-state"><small>CANDLE NAIK</small><b id="upShare">—</b><p id="upCount">Belum dihitung</p></div><div class="research-state"><small>CANDLE TURUN</small><b id="downShare">—</b><p id="downCount">Belum dihitung</p></div><div class="research-state"><small>CANDLE DATAR</small><b id="flatShare">—</b><p id="flatCount">Belum dihitung</p></div></div><div class="datafoot" id="eventHistory">Riwayat kejadian indikator menunggu data.</div><div class="datafoot">Persentase dihitung dari arah close dibanding open pada candle historis yang benar-benar diterima. Bukan persentase Buy/Sell, probabilitas, atau rekomendasi.</div></section>
 <section class="lower">
  <article class="card"><h3 class="sectiontitle">Market Flow</h3><div class="flowgrid">
@@ -137,7 +166,26 @@ function renderDirectionStats(result){
   ?"Riwayat persilangan EMA (5 terakhir): "+latest.map(e=>new Date(e.time*1000).toLocaleString("id-ID",{hour12:false})+" — "+e.label+" [EMA20 "+fmt(e.e20,symbol==="XAU"?3:4)+"; EMA50 "+fmt(e.e50,symbol==="XAU"?3:4)+"]").join(" | ")
   :"Tidak ada persilangan EMA 20/50 pada 100 candle terakhir.";
 }
-function renderAnalysis(){
+
+function renderMarketIntelligence(result){
+ const sample=rows.slice(-30),valid=sample.filter(c=>Number.isFinite(Number(c.open))&&Number.isFinite(Number(c.close))&&Number.isFinite(Number(c.high))&&Number.isFinite(Number(c.low)));
+ if(valid.length<10){["buyPressureValue","sellPressureValue","buyPressure","sellPressure","resistance2","resistance1","levelPrice","support1","support2","direction1","direction2","direction3"].forEach(id=>$(id).textContent="Data belum cukup");return}
+ let buy=0,sell=0,hasVolume=valid.some(c=>Number.isFinite(Number(c.volume))&&Number(c.volume)>0);
+ for(const c of valid){const o=Number(c.open),cl=Number(c.close),range=Math.max(Number(c.high)-Number(c.low),Math.abs(cl-o),1e-12),weight=hasVolume&&Number(c.volume)>0?Number(c.volume):Math.abs(cl-o)/range;if(cl>o)buy+=weight;else if(cl<o)sell+=weight}
+ const total=buy+sell,bp=total?buy/total*100:50,sp=100-bp;
+ $("buyPressureValue").textContent=bp.toFixed(1)+"%";$("sellPressureValue").textContent=sp.toFixed(1)+"%";$("buyPressure").textContent=bp.toFixed(1)+"%";$("sellPressure").textContent=sp.toFixed(1)+"%";
+ $("buyPressureBar").style.width=bp+"%";$("sellPressureBar").style.width=sp+"%";$("sellPressureBarMirror").style.width=sp+"%";$("buyPressureBarMirror").style.width=bp+"%";
+ $("pressureNote").textContent=(hasVolume?"Bobot candle memakai volume yang dikirim provider.":"Volume tidak lengkap; bobot memakai proporsi body/range candle.")+" Proxy arah candle, bukan data order book, bukan delta volume agresor.";
+ const recent=rows.slice(-120),highs=[],lows=[];
+ for(let i=2;i<recent.length-2;i++){const h=Number(recent[i].high),l=Number(recent[i].low);if([h,l].every(Number.isFinite)){if(h>Number(recent[i-1].high)&&h>Number(recent[i-2].high)&&h>=Number(recent[i+1].high)&&h>=Number(recent[i+2].high))highs.push(h);if(l<Number(recent[i-1].low)&&l<Number(recent[i-2].low)&&l<=Number(recent[i+1].low)&&l<=Number(recent[i+2].low))lows.push(l)}}
+ const last=Number(rows.at(-1).close),above=[...new Set(highs.filter(x=>x>last).sort((a,b)=>a-b))],below=[...new Set(lows.filter(x=>x<last).sort((a,b)=>b-a))],digits=symbol==="XAU"?3:4;
+ $("levelPrice").textContent=fmt(last,digits);$("resistance1").textContent=above[0]==null?"—":fmt(above[0],digits);$("resistance2").textContent=above[1]==null?"—":fmt(above[1],digits);$("support1").textContent=below[0]==null?"—":fmt(below[0],digits);$("support2").textContent=below[1]==null?"—":fmt(below[1],digits);
+ $("levelsNote").textContent="Swing high/low 2 candle kiri-kanan dari "+recent.length+" candle terakhir. Level tidak tersedia bila tidak ada swing terkonfirmasi.";
+ const mins=({"1m":1,"5m":5,"15m":15,"1h":60,"4h":240,"1d":1440})[tf]||1,windows=[3,6,12];
+ windows.forEach((count,i)=>{const part=rows.slice(-Math.max(8,count));if(part.length<8){$("direction"+(i+1)).textContent="Data belum cukup";return}const first=Number(part[0].close),end=Number(part.at(-1).close),change=(end-first)/first*100;const emaFast=part.slice(-Math.min(5,part.length)).reduce((a,c)=>a+Number(c.close),0)/Math.min(5,part.length);const state=change>0.08&&end>emaFast?"BULLISH":change<-.08&&end<emaFast?"BEARISH":"SIDEWAYS";$("direction"+(i+1)).textContent=state;$("direction"+(i+1)).className=state==="BULLISH"?"green":state==="BEARISH"?"red":"gold";$("directionLabel"+(i+1)).textContent=(count*mins)+" MENIT · "+count+" CANDLE";});
+ $("directionNote").textContent="Klasifikasi berdasarkan perubahan close dan rata-rata close pada "+tf+" terpilih. Tiga jendela: 3, 6, dan 12 candle; bukan timeframe independen atau prediksi.";
+}
+\nfunction renderAnalysis(){
  try{
   if(!Array.isArray(rows)||!rows.length)throw new Error("Belum ada candle untuk dianalisis.");
   if(typeof MarketAnalysis==="undefined"||typeof MarketIntelligence==="undefined"||typeof RegimeResearch==="undefined")throw new Error("Modul analisis tidak berhasil dimuat. Periksa file JavaScript dan deployment.");
@@ -149,7 +197,7 @@ function renderAnalysis(){
   $("volume").textContent=volumeAvailable?fmt(latest.volume,2):"Tidak dikirim provider";
   $("volumeStatus").textContent=volumeAvailable?(Number(latest.volume)===0?"Nol dilaporkan provider":"Tersedia"):"Tidak tersedia";
   $("volumeStatus").className=volumeAvailable?"cyan":"gold";
-  const quality=intel.quality,obs=intel.observations,research=RegimeResearch.walkForward(rows,{windowSize:20,k:3,minTrain:120,testSize:40,step:40}),ai=RegimeResearch.explain(research);renderResearchPanel(result,quality);renderDirectionStats(result);
+  const quality=intel.quality,obs=intel.observations,research=RegimeResearch.walkForward(rows,{windowSize:20,k:3,minTrain:120,testSize:40,step:40}),ai=RegimeResearch.explain(research);renderResearchPanel(result,quality);renderDirectionStats(result);renderMarketIntelligence(result);
   const volumeNote=obs.volumeSamples?obs.volumeSamples+" sampel volume tersedia ("+obs.volumeCoverage+"% dari 30 candle terakhir)":"Provider tidak mengirim volume pada sampel terbaru.";
   $("analysis").innerHTML="<strong>Klasifikasi tren EMA/momentum: "+result.trend+"</strong><p class=\"datafoot\">Regime adalah pengelompokan pola volatilitas dan rentang candle; hasilnya dapat berbeda dari klasifikasi tren.</p><ul><li>Regime historis: "+intel.regime+"</li><li>Kualitas data: "+(quality.status==="CHECK_REQUIRED"?"OHLC perlu diperiksa":quality.missingVolume?"OHLC valid · volume parsial":"OHLC dan volume valid")+" · "+quality.score+"/100 · "+quality.valid+"/"+quality.count+" OHLC valid · volume "+quality.volumeCoverage+"% tersedia</li><li>EMA 20/50: "+(a==null||b==null?"riwayat belum cukup":fmt(a,digits)+" / "+fmt(b,digits))+"</li><li>RSI 14 / ATR 14: "+(r==null?"—":fmt(r,1))+" / "+(av==null?"—":fmt(av,digits))+"</li><li>Sebaran return 30 candle: "+(obs.realizedVolatility==null?"belum cukup data":fmt(obs.realizedVolatility*100,2)+"%")+"</li><li>Anomali statistik dalam sampel: "+intel.anomalies.length+"</li><li>Walk-forward historis: "+ai.folds+" fold · "+ai.status+"</li><li>Volume: "+volumeNote+"</li><li>"+intel.explanation+"</li><li>AI Explanation: "+ai.text+"</li></ul><div class='datafoot'>"+intel.scope+" "+(research.volumeNote||"")+"</div>";
   if(chart){candlesSeries.setData(rows);ema20Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema20[i]})).filter(x=>x.value!=null));ema50Series.setData(rows.map((x,i)=>({time:x.time,value:result.ema50[i]})).filter(x=>x.value!=null));chart.timeScale().fitContent()}
